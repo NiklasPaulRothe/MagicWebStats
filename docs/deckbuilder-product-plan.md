@@ -1162,6 +1162,9 @@ Not a schema. This lists what has to change so the plan holds together.
 | Value Vintage prices | Value Vintage needs **other price sources**. The format caps deck and sideboard together at 30 US dollars, basic lands excluded, priced at **TCGplayer market price on the cheapest eligible English tournament-legal printing**. Scryfall provides this as `usd` (and `usd_foil`, `usd_etched`), so USD prices are added to the card data (A4, narrowed). Cardmarket EUR remains the displayed price. |
 | Canadian Highlander points | The points list is **fetched with the nightly update** and stored, so the current point values are always used. |
 | Board templates | A board added as a template to the user's profile exists in **every deck with the same values** (for example whether it counts toward price). They are profile-level boards. Deck-specific boards stay separate. |
+| Template override | When a deck changes a value of a template board, that board becomes a **deck-specific board** and is no longer the template. |
+| Canadian Highlander fetch failure | The **last stored list is kept**. |
+| Collection visibility default | **Private** until the user changes it. |
 | Card packages (B9) | A different feature from board templates: a shareable starter package of cards. **Metadata is decided while implementing**, not now. |
 
 ### 7.2 Still open
@@ -1185,14 +1188,18 @@ Not a schema. This lists what has to change so the plan holds together.
    encode: 100-card minimum, singleton, no sideboard, 10 points, extra points
    for larger decks, Vintage banned list.
 3. **Pauper.** Scryfall provides a `pauper` legality, so no extra data is needed.
-4. **Board templates, inheritance.** A profile-level board has the same values in
-   every deck. Open: if you change a template's values (for example "counts toward
-   price"), do all decks follow, or only new decks? Following is simpler and
-   matches "the same values in every deck". Can a single deck override a value
-   for itself? And what happens to cards on a board when you delete the template?
-   (Proposed: decks follow changes, no per-deck override, and deleting a template
-   keeps the board in decks that hold cards, as a deck-specific board.)
-5. **Collection visibility default.** Proposed: private until the user changes it.
+4. **Board templates, still to confirm.** Decided: a template board has the same
+   values in every deck, and a deck that **overrides** a value turns that board
+   into a **deck-specific board**, which is no longer the template. Not yet
+   confirmed: (a) when you change a template's values, all decks that still use
+   it follow (proposed); (b) when you delete a template, decks that hold cards on
+   it keep the board as a deck-specific board, and decks where it is empty lose
+   it (proposed).
+
+Resolved on 2026-11-23, now part of 7.1:
+- Canadian Highlander: if the nightly fetch fails, **the last list is kept**.
+- Template override: **an overriding deck gets a deck-specific board**.
+- Collection visibility: **private until the user changes it**.
 
 ## 8. Risks
 
