@@ -469,6 +469,36 @@ deck is not a card that was drawn) and needs E13 to be accurate. Options:
 | F9 | Search by oracle tag (ramp, removal, draw) | N | P5 | Missing | S |
 | F10 | Show which of my decks already contain the card | H | P3 | Partial (in the card popup) | S |
 
+**Decisions for section F (2026-11-23)**
+
+All recommendations from the review are accepted.
+
+| ID | Decision |
+|----|----------|
+| F1 | Keep. Need. |
+| F2 | Keep. Need. "No digital-only" is not a filter, because digital-only printings are excluded at import (A, question 3). |
+| F3 | Keep. Need. In the "every printing" view, **owned printings are listed first**. |
+| F4 | Keep. Need. Sort by name, price, mana value and release date. **No "popularity" sort**, because there is no popularity data. |
+| F5 | Keep. Need. |
+| F6 | Keep. Need. |
+| F7 | Keep. Need. Presets can belong to the **user (all decks)** or to a **single deck**. |
+| F8 | Later (P5). |
+| F9 | Keep. |
+| F10 | Keep. Need. |
+
+Answers to the questions for F:
+1. **Where search lives:** both. A search **panel inside the deck editor**
+   while building, and a **full search page** reachable from the menu.
+2. **Adding from results:** the user chooses the **target board per card with a
+   checkbox-style control** (modelled on Archidekt), not only a fixed
+   "add to mainboard" click. The control should remember the last choice during
+   a session. Whether it also offers the printing at that point is left to the
+   UI design (the printing can be changed afterwards, C4).
+3. **Default filters:** a new user starts with **no filters**.
+4. **Preset scope:** user-wide presets and per-deck presets, as above. When both
+   exist for a deck, the deck's preset wins.
+5. **Printings view:** owned printings first.
+
 ### G. Organisation: folders, tags, lists
 
 | ID | Feature | Pri | Phase | App | Size |
