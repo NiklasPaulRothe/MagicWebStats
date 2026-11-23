@@ -176,6 +176,38 @@ Proposed rule, to be confirmed:
    a migration run on the local database first.
 5. Game data is also linked to the deck **version** that was played (E13).
 
+**Answers to the questions for B (2026-11-23)**
+
+| # | Topic | Answer |
+|---|-------|--------|
+| 1 | Snapshot scope | A snapshot per participant row (commander, partner, color identity, deck name) is enough. Card-level history is a separate feature (E13). |
+| 2 | Old games | Filling snapshots from the current deck is acceptable. Commander and color identity have not been changed on existing decks so far. |
+| 3 | Delete without games | **Hard delete.** Needs a clear warning that names the deck and what is lost, and protection against misclicks (for example typing the deck name to confirm). No soft delete. |
+| 4 | Template sharing (B9) | The owner can mark a template **public**. A public template is visible to all users of the site. Extra metadata (tags, description, format, power level) may follow later. Others copy it, they do not edit the original. |
+| 5 | Version flow (B6) | The site shows an **overview of which cards changed** since the last version. The user decides whether to create a version, picks rework, patch or change, and may add a comment, which is optional. **No version number changes unless the user chooses it.** An edit is not automatically a version. |
+| 6 | Changing the commander | A new commander is normally a **new deck**, so statistics stay separate. Edge cases (for example fixing a wrong commander picked at creation) are to be thought through later. |
+| 7 | Changing the format | Treated like creating a new deck with the new format. The new deck **does not point at the games of the old deck**. |
+
+**Consequences for the design**
+- Commander, partner, color identity and format are **fixed once a deck has a
+  recorded game**. Before the first game they stay editable, which covers
+  fixing a typo at creation. After that, "change commander" and "change format"
+  offer "create a new deck from this one" (clone with the change applied,
+  cards and categories copied, games and statistics not).
+- With this lock the snapshot (decision 1) is a safety net, not the main
+  protection. It stays because it also protects against future bugs and
+  against deck renames.
+- The clone flow (B4) therefore becomes part of the core flow and should be
+  built together with it, even though B4 itself is low priority.
+- Open for later: whether a **rename** is allowed after games exist. The
+  snapshot keeps the old name in game history either way.
+- Open for later: edge cases for the commander lock (wrong commander entered,
+  a card is errata'd or banned as commander, a partner is added later). A
+  maintainer override is one option.
+- Public templates need a visibility field and a simple "copy to my decks"
+  action. They need no moderation tools at first. A report or hide option for
+  maintainers is worth considering before launch.
+
 ### C. Deck editing
 
 | ID | Feature | Pri | Phase | App | Size |
