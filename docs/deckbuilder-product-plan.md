@@ -918,13 +918,77 @@ in the deck and collection work gives maintainers new rights.
    maintainers, every route requires login, folder delete moves contents up, and
    per-player deck name uniqueness.
 
-## 4. What the site needs before a user can leave other sites
+**Decided on the open points above (2026-11-23)**
+1. **Comments belong to the deckbuilder, not to statistics.** They live on the
+   deck's card page. A private deck's card page is visible only to its owner and
+   admins, so a private deck gets no comments from others. The statistics page
+   has no comments.
+2. **Existing screens are translated to English too**, not only new ones. This
+   is a work item (see P2). Date format: see the open points in section 7.
+3. **A translation mechanism is built in** (for example Flask-Babel), but
+   **German is not shipped for now**. The mechanism exists so that German can
+   be added later without rewriting the screens.
+4. **Private-deck rule applies everywhere** a deck's cards appear for other
+   users, as recorded above.
 
-Minimum set to be "complete enough to manage decks only here":
+## 4. Final scope overview
+
+State after going through sections A to K (2026-11-23). Items are named by
+their catalogue ID.
+
+### 4.1 In scope
+
+| Area | Included |
+|------|----------|
+| Card data (A) | A1 printing attributes, A2 tokens with images, A3 produced mana and flags, A5 printing stability in updates, A6 sets, A7 double-faced cards, A8 rulings and oracle tags in the popup |
+| Deck lifecycle (B) | B1 create decks, B2 formats (Commander first), B3 delete (hard, with guard) and archive, B4 clone, B5 primer (low), B6 versions chosen by the user with a card overview, B7 edit history and undo, B8 user-made snapshots, B9 templates shareable between users, B10 precons (very low), B11 cover image, B12 notes, B13 deck status, B14 linked source, B15 detach |
+| Editing (C) | C1 add cards, C2 quantity, C3 boards with custom boards, C4 printing per line (same card twice allowed), C5 default printing "owned first", C6 categories, C7 tags (both kept for now), C8 bulk actions, C9 drag and drop, C10 land autofill, C11 text editor mode, C12 replace card, C13 pinned cards (lowest), C15 proxy marker, C16 shortcuts (later), C17 undo and redo, C18 illegal card flags, C20 Commander rules (warnings) |
+| Views (D) | D1 group, D2 sort (two keys), D3 view modes, D4 table, D5 in-deck filter, D7 hover preview (long press on touch), D8 prices by finish, D9 views saved per deck, D10 compact list, D11 highlight |
+| Analysis (E) | E1 tokens (collapsible, each once), E2 curve and distributions, E3 mana production, E4 legality, E5 estimated bracket with facts, E6 role counts, E7 price per board, E11 compare decks and versions, E13 game linked to deck version |
+| Search (F) | F1 form, F2 require/ignore/exclude, F3 per card or per printing (owned first), F4 sort, F5 collection filters, F6 identity and format toggles, F7 presets (user and deck), F9 oracle tags, F10 decks containing the card |
+| Organisation (G) | G1 folders, G2 rename and delete (move content up), G3 drag and drop, G4 sort and filter decks, G5 bulk select, G6 deck tags, G7 folder summary with tokens, G8 favorites, G9 breadcrumb |
+| Collection (H) | H1 to H6 filters, sort, saved views, server side (25,000 entries), in-place edit, bulk edit; H7 one free-text location per entry; H9 current value; H10 acquire list and wishlist; H11 missing cards; H12 set completion; H13 condition, language, finish, price paid; H14 import (default add); H15 export; H16 duplicates |
+| Import and export (I) | I1 paste or upload, I2 link import once, I3 export with marks, I5 backup (JSON and optional zip), I6 Scryfall ids, I7 diff sync for linked decks |
+| Sharing (J) | J1 private or site-wide decks, J3 shared folder (site-wide decks only), J5 comments on the deck page with an in-site badge |
+| Platform (K) | K1 permissions and privacy rule, K2 audit, K3 stale-edit warning, K4 speed, K5 mobile, K6 English with a translation mechanism, K7 tests, K8 migration, K9 limits, K10 accessibility |
+
+### 4.2 Dropped
+
+| ID | What | Why |
+|----|------|-----|
+| A4 | Other price sources, price history | Cardmarket EUR current day is enough |
+| C14 | Custom lists inside a deck | A custom board does the same |
+| C19 | Custom cards | Not wanted |
+| E12 | Per-card play statistics | Sample sizes too small in Commander |
+| H8 (as first written) | Assigning copies to decks | The user's own "in deck" mark is the claim |
+| H19 | Scanner | Use ManaBox and import the CSV |
+| H20 | Proxy inventory | Not needed for now |
+| J2 | Public pages without login | The site is private, nothing is public |
+| J6 | Bookmarks of other users' decks | Not needed |
+| J7 | Clone another user's deck | Not needed. Templates (B9) are a separate feature |
+| J (moderation) | Hide or report buttons | Not needed |
+
+### 4.3 Parked (wanted or possible later, not planned)
+
+| ID | What |
+|----|------|
+| E8 | Playtester and goldfish simulator (wanted, comes after the core) |
+| E9 | Combo detection (Commander Spellbook) |
+| E10 | Recommendations (EDHREC) |
+| J4 | Collaborators on a deck (keep the data model open for it) |
+| H17 | Trade list and want list sharing |
+| H18 | Sharing a collection with other users (nothing is public; undecided) |
+| D6, F8 | Scryfall-style syntax boxes |
+| D12, I4 | Print view, folder zip export |
+| Other formats | Standard, Modern, Pauper and so on, after Commander |
+| German UI | Mechanism is built, German text is not shipped |
+
+### 4.4 Minimum to leave other sites
 
 - Create a deck (B1), choose format and commander (B2, C20).
 - Add, remove and change quantity of cards through search (C1, C2, F1 to F7).
-- Boards: main, side, maybe, commander (C3), categories and tags (C6, C7).
+- Boards: main, side, maybe, commander, companion and custom boards (C3),
+  categories and tags (C6, C7).
 - Choose a printing that stays (C4, C5, A5).
 - Import a decklist from text or a link (I1, I2) and export it (I3).
 - Sort, group and filter the deck (D1 to D5, D7).
@@ -932,139 +996,199 @@ Minimum set to be "complete enough to manage decks only here":
 - Folders with rename and delete (G1 to G4).
 - Edit history and undo (B7).
 - Own the collection: filters, in-place edit, locations (H1 to H7, H14, H15).
-- Connect the two: copy assigned to deck, missing cards (H8, H11).
-
-Everything else (analysis extras, social, playtester) is additive.
+- See availability and mark cards "in deck" (H8 as revised, H11).
 
 ## 5. Phased roadmap
 
 Phases are ordered by dependency. Each phase ends with something usable.
-Sizes are rough guesses.
+Sizes are rough guesses. Every schema change runs on the local database first,
+and production changes are handed over to the owner.
 
-### P0: Decisions (before any code)
-- Confirm the direction (local decks, linked sources as import).
-- Decide the rules in section 7 (printing stability, token identity, folder
-  deletion, language).
-- Decide the data model shape (section 6) and the migration approach.
-- Outcome: a short design note per phase and an agreed order.
+### P0: Decisions (mostly done)
+- Decisions from A to K are recorded above. The remaining open points are in
+  section 7.
+- Already done on `main`: login required on all routes (commit `ab82765`).
+- Outcome still needed: a short design note per phase and an agreed order.
 
 ### P1: Data foundation
-A1, A2, A3, A5, A6, A7. Add test coverage that card-data
-updates keep existing printings.
+A1, A2 (with token images), A3, A5, A6, A7.
+Checks to run first: how the nightly update treats printings in use; how foreign
+language copies map to English printings; whether digital-only printings are
+already excluded.
+Tests: card-data updates keep existing printings (K7).
 Exit: every printing has the attributes needed for the filters, tokens and the
-card to token link are queryable, and a nightly update cannot change or remove
-a printing that a deck or collection entry uses.
-Why first: search filters (F2), token information (E1, G7) and the hover
-preview with the right face all need it.
+card to token link are queryable with images, and an update cannot change or
+remove a printing that a deck or collection entry uses.
 
-### P2: Make the existing decks pleasant (read-side)
-A8, D1 to D5, D7 to D10, E1, G2 to G9, K6. No card editing yet. Works on decks that
-already exist, so it ships value early and lets users test sort, grouping and
-hover before editing exists.
+### P2: Make existing decks pleasant (read side) and translate
+A8, D1 to D5, D7 to D11, E1, G2 to G9, K4, K5, K6.
+Also in P2:
+- **Deck pages by id** instead of by name (needed for per-player names).
+- **Translation mechanism** and **English texts for existing screens**, including
+  the German messages and labels listed under K.
+- Folder delete rule (G2): move content up.
 Exit: requirements R1, R2, R5, R6, R7 are met for current decks.
 
 ### P3: Native deck editing
-B1 to B4, B6 to B8, B11 to B15, C1 to C18, C20, F1 to F7, F10, I1 to I3, I6, K1 to
-K3, K7 to K9.
-Introduces the rule that a deck is either **local** (default) or **linked**
-(until detached). Existing decks migrate to local with a one-time notice and
-an optional link for re-import.
+Prerequisites in this phase, in order:
+1. Per-player unique deck names (schema change, handed to the owner for
+   production).
+2. Participant snapshots for commander, partner, color identity and deck name,
+   filled once for existing games.
+3. Boards replace the `in_deck` flag, with a migration of existing cards.
+4. Deck edit history (event log) and versions chosen by the user.
+
+Then: B1 to B4, B6 to B8, B11 to B15, C1 to C13, C15, C17, C18, C20, F1 to F7,
+F10, I1 to I3, I6, I7, J1, K1 to K3, K7 to K9. The commander and format lock after
+the first game, and the hard delete with warning for decks without games.
+The nightly reload is removed and the single-deck reload becomes the diff sync.
+Existing linked decks stay linked until detached.
 Exit: a user can build, edit, export and restore a deck without leaving the
 site. Requirements R3 and R8 are met.
 
-### P4: Collection 2.0 and the deck-collection connection
-H1 to H16, H20, G10.
-Exit: R4 is met. Copies have locations, a copy can be assigned to a deck, and
-"build from collection" and "missing cards" work.
+### P4: Collection 2.0
+H1 to H7, H9 to H16, G10 (as locations, not folders), availability hint on
+deck cards, import default "add".
+Exit: R4 is met at 25,000 entries. Free-text locations work, the collection shows
+which deck uses a copy, and missing cards and the acquire list work.
 
 ### P5: Analysis and play integration
-E2 to E7, E11 to E13, F8, F9, D6.
-Exit: curve, mana, legality, bracket checks, and game results linked to the
-deck version that was played.
+E2 to E7, E11, E13, F9, D6.
+Exit: curve, mana, legality, bracket estimate, version comparison, and games
+linked to the deck version that was played.
 
-### P6: Sharing, backup, sync
-B5, B14, D12, I4, I5, I7, J1 to J3, J6, J7, H18.
-Exit: deck visibility settings, backup, safe optional sync with diff preview.
+### P6: Sharing, backup, templates
+B5, B9, D12, I4, I5, J3, J5 (comments and badge), H18 if decided.
+Exit: backup and restore, shared templates, comments with an in-site badge.
 
-### P7: Optional
-B9, B10, C19, E8 to E10, H17, J4, J5.
+### P7: Later
+E8 (playtester), C13, C16, B10, H17, J4.
 
 ### Dependency summary
 
 ```
 P0 decisions
- └─ P1 data foundation ─┬─ P2 read-side views (tokens, hover, sort, folders)
-                        ├─ P3 native editing (needs search filters from P1)
-                        │    └─ P4 collection 2.0 (needs deck editing for allocation)
+ └─ P1 data foundation ─┬─ P2 read-side views, tokens, translation
+                        ├─ P3 native editing (needs search filters from P1,
+                        │    deck ids and boards from P2/P3 prerequisites)
+                        │    └─ P4 collection 2.0
                         │         └─ P5 analysis + game integration
-                        └─ P6 sharing/backup (needs P3)
+                        └─ P6 sharing/backup/templates (needs P3)
 ```
 
 P2 and P3 can overlap once P1 is done. P4 can start in parallel with P3 for the
-filter and edit parts (H1 to H6, H14, H15); allocation (H7, H8) waits for P3.
+filter, edit and import parts (H1 to H6, H14, H15); the deck connection
+(availability hint, missing cards) waits for P3 boards.
 
 ## 6. Data model implications (high level)
 
 Not a schema. This lists what has to change so the plan holds together.
 
-- **Card printing**: new columns from A1 to A3. Add an index on `oracle_id` plus
-  the first-print flag for fast "first prints only" queries.
-- **Tokens**: a `tokens` table (or token rows in the card table with a type
-  marker) and a `card_token` relation. Define token identity once, then use it
-  for dedupe in deck and folder summaries.
-- **Deck**: `source` (local, linked), `source_url`, `format`, `visibility`,
-  `description`, `status`. A `deck_event` log for B7, with enough payload to
-  undo (added, removed, quantity, printing, board, category, tags).
-- **Deck component**: `board` instead of the `in_deck` flag, `sort_position`,
-  `added_at`, `note`, and tags in a join table. Allow the same card name
-  twice with different printings.
-- **Categories and tags**: per deck category list (name, order, colour,
-  include-in-price flag), tags as a join.
-- **Collection entry**: `location` (binder, list, box, deck), optional
-  `deck_id` assignment, `condition`, `purchase_price`, notes, tags. A copy is
-  either free or assigned to at most one deck.
-- **Saved views**: per user, per context (deck, collection, search),
-  JSON of filters and sort keys.
-- **User preferences**: default printing rule, default search presets, price
-  source, language.
-- **Game participant**: optional `deck_version` or snapshot id (E13).
-- Migrations follow the project's SQL migration approach (see ADR-001). Every
+- **Card printing:** new columns from A1 to A3. Index on `oracle_id` plus the
+  first-print flag. Cards with no English printing are kept in their language.
+- **Tokens:** token cards with front and back image, and a card to token
+  relation. One token identity rule (open, see section 7) used for dedupe.
+- **Deck:** `source` (local or linked), `source_url`, `format`, `visibility`
+  (private or site-wide), `description`, `status`. Unique on
+  (`player_id`, `name`) instead of globally.
+- **Boards:** a `deck_board` table: name, kind (default or custom), hidden flag,
+  counts toward deck, counts toward price. Board templates per user, and boards
+  per deck. Default boards: mainboard, sideboard, maybeboard, companion, and a
+  commander zone for Commander formats.
+- **Deck component:** `board_id` instead of the `in_deck` flag, the printing, the
+  finish and language, the marks (`physical_status`, unchanged), `sort_position`,
+  `added_at`, `note`. The same card may appear on several lines with different
+  printings. A card sits on exactly one board (to confirm).
+- **Categories and tags:** per-deck category list with order, tags as a join
+  table. Both kept.
+- **History:** a `deck_event` log (add, remove, quantity, printing, board,
+  category, tag) with enough data to undo; user-made `deck_snapshot` restore
+  points; `deck_version` entries chosen by the user with the card overview and an
+  optional comment; a "currently played" mark on one version.
+- **Games:** participant rows get snapshot columns (commander, partner, color
+  identity, deck name at game time) and an optional deck version id.
+- **Collection entry:** one free-text `location`, `condition`, `purchase_price`,
+  notes. No deck assignment column: the claim is the deck line's own "in deck"
+  mark.
+- **Saved views:** per user, per context (deck, collection, search), as JSON of
+  filters and sort keys. Per-deck view settings are saved per deck.
+- **User preferences:** default printing rule, fallback rule, price bands, default
+  deck view, default search presets, board templates.
+- **Comments:** `deck_comment` (deck, author, text, time) and `notification`
+  (user, kind, comment, read time) for the in-site badge. Deleted users' comments
+  stay labelled "deleted user".
+- **Translation:** all user-visible text goes through one translation mechanism.
+- **Not added:** price history, other price sources, custom cards, deck
+  assignment of copies.
+- Migrations follow the project's SQL migration approach (ADR-001). Every
   migration runs on the local database first.
 
-## 7. Decisions needed
+## 7. Decisions
 
-1. **Printing stability.** Proposed rule: a printing changes only by user
-   action or first import. Preferences affect new cards only. A linked-source
-   sync shows a diff and never overwrites silently. Confirm.
-2. **Existing linked decks.** Convert to local on first edit, or convert all at
-   once? What happens to the nightly reload?
-3. **Token identity.** Same token when name, types, power/toughness, colors and
-   abilities match? Printing of the token is irrelevant for the folder summary.
-4. **Folder deletion.** Options: move content up one level, delete decks too,
-   or refuse while not empty. The current model deletes sub-folders by cascade,
-   which loses structure.
-5. **Allocation model.** Should a copy be explicitly assigned to a deck
-   (ManaBox style, accurate, more work) or only matched (current style,
-   simpler, can double-count)?
-6. **Search UI.** Filter form with tri-state toggles, syntax box, or both.
-7. **Formats at launch.** Commander only, or also Standard, Modern, Pauper?
-8. **Language.** German, English, or switchable.
-9. **Multi-user.** Are decks strictly personal, or can collaborators edit?
-10. **Scope of playtesting.** Skip, or a basic goldfish only.
+### 7.1 Decided
+
+| Topic | Decision |
+|-------|----------|
+| Printing stability | A printing changes only by explicit user action or first import. Preferences apply to new cards only. A linked-source sync shows a diff and never overwrites silently. |
+| Existing linked decks | They stay linked until detached. The nightly reload is removed. |
+| Folder deletion | Move content up one level. Deleting the decks inside is a separate confirmed choice. Decks with games can only be archived. |
+| Allocation | No assignment. The user's own "in deck" mark is the claim. Unmarked cards show a read-only availability hint. Each deck line is its own claim. |
+| Search UI | Filter form with require/ignore/exclude. A syntax box comes later. |
+| Formats | Commander first, other formats later at lower priority. |
+| Language | English now, translation mechanism built in, German not shipped. Existing screens are translated. |
+| Collaborators | Later, keep the model open. |
+| Playtesting | Wanted, later. |
+| Visibility | Private (card list hidden from everyone except owner and admins) or site-wide. Statistics are visible to all. Nothing is public. |
+| Deck names | Unique per player. Game history shows the current name. |
+| Deck lock | Commander, partner, color identity and format are fixed after the first game. Changing them means a new deck. |
+| Renaming | Allowed at any time. |
+| Registration | Open. New accounts need manual activation. No change to login. |
+
+### 7.2 Still open
+
+1. **Token identity.** What makes two tokens "the same" for the each-once lists:
+   name, types, power and toughness, colors and abilities? Printing and art
+   should not matter. Needs a rule before E1 and G7.
+2. **Etched price.** There is no etched price column. Proposed: use the foil price
+   for etched, and show "no price" when none exists, left out of totals.
+3. **Date format.** The stats pages use "D.M.YYYY". With English, which format
+   should be used (for example 23 Nov 2026 or 2026-11-23)?
+4. **Commander lock edge cases.** A wrong commander at creation, a commander that
+   gets banned or changed by errata, a partner added later. Maintainers have no
+   moderation rights, so an exception would be an admin action, or a "create a
+   corrected copy" flow. Needs a decision.
+5. **A card on several boards.** Confirm that one deck line sits on exactly one
+   board, while categories and tags can show it in several places.
+6. **Collection visibility.** Other users cannot see your collection today. Confirm
+   this stays so, and that H18 is dropped rather than parked.
+7. **Other formats.** Which ones come first after Commander (for example cEDH is
+   already a flag today)?
+8. **Template metadata (B9).** Which fields later, and who may edit a shared
+   template (owner only, as decided for copies).
 
 ## 8. Risks
 
-- **Data loss on migration.** Existing collection marks, categories and
-  versions must survive the change to local decks. Needs a dry run on a copy
+- **Data loss on migration.** Existing collection marks, categories, versions and
+  the `in_deck` flag must survive the move to boards. Needs a dry run on a copy
   of the local database and a restore path.
 - **Card-data updates breaking printings.** A nightly Scryfall update can remove
-  or change printings. A1/A5 handle this in P1.
+  or change printings. A1 and A5 handle this in P1.
 - **Scope.** The full list is a large product. P2 and P3 deliver most of the
   value. Do not start P5 to P7 before P3 is stable.
-- **Search performance.** Printing-level search across about 100k printings with
-  several tri-state filters needs indexes and server-side queries.
+- **Privacy leaks.** Card lists of private decks can appear in the card popup, in
+  "decks containing this card", in shared folders and in exports. Every place
+  that shows deck cards needs the rule, and a test.
+- **Search performance.** Printing-level search across about 100,000 printings with
+  several filters needs indexes and server-side queries. The collection at
+  25,000 entries needs the same.
 - **Concurrency and undo.** Event-log based undo is easy to start and hard to
   retrofit. Add the log at the start of P3.
+- **Removing the nightly reload.** The job lives in `scripts/fetch_card_data.py`,
+  which runs against production. The change is handed to the owner.
+- **Translating existing screens.** The German text is spread across templates,
+  routes and forms, so it is easy to miss strings. Plan a search and a review.
+- **Name-based URLs.** Moving deck pages to ids breaks old bookmarks and links.
+  Plan a redirect for the old paths.
 
 ## 9. Sources
 
