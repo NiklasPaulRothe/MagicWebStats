@@ -652,9 +652,10 @@ This corrects the earlier proposal in this section, which wanted to replace the
    user wants to see whether a copy is free for a card that is not in the
    physical deck right now. The hint is **not** a mark and never changes the
    card's status. Only the user's "in deck" mark claims a copy.
-2. **Several lines of one card in different printings** (C4): to be confirmed,
-   see the question in the review. Proposed: each deck line is its own claim and
-   uses the copy that matches that line's printing, finish and language.
+2. **Several lines of one card in different printings** (C4): **each deck line
+   is its own claim** and uses the copy that matches that line's printing,
+   finish and language. Lines are never pooled, so the site never swaps a copy
+   for another printing.
 3. **Collection view:** confirmed. The collection shows "used by deck X" for
    copies marked "in deck", and shows which copies are free.
 
