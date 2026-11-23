@@ -645,17 +645,22 @@ size.
 This corrects the earlier proposal in this section, which wanted to replace the
 "in deck" mark with automatic matching. That is not wanted.
 
-**Open points**
-1. **Unmarked cards:** today an "unset" card can still display as "available"
-   when a matching copy exists in the collection. Should that read-only hint
-   stay, or should an unset card show no collection information at all? Without
-   the hint, a user who has not marked anything sees nothing about ownership.
-2. **Several copies of one card in different printings** (C4): each deck line is
-   its own claim, so two lines claim two collection copies. Confirm.
-3. **Collection-first view:** the collection shows "used by deck X" only for
-   cards the user has marked "in deck". Cards in a deck but not marked do not
-   appear as used. Confirm this is the wanted meaning of "a card in a deck also
-   shows up in the collection".
+**Decided on the open points (2026-11-23)**
+1. **Availability hint stays.** An unmarked deck card shows a read-only hint
+   whether a collection copy of it is available, meaning owned and not
+   currently marked "in deck" in another deck. This is a central feature: the
+   user wants to see whether a copy is free for a card that is not in the
+   physical deck right now. The hint is **not** a mark and never changes the
+   card's status. Only the user's "in deck" mark claims a copy.
+2. **Several lines of one card in different printings** (C4): to be confirmed,
+   see the question in the review. Proposed: each deck line is its own claim and
+   uses the copy that matches that line's printing, finish and language.
+3. **Collection view:** confirmed. The collection shows "used by deck X" for
+   copies marked "in deck", and shows which copies are free.
+
+Consequence: the hint is derived data, not a stored mark. It has to be
+computed efficiently for whole decks and for collections of about 25,000
+entries (H4).
 
 ### I. Import, export and interop
 
