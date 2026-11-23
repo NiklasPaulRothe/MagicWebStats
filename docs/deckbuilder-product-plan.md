@@ -391,11 +391,11 @@ Section C is complete.
 Details:
 - **Price bands (D1):** configurable by the user, with a sensible default
   (proposal: under 1 EUR, 1 to 5, 5 to 20, over 20).
-- **Price per card:** uses `price_eur` for Normal and `price_eur_foil` for Foil.
-  Etched has no separate price column today, so it needs a rule (fall back to
-  the foil price, or show no price). Cards without a price for the chosen
-  finish are shown as "no price" and are left out of totals, with a visible
-  note, instead of counting as 0.
+- **Price per card:** uses `price_eur` for Normal, `price_eur_foil` for Foil and
+  **`price_eur_etched` for Etched**. The etched column is new (Scryfall provides
+  `eur_etched`) and is added with the card data work (A1). Cards without a price
+  for the chosen finish are shown as "no price" and are left out of totals, with
+  a visible note, instead of counting as 0.
 - **Defaults for new decks:** a user can set a default view that new decks start
   with. Only the per-deck setting is saved after that.
 
@@ -977,11 +977,10 @@ their catalogue ID.
 | E10 | Recommendations (EDHREC) |
 | J4 | Collaborators on a deck (keep the data model open for it) |
 | H17 | Trade list and want list sharing |
-| H18 | Sharing a collection with other users (nothing is public; undecided) |
 | D6, F8 | Scryfall-style syntax boxes |
 | D12, I4 | Print view, folder zip export |
 | Other formats | Standard, Modern, Pauper and so on, after Commander |
-| German UI | Mechanism is built, German text is not shipped |
+| German UI | Mechanism is built, German text is not shipped (dates stay in the German format) |
 
 ### 4.4 Minimum to leave other sites
 
@@ -1058,7 +1057,8 @@ Exit: curve, mana, legality, bracket estimate, version comparison, and games
 linked to the deck version that was played.
 
 ### P6: Sharing, backup, templates
-B5, B9, D12, I4, I5, J3, J5 (comments and badge), H18 if decided.
+B5, B9, D12, I4, I5, J3, J5 (comments and badge), H18 (the user decides who sees
+their collection; logged-in users only).
 Exit: backup and restore, shared templates, comments with an in-site badge.
 
 ### P7: Later
@@ -1084,8 +1084,8 @@ filter, edit and import parts (H1 to H6, H14, H15); the deck connection
 
 Not a schema. This lists what has to change so the plan holds together.
 
-- **Card printing:** new columns from A1 to A3. Index on `oracle_id` plus the
-  first-print flag. Cards with no English printing are kept in their language.
+- **Card printing:** new columns from A1 to A3, including `price_eur_etched`.
+  Index on `oracle_id` plus the first-print flag. Cards with no English printing are kept in their language.
 - **Tokens:** token cards with front and back image, and a card to token
   relation. One token identity rule (open, see section 7) used for dedupe.
 - **Deck:** `source` (local or linked), `source_url`, `format`, `visibility`
@@ -1143,28 +1143,45 @@ Not a schema. This lists what has to change so the plan holds together.
 | Deck lock | Commander, partner, color identity and format are fixed after the first game. Changing them means a new deck. |
 | Renaming | Allowed at any time. |
 | Registration | Open. New accounts need manual activation. No change to login. |
+| Token identity | Two tokens are the same when **name, color, and power and toughness (if set) and abilities (if set)** are equal. Printing and art do not matter. |
+| Etched prices | Etched printings use their **own price**. Scryfall provides `eur_etched`, so the card table gets a `price_eur_etched` column next to the existing normal and foil prices. Etched printings often have their own collector number, so they also appear as their own printing. |
+| Date format | The **German format "D.M.YYYY" is used everywhere**, also in English screens. |
+| Commander lock | Maintainers cannot edit commanders and that does not change. No exception flow for maintainers. An admin can still change data in the database. |
+| Boards | A deck line sits on **exactly one board**. Categories and tags can show it in several places. |
+| Collection visibility | **The user decides** whether others can see their collection. Default proposal: private. Visible means to logged-in users only. H18 is therefore in scope as a setting, not parked. |
+| Next formats | After Commander: **Pauper, Value Vintage and Canadian Highlander**. See the open points for their rule sources. |
 
 ### 7.2 Still open
 
-1. **Token identity.** What makes two tokens "the same" for the each-once lists:
-   name, types, power and toughness, colors and abilities? Printing and art
-   should not matter. Needs a rule before E1 and G7.
-2. **Etched price.** There is no etched price column. Proposed: use the foil price
-   for etched, and show "no price" when none exists, left out of totals.
-3. **Date format.** The stats pages use "D.M.YYYY". With English, which format
-   should be used (for example 23 Nov 2026 or 2026-11-23)?
-4. **Commander lock edge cases.** A wrong commander at creation, a commander that
-   gets banned or changed by errata, a partner added later. Maintainers have no
-   moderation rights, so an exception would be an admin action, or a "create a
-   corrected copy" flow. Needs a decision.
-5. **A card on several boards.** Confirm that one deck line sits on exactly one
-   board, while categories and tags can show it in several places.
-6. **Collection visibility.** Other users cannot see your collection today. Confirm
-   this stays so, and that H18 is dropped rather than parked.
-7. **Other formats.** Which ones come first after Commander (for example cEDH is
-   already a flag today)?
-8. **Template metadata (B9).** Which fields later, and who may edit a shared
-   template (owner only, as decided for copies).
+1. **Value Vintage budget.** The format limits the whole deck to **30 US dollars**
+   (basic lands excluded). Our only price is Cardmarket in euro. Options: a
+   configurable euro budget as an approximation, or storing a dollar price too.
+   A second price source was dropped (A4), so this needs a decision before
+   Value Vintage is added. Also to confirm: the format uses the Vintage banned
+   and restricted list (Scryfall has a `vintage` legality), and whether decks are
+   60 or 75 cards (sources differ; the budget includes the sideboard).
+2. **Canadian Highlander points.** The format is a 100-card singleton 1v1 format
+   with **10 points** to spend on a points list that the format maintainers
+   publish (canadianhighlander.ca). Scryfall does not carry it. The site would
+   need its own copy of the list, a way to update it, and a rule for deck sizes
+   above 100 (extra points per 100 cards). Decide who maintains the list.
+3. **Pauper.** Scryfall provides a `pauper` legality, so no extra data is needed.
+4. **Shared templates (B9), reminder below.** What a template contains and which
+   metadata it carries.
+
+**Reminder: templates (B9).** The plan has two different "template" ideas that
+should not be mixed:
+- **Board templates (C3)**: your own set of boards (for example "Upgrades",
+  "Chopping block") applied to new decks, plus deck-specific boards. These are
+  personal settings.
+- **Deck templates (B9)**: a starter deck or card package, for example a mana
+  base or a Treasure package, that you can create and **share with other users**.
+  Decided so far: the owner can mark a template **site-wide visible**, other
+  users **copy** it and cannot edit the original, and metadata can come later.
+  Not decided: what a template contains (only cards, or also boards, categories
+  and tags), whether it is tied to a format or color identity, and which
+  metadata fields it should carry.
+  J7 (clone another user's whole deck) was dropped and is a different feature.
 
 ## 8. Risks
 
