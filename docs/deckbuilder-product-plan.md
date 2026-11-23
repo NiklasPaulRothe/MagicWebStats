@@ -432,7 +432,7 @@ Details:
 | E9 | **Dropped for now.** Parked as an idea (see "Parked ideas"). |
 | E10 | **Dropped for now.** Parked as an idea (see "Parked ideas"). |
 | E11 | Keep, and **extend to comparing two versions of the same deck**, not only two different decks. Needs card-level version history (B7, B8). |
-| E12 | **Open.** The description was misleading, see the clarification below. |
+| E12 | **Dropped.** Sample sizes per deck are too small in Commander to make per-card statistics meaningful. Parked: revisit only if other formats with more games are tracked, which is not planned. |
 | E13 | Keep. Need. The user can **mark one version as the "currently played" version**. A game uses that mark. If none is marked, the current version is used. |
 
 **Clarification on E12.** The site does not record which cards were played in
@@ -451,6 +451,8 @@ deck is not a card that was drawn) and needs E13 to be accurate. Options:
 **Parked ideas (not planned, possible later)**
 - Combo detection with Commander Spellbook (E9).
 - Recommendations per commander from EDHREC (E10).
+- Per-card play statistics (E12). Only worthwhile with larger sample sizes,
+  for example if other formats are tracked.
 
 ### F. Card search
 
