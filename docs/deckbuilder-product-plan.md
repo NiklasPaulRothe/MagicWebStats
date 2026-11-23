@@ -417,6 +417,41 @@ Details:
 | E12 | **Play statistics per card** from this site's own games (which cards sit in winning decks, cards never played) | N | P5 | Missing; a differentiator | L |
 | E13 | Game result linked to the deck **version** that was played | H | P5 | Partial (version numbers exist, no card state per game) | M |
 
+**Decisions for section E (2026-11-23)**
+
+| ID | Decision |
+|----|----------|
+| E1 | Keep. Need (P2). The token list sits **below the cards in a collapsible section**, not on top. |
+| E2 | Keep. Need. |
+| E3 | Keep. |
+| E4 | Keep. Need. |
+| E5 | Keep. Shows an **estimated bracket** together with the facts behind it (game-changer count, tutors, extra turns). May be removed later. |
+| E6 | Keep. |
+| E7 | Keep. Price per board is needed. The budget warning is a small extra. |
+| E8 | **Later (P7), but wanted.** The playtester is something the deckbuilder should get eventually. Not dropped. |
+| E9 | **Dropped for now.** Parked as an idea (see "Parked ideas"). |
+| E10 | **Dropped for now.** Parked as an idea (see "Parked ideas"). |
+| E11 | Keep, and **extend to comparing two versions of the same deck**, not only two different decks. Needs card-level version history (B7, B8). |
+| E12 | **Open.** The description was misleading, see the clarification below. |
+| E13 | Keep. Need. The user can **mark one version as the "currently played" version**. A game uses that mark. If none is marked, the current version is used. |
+
+**Clarification on E12.** The site does not record which cards were played in
+a game, and nothing in the plan adds that (it would mean entering cards during
+or after each game). "Cards never played" cannot be answered. What is possible
+without new data entry is based on **deck contents**: for a card, the games in
+which the played deck version contained it, and the win rate of those games
+compared with the deck's overall rate. That is a weak signal (a card in the
+deck is not a card that was drawn) and needs E13 to be accurate. Options:
+1. Drop E12.
+2. Keep the presence-based version described above, with a clear note about
+   its limits.
+3. Add optional per-game card input later (for example "key cards drawn or
+   played") and build E12 on that.
+
+**Parked ideas (not planned, possible later)**
+- Combo detection with Commander Spellbook (E9).
+- Recommendations per commander from EDHREC (E10).
+
 ### F. Card search
 
 | ID | Feature | Pri | Phase | App | Size |
