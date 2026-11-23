@@ -736,6 +736,54 @@ Recommendations and the proposed rules are accepted.
 | J6 | Bookmarks of other users' decks | N | P6 | Missing | S |
 | J7 | Clone another user's public deck | N | P6 | Missing | S |
 
+**Decisions for section J (2026-11-23)**
+
+**Hard rule: nothing on the site is accessible without login.** The site is
+private. Nothing becomes public (reachable without an account) until the owner
+states explicitly that this changes. "Public" in this plan therefore means
+**visible to every logged-in user of the site**, never to anonymous visitors.
+
+| ID | Decision |
+|----|----------|
+| J1 | Keep. Visibility levels for a deck: **private** (owner only) and **site-wide** (all logged-in users). There is no "link only" level, because a link grants nothing without a login. |
+| J2 | **Dropped.** There is no page without login. |
+| J3 | Keep. A shared folder shows **only the decks that are visible site-wide**. |
+| J4 | **Later (P7), keep in mind.** The data model should not make collaborators hard to add. |
+| J5 | **Comments only.** No likes and no follows. |
+| J6 | **Dropped.** Not needed. |
+| J7 | **Dropped.** Cloning another user's whole deck is not needed. Card packages and templates (B9) are a different feature and stay separate. |
+
+**Answers to the questions for J**
+
+| # | Topic | Answer |
+|---|-------|--------|
+| 1 | Default visibility of a new deck | **Site-wide** (visible to logged-in users), since the site is private. |
+| 2 | Existing decks | **Site-wide.** |
+| 3 | Logged-out viewers | Not applicable. Nothing is shown without login. |
+| 4 | Private notes and stats | Carry over unchanged. Data hidden from non-owners today (private averages, private comments) stays hidden. |
+| 5 | Folder sharing | Shows only decks that are visible site-wide. |
+| 6 | Moderation | **None.** No hiding and no report button. |
+
+**Finding: existing routes that contradict the hard rule.** In
+`app/decks/routes.py` these deck routes have no `@login_required`:
+- `/decks/overview/<deck_id>`: the code comment says it is "intentionally NOT
+  @login_required" and "reachable by anyone who holds the deck link".
+- `/decks/card/<card_id>`: card detail JSON for the popup.
+- `/decks/<deck_id>/card/<card_id>/printings`: printing list JSON.
+
+Under the rule above these must require login. This is a behaviour change to
+make before or with the first deck-management release, and it is a quick fix.
+Nothing was changed on this research branch. The check should also cover the
+rest of the app (`app/stats`, `app/api`, `app/collection`) for the same gap.
+
+**Comments (J5), open points**
+1. Where: on decks only, or also on cards in a deck, or on templates?
+2. Who may write: any logged-in user, or only on decks visible to them?
+3. Edit and delete: authors edit and delete their own comments, and deck
+   owners delete any comment on their deck?
+4. Should a deck owner be notified, and how (nothing exists today)?
+5. Plain text only, or simple Markdown?
+
 ### K. Platform and quality
 
 | ID | Feature | Pri | Phase | App | Size |
