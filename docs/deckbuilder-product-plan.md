@@ -78,11 +78,29 @@ Most requirements depend on data the app does not store today.
 | A1 | Printing attributes: collector number, promo flag and types, border color, frame, full art, security stamp, set type, finishes, games, language, Universes Beyond flag, first-printing flag, reprint flag | M | P1 | Missing | M |
 | A2 | Store tokens and the link from each card to the tokens it creates (Scryfall `all_parts`) | M | P1 | Missing (tokens are skipped on import) | M |
 | A3 | `produced_mana`, game-changer flag, EDHREC rank, color identity of tokens | H | P1 | Missing | S |
-| A4 | Multiple price sources (Cardmarket, TCGplayer, Card Kingdom) and price history | H | P1 and P4 | Partial (CM EUR, current day only) | M |
+| A4 | ~~Multiple price sources and price history~~ | dropped | none | Partial (CM EUR, current day only stays as is) | n/a |
 | A5 | Card-data update that **never deletes a printing in use** and keeps printing ids stable | M | P1 | To verify | S |
 | A6 | Set list, set icons, set type, release order | H | P1 | Partial (set code and name on the card) | S |
 | A7 | Reversible-card and double-faced handling (front/back image, both faces searchable) | H | P1 | Partial (faces stored) | S |
-| A8 | Rulings and oracle tags available in search and card popup | N | P2 | Partial (data stored, little UI) | S |
+| A8 | Rulings and oracle tags available in search and card popup | H (raised from N) | P2 | Partial (data stored, little UI) | S |
+
+**Decisions for section A (2026-11-23)**
+
+| ID | Decision |
+|----|----------|
+| A1 | Keep. Needed. |
+| A2 | Keep. Needed. |
+| A3 | Keep. Add together with A1. |
+| A4 | **Dropped.** Cardmarket EUR, current day only, stays the single price source. No price history, no other sources. |
+| A5 | Keep. Needed. First step: check how the nightly update treats printings in use. |
+| A6 | Keep. |
+| A7 | Keep. Needed for hover previews. |
+| A8 | **Keep, in P2** (raised in priority). Rulings and oracle tags shown in the card popup. |
+
+Open questions for A, not yet answered:
+1. Do tokens get their own images and hover previews, or a name list only?
+2. English printings only, or also foreign-language printings searchable?
+3. Digital-only printings (Arena, MTGO) stay excluded, with the `games` field kept for filtering?
 
 ### B. Deck lifecycle
 
@@ -206,7 +224,7 @@ Most requirements depend on data the app does not store today.
 | H6 | Bulk edit on entries (multi-select) | H | P4 | Missing | M |
 | H7 | **Locations**: binders, lists, boxes, and decks (a copy is either in a binder or assigned to a deck) | H | P4 | Missing | L |
 | H8 | Allocation: assign a copy to a deck, move on disassembly, "build deck from collection" with exact printing first, then other printings | H | P4 | Partial (status per deck card matched to the pool; no explicit assignment) | L |
-| H9 | Collection value, value history, top movers | N | P4 | Partial (current total) | M |
+| H9 | Collection value (current only; history and top movers dropped with A4) | N | P4 | Partial (current total) | M |
 | H10 | Wishlist and **acquire list per deck**; mark as bought; move into collection | H | P4 | Missing | M |
 | H11 | Missing cards per deck with price, and total to complete | H | P4 | Partial | S |
 | H12 | Set completion (own x of y in a set, by rarity) | N | P4 | Missing | M |
@@ -289,7 +307,7 @@ Sizes are rough guesses.
 - Outcome: a short design note per phase and an agreed order.
 
 ### P1: Data foundation
-A1, A2, A3, A5, A6, A7 and the data side of A4. Add test coverage that card-data
+A1, A2, A3, A5, A6, A7. Add test coverage that card-data
 updates keep existing printings.
 Exit: every printing has the attributes needed for the filters, tokens and the
 card to token link are queryable, and a nightly update cannot change or remove
@@ -298,7 +316,7 @@ Why first: search filters (F2), token information (E1, G7) and the hover
 preview with the right face all need it.
 
 ### P2: Make the existing decks pleasant (read-side)
-D1 to D5, D7 to D10, E1, G2 to G9, K6. No card editing yet. Works on decks that
+A8, D1 to D5, D7 to D10, E1, G2 to G9, K6. No card editing yet. Works on decks that
 already exist, so it ships value early and lets users test sort, grouping and
 hover before editing exists.
 Exit: requirements R1, R2, R5, R6, R7 are met for current decks.
@@ -313,7 +331,7 @@ Exit: a user can build, edit, export and restore a deck without leaving the
 site. Requirements R3 and R8 are met.
 
 ### P4: Collection 2.0 and the deck-collection connection
-H1 to H16, H20, A4 (price history), G10.
+H1 to H16, H20, G10.
 Exit: R4 is met. Copies have locations, a copy can be assigned to a deck, and
 "build from collection" and "missing cards" work.
 
