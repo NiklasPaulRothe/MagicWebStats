@@ -514,6 +514,41 @@ Answers to the questions for F:
 | G9 | Breadcrumb path and keyboard navigation | N | P2 | Partial ("up" card) | S |
 | G10 | Folders also for binders and lists in the collection | N | P4 | Missing | S |
 
+**Decisions for section G (2026-11-23)**
+
+The recommendations from the review are accepted; no objections were raised.
+
+| ID | Decision |
+|----|----------|
+| G1 | Have. |
+| G2 | Keep. Need. See the delete rule below. |
+| G3 | Keep. Need. Deck to folder and folder to folder by drag and drop. **No manual reordering** (see below). |
+| G4 | Keep. Need. |
+| G5 | Keep. Need. |
+| G6 | Keep. Need. |
+| G7 | Keep. Need. See the summary rules below. |
+| G8 | Keep. |
+| G9 | Keep. |
+| G10 | Later, decided together with section H. |
+
+**Folder delete rule (G2).** Deleting a folder **moves its decks and
+sub-folders up one level** by default. Deleting the decks inside is a separate
+choice with an extra confirmation that names the folder and the number of decks
+(decks with recorded games cannot be deleted, only archived, see B3). This
+replaces the current behaviour, where sub-folders are removed by cascade.
+
+**Folder summary rules (G7).**
+- Includes decks in **sub-folders**, with a toggle to show only the folder
+  itself.
+- **Archived decks are excluded** by default, with a toggle to include them.
+- Tokens are listed **once each** (token identity is still to be defined, see
+  decision 3 in section 7).
+
+**Ordering.** Folders and decks are not manually reorderable. Order comes only
+from the list sort (G4), so G3 does not include a reorder function.
+
+**Folder sharing** is decided in section J.
+
 ### H. Collection management
 
 | ID | Feature | Pri | Phase | App | Size |
