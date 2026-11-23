@@ -134,6 +134,48 @@ Answers to the open questions for A:
 | B14 | Link a deck to an external source (opt-in, one-way sync, with diff preview before applying) | H | P6 | Partial (reload replaces components) | M |
 | B15 | Detach a linked deck so it becomes local | H | P3 | Missing | S |
 
+**Decisions for section B (2026-11-23)**
+
+| ID | Decision |
+|----|----------|
+| B1 | Keep. Needed. |
+| B2 | Keep. **Commander first.** Other formats are included at lower priority. |
+| B3 | Keep, with a **history protection rule** (see below). |
+| B4 | Keep, low priority. |
+| B5 | Keep, low priority. |
+| B6 | Keep. Version changes are **always chosen by the user**, never automatic. The system may show the card diff since the last version, but does not bump a version. |
+| B7 | Keep. Needed. |
+| B8 | Keep. Needed. |
+| B9 | Keep, and **templates can be shared between users**. Needs a sharing model (see questions). |
+| B10 | Keep, **very low priority**. |
+| B11 | Keep, low priority but good to have. |
+| B12 | Keep. Needed. |
+| B13 | Keep. |
+| B14 | Keep (P6). |
+| B15 | Keep. Needed. |
+
+**History protection rule (B3).** Recorded games must never lose or change
+data because a deck was deleted or edited.
+
+What the code does today (checked in `app/models.py`):
+- `participants.deck_id` references `decks.id` with `ondelete='RESTRICT'`, so
+  the database already refuses to delete a deck that appears in a game.
+- A game links to its deck only by `deck_id`. The deck's **commander, partner
+  and color identity live on the `decks` row**. Changing them on the deck
+  therefore silently changes how every past game of that deck is displayed and
+  counted (color statistics, commander statistics). This is the gap to close.
+
+Proposed rule, to be confirmed:
+1. A deck with at least one recorded game can be **archived but not deleted**.
+   A deck with no games can be deleted for real.
+2. Each participant row stores a **snapshot** of what was true at game time:
+   commander, partner, color identity and deck name. Statistics for past games
+   read the snapshot, not the live deck.
+3. Editing a deck's cards, categories or tags never touches game data.
+4. Existing games get their snapshot filled from the current deck data once, in
+   a migration run on the local database first.
+5. Game data is also linked to the deck **version** that was played (E13).
+
 ### C. Deck editing
 
 | ID | Feature | Pri | Phase | App | Size |
