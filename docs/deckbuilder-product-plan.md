@@ -828,6 +828,11 @@ Findings next to this rule, none changed yet:
 3. Duplicate username or email errors on the form reveal which usernames and
    emails exist. Low risk on a private site.
 
+**Decision on these findings (2026-11-23):** findings 1 and 2 are **not
+critical and are not being fixed**. Activation exists only to control who may
+register, not to cut off access later. Nothing changes in the login or
+registration code.
+
 ### K. Platform and quality
 
 | ID | Feature | Pri | Phase | App | Size |
@@ -842,6 +847,76 @@ Findings next to this rule, none changed yet:
 | K8 | Migration path: existing linked decks become local decks without losing marks, categories or statuses | M | P3 | n/a | M |
 | K9 | Rate limits and size limits on imports and bulk edits | H | P3 | Partial (CSV size limit) | S |
 | K10 | Accessibility basics (keyboard, contrast, labels) | N | all | To verify | S |
+
+**Decisions for section K (2026-11-23)**
+
+Recommendations are accepted except where noted.
+
+| ID | Decision |
+|----|----------|
+| K1 | Keep, with the **privacy rule** below. |
+| K2 | Keep. Need. |
+| K3 | Keep. Need. A **warning** ("this deck changed elsewhere, reload") when saving a stale view. Automatic merging comes later, together with collaborators (J4). |
+| K4 | Keep. Need. A deck loads **all cards at once**. Collections page on the server (H4). |
+| K5 | Keep. Need. |
+| K6 | Keep. **The UI language is English.** German may be added later, so texts must be kept in a form that can be translated (see open points). |
+| K7 | Keep. **Tests are wanted**, for the data-safety rules and for the new features. This replaces the usual "no tests unless asked" default for this work. |
+| K8 | Keep. Need. |
+| K9 | Keep. Need. |
+| K10 | Keep. |
+
+**Privacy rule (K1).** A **private** deck hides only its **card list** (cards,
+boards, categories, tags, notes, prices of cards). Its **statistics stay
+visible to everyone** (games, win rate, rating, color and commander data), as
+for every deck today. This applies to **maintainers too**: a maintainer cannot
+see the card list of a private deck. **Admins know everything** and can see
+private card lists.
+
+**Maintainer rights (K1).** Maintainers add statistics: games, players and
+decks as today, and reactivating archived decks. They have **no other
+moderation rights** and cannot change another user's deck or collection. Nothing
+in the deck and collection work gives maintainers new rights.
+
+**Other answers**
+
+| # | Topic | Answer |
+|---|-------|--------|
+| 1 | Concurrent edits | Warning for now, merge later with collaboration. |
+| 2 | Language | English now, German possibly later. |
+| 3 | Maintainer rights | As above: statistics only, no moderation. |
+| 4 | Admin rights | Admins see everything. |
+| 5 | Loading decks | Load all cards at once. |
+| 6 | Restore points | **The user decides where and when** a snapshot of a deck is made (B8). No automatic snapshot before imports or bulk edits is added. The edit history (B7) still records every change. |
+
+**Consequences and open points**
+1. **Private decks and comments.** The statistics page of a private deck stays
+   visible to everyone. Should other users be able to comment on a private deck's
+   page, or are comments allowed only when the deck is site-wide? Earlier text
+   assumed a private deck has no comments, because only the owner could see it.
+   That no longer holds.
+2. **Private decks elsewhere.** Anywhere a deck's cards appear for other users
+   must respect the privacy rule: the "which of my decks contain this card"
+   list, the folder token summary (G7), a shared folder (J3), and the card
+   popup. Only the owner (and admins) may see card-derived data of a private
+   deck. Needs a decision on whether the **token summary of a folder** counts
+   private decks of other users (it does not, since folders are personal).
+3. **Existing English and German text.** Many current messages and labels are
+   German ("Es gibt schon ein Deck mit diesem Namen.", "Archivieren",
+   "Fehler beim Aktualisieren des Bildes") and the API formats dates as
+   "D.M.YYYY". Should the **existing** screens be translated to English as well,
+   or only new screens? And should the German date format stay on the stats
+   pages? Without a decision, new screens are English and old ones stay as they
+   are, which is the mixed state K6 wanted to remove.
+4. **Translation readiness.** If German may return, user-visible texts should go
+   through one translation mechanism (for example Flask-Babel) from the start,
+   instead of strings in templates and routes. This costs more now and saves a
+   rewrite later. Decide whether to build it in.
+5. **Tests.** The plan needs a test list per phase. At minimum: printings never
+   change without user action, imports never overwrite chosen printings, a deck
+   with games cannot be deleted, a deck's commander and colors are locked after
+   the first game, private card lists are hidden from non-owners and
+   maintainers, every route requires login, folder delete moves contents up, and
+   per-player deck name uniqueness.
 
 ## 4. What the site needs before a user can leave other sites
 
