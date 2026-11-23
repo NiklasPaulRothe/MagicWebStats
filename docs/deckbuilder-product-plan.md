@@ -310,6 +310,20 @@ Points that follow from these answers and still need a decision:
 - **Several categories per card:** the deck-card table currently stores one
   primary and several secondary categories, so the data already supports it.
 
+**Decided on these points (2026-11-23)**
+1. **Hidden boards:** hiding only affects display. A hidden board still counts
+   toward price, legality and statistics **if the board is set to count**.
+2. **Owned-first rule:** as proposed. Prefer an owned copy that is not assigned
+   to another deck, then the oldest owned printing, then the user's chosen
+   fallback rule when nothing is owned.
+3. **Printings you do not own:** a user may always choose a printing they do not
+   own. The card then shows as not owned in the collection status and appears in
+   the missing-cards list (H11) and the acquire board. Owning a printing is never
+   a requirement for choosing it.
+
+Still to confirm: whether a card sits on exactly one board at a time (my
+reading of the answer on "one place or several").
+
 ### D. Deck views: sort, group, filter, display
 
 | ID | Feature | Pri | Phase | App | Size |
