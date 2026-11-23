@@ -324,6 +324,23 @@ Points that follow from these answers and still need a decision:
 Still to confirm: whether a card sits on exactly one board at a time (my
 reading of the answer on "one place or several").
 
+**Decisions for section C, second group (C6 to C14) (2026-11-23)**
+
+The user replied only on tags versus categories. The rest follows the
+recommendation made in the review and counts as agreed unless vetoed.
+
+| ID | Decision |
+|----|----------|
+| C6 | Keep. Need. |
+| C7 | Keep. Need. **Tags and categories both stay for now.** They overlap. Revisit after real use whether to merge them (for example, a category as a tag with a display position). The data model should not make a later merge hard. |
+| C8 | Keep. Need. |
+| C9 | Keep. Need. |
+| C10 | Keep. |
+| C11 | Keep. |
+| C12 | Keep. |
+| C13 | Optional, lowest priority (C3 custom boards cover most of it). **Unconfirmed.** |
+| C14 | **Dropped** as a separate feature, because a custom board (C3) does the same. **Unconfirmed.** |
+
 ### D. Deck views: sort, group, filter, display
 
 | ID | Feature | Pri | Phase | App | Size |
