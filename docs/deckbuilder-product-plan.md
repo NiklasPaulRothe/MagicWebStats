@@ -338,8 +338,21 @@ recommendation made in the review and counts as agreed unless vetoed.
 | C10 | Keep. |
 | C11 | Keep. |
 | C12 | Keep. |
-| C13 | Optional, lowest priority (C3 custom boards cover most of it). **Unconfirmed.** |
-| C14 | **Dropped** as a separate feature, because a custom board (C3) does the same. **Unconfirmed.** |
+| C13 | Optional, lowest priority (C3 custom boards cover most of it). **Confirmed.** |
+| C14 | **Dropped** as a separate feature, because a custom board (C3) does the same. **Confirmed.** |
+
+**Decisions for section C, third group (C15 to C20) (2026-11-23)**
+
+| ID | Decision |
+|----|----------|
+| C15 | Keep. Proxy status exists today and carries over into the new board model. |
+| C16 | Keep, later. |
+| C17 | Keep. Need. Builds on the edit history (B7). |
+| C18 | Keep. Need. Depends on the format rules (B2). |
+| C19 | **Dropped entirely.** No custom cards. |
+| C20 | Keep. Need. Cards outside the commander's color identity are **flagged with a warning, not blocked** (my recommendation, agreed with the rest). |
+
+Section C is complete.
 
 ### D. Deck views: sort, group, filter, display
 
