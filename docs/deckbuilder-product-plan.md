@@ -1,0 +1,429 @@
+# Deck and Collection Management: Product Plan
+
+Status: planning only. Nothing here is built or scheduled.
+Branch: `feature/deckbuilder-research`
+Date: 2026-11-23
+Companion document: [deckbuilder-feature-research.md](deckbuilder-feature-research.md)
+(requirement mapping R1 to R8 and the first feature catalogue).
+
+## 1. Goal
+
+Users manage their decks and their collection **entirely on this site**.
+Archidekt and Moxfield become optional import sources, not the place where
+decks live. The site also keeps what no other deck site has: game results,
+Elo ratings and per-deck play statistics.
+
+Direction decided in the last review: build real deck and collection
+management, not a mirror of external links.
+
+### Design principles
+
+1. **The site owns the data.** A deck is edited here. A linked source (Archidekt
+   or Moxfield) is an optional one-time import or an opt-in sync, never a
+   silent overwrite.
+2. **Nothing changes unless the user changed it.** Printings, finishes,
+   quantities, categories and folder placement only change by explicit user
+   action. Defaults apply to newly added cards only.
+3. **Everything exports.** Users can leave at any time (text, CSV, Archidekt and
+   Moxfield compatible formats). This also protects against our own bugs.
+4. **Deck and collection are connected.** A physical copy belongs to a
+   collection entry and may be assigned to one deck. The site always answers
+   "do I own this, where is it, is it free".
+5. **Per-user view settings.** Sorting, grouping and filters are view state,
+   saved per user and per context, and never change the data.
+6. **Reversible edits.** Deck changes are logged so that they can be undone and
+   restored.
+
+## 2. Sites reviewed
+
+Sources read for this document are marked **read**. Everything else is from
+general knowledge and **not re-checked online**. Verify a feature on the
+site itself before copying its behaviour.
+
+| Site | Strength to borrow | Basis |
+|------|--------------------|-------|
+| Archidekt | Visual stacks, categories, flexible group/sort (about 17 sort options), per-user view settings, deck history, collaborators, pinned cards, card packages, Scryfall-syntax filter inside a deck, EDHREC and Spellbook integration, playtester, collection with import/export and "add deck to collection" | **read** (EDHREC guide); features page not readable |
+| Moxfield | Fast text-plus-visual builder, bulk edit with set/foil/tags, global and local tags, collection tracker with full/partial match markers, Commander bracket and game-changer tooling, Scryfall syntax search, primer writing in Markdown, bookmarks | **read** (community primer, feedback board, brackets page snippet) |
+| ManaBox | Collection split into binders and lists; **decks registered in the collection** (cards are physically located in a binder or deck); "build from collection" finds exact then alternative printings and moves cards; update and disassemble a deck; deck stats (curve, mana production, cost distribution, types, **tokens produced**); deck value with filters (ignore boards, basic lands, tags); basic-land autofill; goldfish simulator; collection filter in card search | **read** (deck and collection guides) |
+| TappedOut | Deck folders (also for other users' decks), **maybeboard**, **acquire board** (what is still needed, synced with a want list), binders, inventory and wishlist pages, cubes, deck charts, flexible column import for collections | **read** (help pages) |
+| AetherHub | Visual builder with click-to-add, legality checks that read the commander zone, URL import, "what can I build from my collection" helper, compare collection to a deck | **read** (builder docs and snippets) |
+| Deckbox | Inventory, tradelist, wishlist, shareable links, collection export with selectable columns, flexible import, standardised sort (type, then mana value, then name) | snippets only |
+| Deckstats | Drag and drop card adding, keyboard adding (arrows and enter), analysis charts, collection tracking, tags, card-list format for non-deck lists | snippets only |
+| Scryfall | Search syntax as the model for filters (printing and card attributes), `unique=prints`, tagger tags | knowledge |
+| EDHREC and Commander Spellbook | Recommendations per commander, combo detection | **read** (via Archidekt guide) |
+| MTGGoldfish | Price per deck, budget tools, price history | knowledge |
+| Cube Cobra | Cube lists, tagging, analysis | knowledge |
+| ManaArchive and similar | Binder, page and slot location for each card | snippet only |
+
+## 3. Full feature breakdown
+
+How to read the tables:
+
+- **Phase** refers to the roadmap in section 5 (P1 to P7).
+- **Pri**: **M** = must (stated requirement or needed for the goal), **H** = high
+  (common on every comparable site), **N** = nice to have, **L** = later or
+  optional.
+- **App**: **Have**, **Partial**, **Missing**, verified from code on `main`
+  where stated in the companion document.
+- **Size** is a rough effort guess: S (days), M (about one to two weeks),
+  L (several weeks), XL (more than a month). These are guesses to help
+  ordering, not estimates.
+
+### A. Card data foundation
+
+Most requirements depend on data the app does not store today.
+
+| ID | Feature | Pri | Phase | App | Size |
+|----|---------|-----|-------|-----|------|
+| A1 | Printing attributes: collector number, promo flag and types, border color, frame, full art, security stamp, set type, finishes, games, language, Universes Beyond flag, first-printing flag, reprint flag | M | P1 | Missing | M |
+| A2 | Store tokens and the link from each card to the tokens it creates (Scryfall `all_parts`) | M | P1 | Missing (tokens are skipped on import) | M |
+| A3 | `produced_mana`, game-changer flag, EDHREC rank, color identity of tokens | H | P1 | Missing | S |
+| A4 | Multiple price sources (Cardmarket, TCGplayer, Card Kingdom) and price history | H | P1 and P4 | Partial (CM EUR, current day only) | M |
+| A5 | Card-data update that **never deletes a printing in use** and keeps printing ids stable | M | P1 | To verify | S |
+| A6 | Set list, set icons, set type, release order | H | P1 | Partial (set code and name on the card) | S |
+| A7 | Reversible-card and double-faced handling (front/back image, both faces searchable) | H | P1 | Partial (faces stored) | S |
+| A8 | Rulings and oracle tags available in search and card popup | N | P2 | Partial (data stored, little UI) | S |
+
+### B. Deck lifecycle
+
+| ID | Feature | Pri | Phase | App | Size |
+|----|---------|-----|-------|-----|------|
+| B1 | Create a deck inside the site: name, format, commander(s), partner/background/companion | M | P3 | Missing (decks are created from a link) | M |
+| B2 | Formats and their rules (Commander, Brawl, cEDH, Modern, Standard, Pauper, Limited, custom) incl. deck size, copy limits, banned lists | H | P3 | Partial (legalities stored per card) | M |
+| B3 | Delete, archive and reactivate a deck | H | P3 | Partial (archive and reactivate exist; no delete by owner) | S |
+| B4 | Clone a deck | H | P3 | Missing | S |
+| B5 | Deck description and primer (Markdown) | N | P6 | Missing | M |
+| B6 | Deck versions as today (rework, patch, change) **tied to real card diffs** | H | P3 | Partial (version numbers exist, no card diff) | M |
+| B7 | Automatic edit history with undo and "restore to this state" | H | P3 | Missing | L |
+| B8 | Named snapshots (for example "before the rework") | N | P3 | Missing | S |
+| B9 | Deck templates and starter packages (for example a mana base) | L | P7 | Missing | M |
+| B10 | Precon library and "copy precon" | N | P7 | Partial (precon decks exist as shared decks) | M |
+| B11 | Deck cover image (commander art or any printing) | H | P3 | Partial (commander image choice exists) | S |
+| B12 | Deck notes and per-card notes | N | P3 | Missing | S |
+| B13 | Deck status: building, finished, retired, "on the shelf" | N | P3 | Partial (active and archived) | S |
+| B14 | Link a deck to an external source (opt-in, one-way sync, with diff preview before applying) | H | P6 | Partial (reload replaces components) | M |
+| B15 | Detach a linked deck so it becomes local | H | P3 | Missing | S |
+
+### C. Deck editing
+
+| ID | Feature | Pri | Phase | App | Size |
+|----|---------|-----|-------|-----|------|
+| C1 | Add cards by name with autocomplete, and by advanced search | M | P3 | Partial (autocomplete only) | M |
+| C2 | Change quantity (plus and minus), remove card | M | P3 | Missing | S |
+| C3 | Boards: mainboard, sideboard, maybeboard, commander zone, companion, **acquire board** | M | P3 | Partial (`in_deck` flag only) | M |
+| C4 | Pick a printing per card and keep it; same card in two printings in one deck | M | P3 | Partial (picker exists, one printing per card) | M |
+| C5 | Default printing preference used when adding (newest, oldest, cheapest, owned first, specific set), **never applied to existing cards** | H | P3 | Missing | S |
+| C6 | Categories per card, create/rename/reorder categories, drag a card between categories | M | P3 | Partial (stored, read-only) | M |
+| C7 | Tags per card (global and per deck), several tags per card | H | P3 | Missing | M |
+| C8 | Multi-select, then bulk move, tag, remove, change printing | H | P3 | Missing | M |
+| C9 | Drag and drop of cards between categories and boards | H | P3 | Missing | M |
+| C10 | Basic-land autofill based on mana needed | H | P3 | Missing | S |
+| C11 | Text editor mode (bulk edit): `1 Sol Ring (CMM) 400 *F* #tag` | H | P3 | Missing | M |
+| C12 | Replace card with another card in the same slot (keeps category/tags) | N | P3 | Missing | S |
+| C13 | Pin cards / scratchpad of candidates across decks | N | P3 | Missing | S |
+| C14 | Custom lists inside a deck (for example "chopping block") | N | P3 | Missing | S |
+| C15 | Proxy marker per card and per deck | H | P4 | Have (status `proxy`) | n/a |
+| C16 | Keyboard shortcuts | N | P3 | Missing | S |
+| C17 | Undo and redo within a session | H | P3 | Missing | M |
+| C18 | Cards of a deck that are **not legal** are flagged inline | H | P3 | Missing | S |
+| C19 | Custom cards (name, text, image) | L | P7 | Missing | L |
+| C20 | Commander-specific: color identity enforcement, partner/background pairing, "cards outside identity" warning | H | P3 | Partial (color identity stored) | M |
+
+### D. Deck views: sort, group, filter, display
+
+| ID | Feature | Pri | Phase | App | Size |
+|----|---------|-----|-------|-----|------|
+| D1 | Group by: type, category, tag, color, color identity, mana value, rarity, set, owned or not owned, price band, board | M | P2 | Partial (type, category, collection) | M |
+| D2 | Sort within group by multiple keys (for example type, then mana value, then name), ascending/descending | M | P2 | Missing | M |
+| D3 | View modes: stacks, grid, table, text | H | P2 | Partial (stacks) | M |
+| D4 | Table with sortable columns and column picker | H | P2 | Missing | M |
+| D5 | In-deck filter: name, type, color, text, mana value, price range, collection status, tag | H | P2 | Missing | M |
+| D6 | Scryfall-style syntax in the in-deck filter | N | P5 | Missing | M |
+| D7 | **Hover preview showing the selected printing** (and token image where relevant) | M | P2 | Missing | S |
+| D8 | Price source switch, deck total, per-card price, total by group | H | P2 | Partial | S |
+| D9 | Saved view settings per user (and per deck) | H | P2 | Missing | S |
+| D10 | Compact list for phones and low bandwidth | H | P2 | Missing | S |
+| D11 | Highlight cards on a click of a tag or category | N | P2 | Missing | S |
+| D12 | Print view and proxy sheet export | N | P6 | Missing | M |
+
+### E. Deck analysis
+
+| ID | Feature | Pri | Phase | App | Size |
+|----|---------|-----|-------|-----|------|
+| E1 | **Tokens produced by the deck**, each token once, with the cards that make it | M | P2 | Missing | M |
+| E2 | Mana curve, cost distribution, color pips, type distribution | H | P5 | Missing | M |
+| E3 | Mana production by color, color-source counts | H | P5 | Missing | M |
+| E4 | Format legality check with an explanation list | H | P5 | Missing | M |
+| E5 | Commander bracket estimate, game-changer list, tutor and extra-turn counts | H | P5 | Missing | M |
+| E6 | Land count and ramp/draw/removal counts using oracle tags | N | P5 | Missing (tags are stored) | M |
+| E7 | Deck price, price by board, budget limit warning | H | P5 | Partial | S |
+| E8 | Goldfish and opening-hand simulator, draw probabilities | N | P7 | Missing | L |
+| E9 | Combo detection (Commander Spellbook) | L | P7 | Missing | M |
+| E10 | Recommendations (EDHREC) | L | P7 | Missing | M |
+| E11 | Compare two decks (cards in common, differences, price delta) | N | P5 | Missing | M |
+| E12 | **Play statistics per card** from this site's own games (which cards sit in winning decks, cards never played) | N | P5 | Missing; a differentiator | L |
+| E13 | Game result linked to the deck **version** that was played | H | P5 | Partial (version numbers exist, no card state per game) | M |
+
+### F. Card search
+
+| ID | Feature | Pri | Phase | App | Size |
+|----|---------|-----|-------|-----|------|
+| F1 | Search form: name, type, subtype, text, color, color identity, mana value, power/toughness, rarity, set, format legality, price range | M | P3 | Missing | L |
+| F2 | **Tri-state filters** (require / ignore / exclude) for printing attributes: first print only, no Universes Beyond, no promo, no Un-sets, no digital-only, no oversized, frame, border, finish, language | M | P3 | Missing | M |
+| F3 | Result view: one card per name or **every printing** (`unique=cards/prints`) | M | P3 | Missing | M |
+| F4 | Sort results: name, price, mana value, release date, popularity | H | P3 | Missing | S |
+| F5 | "Only in my collection", "not in my collection", "free copies only" | H | P3 | Missing | M |
+| F6 | "In color identity of this deck" and "legal in this format" toggles | H | P3 | Missing | S |
+| F7 | Saved filter presets (for example "No UB, first prints only") that apply as defaults | M | P3 | Missing | S |
+| F8 | Syntax box (Scryfall style) | N | P5 | Missing | L |
+| F9 | Search by oracle tag (ramp, removal, draw) | N | P5 | Missing | S |
+| F10 | Show which of my decks already contain the card | H | P3 | Partial (in the card popup) | S |
+
+### G. Organisation: folders, tags, lists
+
+| ID | Feature | Pri | Phase | App | Size |
+|----|---------|-----|-------|-----|------|
+| G1 | Folders and sub-folders for decks | M | P2 | Have (create, nest, move) | n/a |
+| G2 | Rename folder, delete folder (with choice: move content up, or delete content), restructure without data loss | M | P2 | Missing | S |
+| G3 | Drag and drop for deck → folder, folder → folder, reorder | M | P2 | Partial (deck → folder) | S |
+| G4 | Sort and filter the deck list (name, updated, colors, format, tag, price, games played) | M | P2 | Missing | M |
+| G5 | Bulk select on the deck list: move, archive, tag | H | P2 | Missing | S |
+| G6 | Tag decks, filter by tag | H | P2 | Partial (tags exist, no filter) | S |
+| G7 | Folder-level summary: deck count, total price, **tokens needed across all decks (each once)** | M | P2 | Missing | M |
+| G8 | Favorites and pinned decks | N | P2 | Missing | S |
+| G9 | Breadcrumb path and keyboard navigation | N | P2 | Partial ("up" card) | S |
+| G10 | Folders also for binders and lists in the collection | N | P4 | Missing | S |
+
+### H. Collection management
+
+| ID | Feature | Pri | Phase | App | Size |
+|----|---------|-----|-------|-----|------|
+| H1 | Filters on rarity, color, type, set, price range, finish, language, condition, tag, location, owned count | M | P4 | Missing (name search only) | M |
+| H2 | Combine filters and sort by several keys (example: uncommon, white, sorcery, price descending) | M | P4 | Missing (one sort key) | M |
+| H3 | Saved views and presets | H | P4 | Missing | S |
+| H4 | Server-side paging, sorting and filtering | H | P4 | Missing (client-side) | M |
+| H5 | Edit an entry in place: count, printing, finish, language, condition, tags, notes | H | P4 | Partial (add, remove) | M |
+| H6 | Bulk edit on entries (multi-select) | H | P4 | Missing | M |
+| H7 | **Locations**: binders, lists, boxes, and decks (a copy is either in a binder or assigned to a deck) | H | P4 | Missing | L |
+| H8 | Allocation: assign a copy to a deck, move on disassembly, "build deck from collection" with exact printing first, then other printings | H | P4 | Partial (status per deck card matched to the pool; no explicit assignment) | L |
+| H9 | Collection value, value history, top movers | N | P4 | Partial (current total) | M |
+| H10 | Wishlist and **acquire list per deck**; mark as bought; move into collection | H | P4 | Missing | M |
+| H11 | Missing cards per deck with price, and total to complete | H | P4 | Partial | S |
+| H12 | Set completion (own x of y in a set, by rarity) | N | P4 | Missing | M |
+| H13 | Condition, language, foil/etched, signed, altered, purchase price | H | P4 | Partial (condition, language, finish) | M |
+| H14 | Import: own CSV, ManaBox, Archidekt, Moxfield, Deckbox, flexible column mapping; dry run with errors | H | P4 | Partial (standard, ManaBox) | M |
+| H15 | Export with chosen columns | H | P4 | Missing | S |
+| H16 | Duplicate and "trade bait" view (copies beyond what decks need) | N | P4 | Missing | S |
+| H17 | Trade list and want list sharing | L | P7 | Missing | M |
+| H18 | Public read-only collection link | L | P6 | Missing | S |
+| H19 | Scanner | L | out of scope | Missing | n/a |
+| H20 | Proxy inventory (cards printed as proxies, not part of the collection value) | N | P4 | Partial (proxy status per deck card) | S |
+
+### I. Import, export and interop
+
+| ID | Feature | Pri | Phase | App | Size |
+|----|---------|-----|-------|-----|------|
+| I1 | Paste or upload a decklist (plain text, MTGO, Arena, Archidekt, Moxfield text formats) with preview and error report | M | P3 | Missing | M |
+| I2 | Import a deck from an Archidekt or Moxfield link **once**, as a local copy | M | P3 | Have (but as a linked mirror) | S |
+| I3 | Export a deck: text, Arena, MTGO, CSV, Archidekt, Moxfield, Cardmarket wants list | H | P3 | Missing | M |
+| I4 | Export a whole folder as a zip | N | P6 | Missing | S |
+| I5 | Backup and restore of all of a user's data (JSON) | H | P6 | Missing | M |
+| I6 | Scryfall ids in all exports so printings survive the round trip | M | P3 | n/a | S |
+| I7 | Optional sync from a linked source with diff preview (see B14) | H | P6 | Partial | M |
+
+### J. Sharing and social
+
+| ID | Feature | Pri | Phase | App | Size |
+|----|---------|-----|-------|-----|------|
+| J1 | Deck visibility: private, link only, public | H | P6 | Partial (the overview is link-reachable; no setting) | S |
+| J2 | Public deck page without login | H | P6 | Partial | S |
+| J3 | Share a read-only folder | N | P6 | Missing | S |
+| J4 | Collaborators on a deck | L | P7 | Missing | L |
+| J5 | Comments, likes, follows | L | P7 | Missing | L |
+| J6 | Bookmarks of other users' decks | N | P6 | Missing | S |
+| J7 | Clone another user's public deck | N | P6 | Missing | S |
+
+### K. Platform and quality
+
+| ID | Feature | Pri | Phase | App | Size |
+|----|---------|-----|-------|-----|------|
+| K1 | Permissions: the owner edits, others view; maintainers as today | M | P3 | Partial | S |
+| K2 | Audit trail for deck and collection writes | H | P3 | Partial (audit service exists) | S |
+| K3 | Concurrency: two tabs editing the same deck do not lose changes | H | P3 | Missing | M |
+| K4 | Performance: decks with 100+ cards and collections with 10,000+ entries stay fast | H | P2 to P4 | To verify | M |
+| K5 | Mobile layout and touch alternatives for hover and drag and drop | H | P2 to P3 | Partial (to verify) | M |
+| K6 | One UI language per screen (German or English, not mixed) | H | P2 | Mixed today | S |
+| K7 | Tests for data-safety rules (printing never changes by itself, import never destroys local edits) | M | P1 and P3 | n/a | M |
+| K8 | Migration path: existing linked decks become local decks without losing marks, categories or statuses | M | P3 | n/a | M |
+| K9 | Rate limits and size limits on imports and bulk edits | H | P3 | Partial (CSV size limit) | S |
+| K10 | Accessibility basics (keyboard, contrast, labels) | N | all | To verify | S |
+
+## 4. What the site needs before a user can leave other sites
+
+Minimum set to be "complete enough to manage decks only here":
+
+- Create a deck (B1), choose format and commander (B2, C20).
+- Add, remove and change quantity of cards through search (C1, C2, F1 to F7).
+- Boards: main, side, maybe, commander (C3), categories and tags (C6, C7).
+- Choose a printing that stays (C4, C5, A5).
+- Import a decklist from text or a link (I1, I2) and export it (I3).
+- Sort, group and filter the deck (D1 to D5, D7).
+- Legality check and price (E4, E7).
+- Folders with rename and delete (G1 to G4).
+- Edit history and undo (B7).
+- Own the collection: filters, in-place edit, locations (H1 to H7, H14, H15).
+- Connect the two: copy assigned to deck, missing cards (H8, H11).
+
+Everything else (analysis extras, social, playtester) is additive.
+
+## 5. Phased roadmap
+
+Phases are ordered by dependency. Each phase ends with something usable.
+Sizes are rough guesses.
+
+### P0: Decisions (before any code)
+- Confirm the direction (local decks, linked sources as import).
+- Decide the rules in section 7 (printing stability, token identity, folder
+  deletion, language).
+- Decide the data model shape (section 6) and the migration approach.
+- Outcome: a short design note per phase and an agreed order.
+
+### P1: Data foundation
+A1, A2, A3, A5, A6, A7 and the data side of A4. Add test coverage that card-data
+updates keep existing printings.
+Exit: every printing has the attributes needed for the filters, tokens and the
+card to token link are queryable, and a nightly update cannot change or remove
+a printing that a deck or collection entry uses.
+Why first: search filters (F2), token information (E1, G7) and the hover
+preview with the right face all need it.
+
+### P2: Make the existing decks pleasant (read-side)
+D1 to D5, D7 to D10, E1, G2 to G9, K6. No card editing yet. Works on decks that
+already exist, so it ships value early and lets users test sort, grouping and
+hover before editing exists.
+Exit: requirements R1, R2, R5, R6, R7 are met for current decks.
+
+### P3: Native deck editing
+B1 to B4, B6 to B8, B11 to B15, C1 to C18, C20, F1 to F7, F10, I1 to I3, I6, K1 to
+K3, K7 to K9.
+Introduces the rule that a deck is either **local** (default) or **linked**
+(until detached). Existing decks migrate to local with a one-time notice and
+an optional link for re-import.
+Exit: a user can build, edit, export and restore a deck without leaving the
+site. Requirements R3 and R8 are met.
+
+### P4: Collection 2.0 and the deck-collection connection
+H1 to H16, H20, A4 (price history), G10.
+Exit: R4 is met. Copies have locations, a copy can be assigned to a deck, and
+"build from collection" and "missing cards" work.
+
+### P5: Analysis and play integration
+E2 to E7, E11 to E13, F8, F9, D6.
+Exit: curve, mana, legality, bracket checks, and game results linked to the
+deck version that was played.
+
+### P6: Sharing, backup, sync
+B5, B14, D12, I4, I5, I7, J1 to J3, J6, J7, H18.
+Exit: deck visibility settings, backup, safe optional sync with diff preview.
+
+### P7: Optional
+B9, B10, C19, E8 to E10, H17, J4, J5.
+
+### Dependency summary
+
+```
+P0 decisions
+ └─ P1 data foundation ─┬─ P2 read-side views (tokens, hover, sort, folders)
+                        ├─ P3 native editing (needs search filters from P1)
+                        │    └─ P4 collection 2.0 (needs deck editing for allocation)
+                        │         └─ P5 analysis + game integration
+                        └─ P6 sharing/backup (needs P3)
+```
+
+P2 and P3 can overlap once P1 is done. P4 can start in parallel with P3 for the
+filter and edit parts (H1 to H6, H14, H15); allocation (H7, H8) waits for P3.
+
+## 6. Data model implications (high level)
+
+Not a schema. This lists what has to change so the plan holds together.
+
+- **Card printing**: new columns from A1 to A3. Add an index on `oracle_id` plus
+  the first-print flag for fast "first prints only" queries.
+- **Tokens**: a `tokens` table (or token rows in the card table with a type
+  marker) and a `card_token` relation. Define token identity once, then use it
+  for dedupe in deck and folder summaries.
+- **Deck**: `source` (local, linked), `source_url`, `format`, `visibility`,
+  `description`, `status`. A `deck_event` log for B7, with enough payload to
+  undo (added, removed, quantity, printing, board, category, tags).
+- **Deck component**: `board` instead of the `in_deck` flag, `sort_position`,
+  `added_at`, `note`, and tags in a join table. Allow the same card name
+  twice with different printings.
+- **Categories and tags**: per deck category list (name, order, colour,
+  include-in-price flag), tags as a join.
+- **Collection entry**: `location` (binder, list, box, deck), optional
+  `deck_id` assignment, `condition`, `purchase_price`, notes, tags. A copy is
+  either free or assigned to at most one deck.
+- **Saved views**: per user, per context (deck, collection, search),
+  JSON of filters and sort keys.
+- **User preferences**: default printing rule, default search presets, price
+  source, language.
+- **Game participant**: optional `deck_version` or snapshot id (E13).
+- Migrations follow the project's SQL migration approach (see ADR-001). Every
+  migration runs on the local database first.
+
+## 7. Decisions needed
+
+1. **Printing stability.** Proposed rule: a printing changes only by user
+   action or first import. Preferences affect new cards only. A linked-source
+   sync shows a diff and never overwrites silently. Confirm.
+2. **Existing linked decks.** Convert to local on first edit, or convert all at
+   once? What happens to the nightly reload?
+3. **Token identity.** Same token when name, types, power/toughness, colors and
+   abilities match? Printing of the token is irrelevant for the folder summary.
+4. **Folder deletion.** Options: move content up one level, delete decks too,
+   or refuse while not empty. The current model deletes sub-folders by cascade,
+   which loses structure.
+5. **Allocation model.** Should a copy be explicitly assigned to a deck
+   (ManaBox style, accurate, more work) or only matched (current style,
+   simpler, can double-count)?
+6. **Search UI.** Filter form with tri-state toggles, syntax box, or both.
+7. **Formats at launch.** Commander only, or also Standard, Modern, Pauper?
+8. **Language.** German, English, or switchable.
+9. **Multi-user.** Are decks strictly personal, or can collaborators edit?
+10. **Scope of playtesting.** Skip, or a basic goldfish only.
+
+## 8. Risks
+
+- **Data loss on migration.** Existing collection marks, categories and
+  versions must survive the change to local decks. Needs a dry run on a copy
+  of the local database and a restore path.
+- **Card-data updates breaking printings.** A nightly Scryfall update can remove
+  or change printings. A1/A5 handle this in P1.
+- **Scope.** The full list is a large product. P2 and P3 deliver most of the
+  value. Do not start P5 to P7 before P3 is stable.
+- **Search performance.** Printing-level search across about 100k printings with
+  several tri-state filters needs indexes and server-side queries.
+- **Concurrency and undo.** Event-log based undo is easy to start and hard to
+  retrofit. Add the log at the start of P3.
+
+## 9. Sources
+
+- EDHREC, [How to use Archidekt](https://edhrec.com/guides/how-to-use-archidekt-the-mtg-deckbuilding-site)
+- [Moxfield primer (Gist)](https://gist.github.com/Jerakin/24be913c6106546136c45d1d028f9af9) and the
+  [Moxfield feedback board](https://moxfield.nolt.io/315), including the
+  threads on [bulk tags](https://moxfield.nolt.io/956),
+  [sub-grouping](https://moxfield.nolt.io/2653),
+  [custom lists within decks](https://moxfield.nolt.io/1834),
+  [collection tracker rules](https://moxfield.nolt.io/2240) and
+  [splitting copies across tags](https://moxfield.nolt.io/1453)
+- [Moxfield Commander brackets](https://moxfield.com/commanderbrackets) (search snippet only; page needs JavaScript)
+- ManaBox guides: [deck basics](https://manabox.app/guides/decks/getting-started/),
+  [decks in the collection](https://manabox.app/guides/decks/collection-decks/),
+  [collection FAQ](https://manabox.app/guides/collection/faq/)
+- TappedOut help: [decks](https://tappedout.net/help-desk/decks/), plus the
+  [inventory overhaul post](https://tappedout.net/mtg-forum/site-updates/inventory-overhaul-part-deux/)
+- AetherHub: [deck builder docs](https://aetherhub.com/Docs/DeckBuilder)
+- [Deckbox](https://deckbox.org/) and [Deckstats](https://deckstats.net/)
+  (home page snippets only)
+
+Content is paraphrased from these sources.

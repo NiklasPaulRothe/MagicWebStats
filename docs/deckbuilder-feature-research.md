@@ -4,6 +4,13 @@ Status: research only. Nothing in this document is implemented or scheduled.
 Branch: `feature/deckbuilder-research` (created from `main`).
 Date: 2026-11-23
 
+> **Superseded in scope.** This document covers the stated must-have
+> requirements (R1 to R8) and the first catalogue. The full plan for complete
+> deck and collection management on this site (more sites reviewed, all
+> features, phases, data model, decisions) is in
+> [deckbuilder-product-plan.md](deckbuilder-product-plan.md). Direction
+> decided: decks are edited on this site, not mirrored from Archidekt/Moxfield.
+
 Purpose: list the features a full deckbuilder, deck manager and collection
 manager offers, show which of them the app already has, and record the
 requirements that must be covered. Which features get built, and in what order,
