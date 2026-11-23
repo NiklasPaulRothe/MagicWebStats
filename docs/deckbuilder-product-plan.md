@@ -771,10 +771,18 @@ states explicitly that this changes. "Public" in this plan therefore means
 - `/decks/card/<card_id>`: card detail JSON for the popup.
 - `/decks/<deck_id>/card/<card_id>/printings`: printing list JSON.
 
-Under the rule above these must require login. This is a behaviour change to
-make before or with the first deck-management release, and it is a quick fix.
-Nothing was changed on this research branch. The check should also cover the
-rest of the app (`app/stats`, `app/api`, `app/collection`) for the same gap.
+**Fixed on `main` (commit `ab82765`).** All three routes now carry
+`@login_required`. An AST scan of every route in `app/` found no other route
+without an auth decorator apart from the allowed ones (`auth.login`,
+`auth.register`, `auth.logout`, `main.healthz`). The rule is written down in
+`docs/architecture.md` and in the workspace rule `.kiro/steering/authentication.md`
+(that folder is git-ignored, so only the `docs/architecture.md` copy is tracked).
+This research branch does not contain the fix until it is merged or rebased
+on `main`.
+
+**Agreed (2026-11-23):** I7 (diff sync from a linked source) and B14 (link a
+deck to an external source) move from P6 into **P3**, because linked decks stay
+linked and need a safe update path as soon as editing exists.
 
 **Comments (J5), open points**
 1. Where: on decks only, or also on cards in a deck, or on templates?
