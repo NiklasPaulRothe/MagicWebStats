@@ -371,6 +371,34 @@ Section C is complete.
 | D11 | Highlight cards on a click of a tag or category | N | P2 | Missing | S |
 | D12 | Print view and proxy sheet export | N | P6 | Missing | M |
 
+**Decisions for section D (2026-11-23)**
+
+| ID | Decision |
+|----|----------|
+| D1 | Keep. Need. This covers the requirement to sort and group by type, category, price, color and so on. |
+| D2 | Keep. Need. **At most two sort keys**, applied in **both** stacks and table. |
+| D3 | Keep. Stacks and table first. Grid and text view follow once those exist. |
+| D4 | Keep. Need. |
+| D5 | Keep. Need. |
+| D6 | Later (P5). |
+| D7 | Keep. Need. On touch devices a **long press** opens the preview. |
+| D8 | Keep. Need. No price source switch (Cardmarket only, see A4). Foil or non-foil price follows the **finish chosen for that card**. |
+| D9 | Keep. Need. View settings are remembered **per deck**. This includes the choice between showing a card under its main category only or under all its categories. |
+| D10 | Keep. |
+| D11 | Keep. |
+| D12 | Later (P6). |
+
+Details:
+- **Price bands (D1):** configurable by the user, with a sensible default
+  (proposal: under 1 EUR, 1 to 5, 5 to 20, over 20).
+- **Price per card:** uses `price_eur` for Normal and `price_eur_foil` for Foil.
+  Etched has no separate price column today, so it needs a rule (fall back to
+  the foil price, or show no price). Cards without a price for the chosen
+  finish are shown as "no price" and are left out of totals, with a visible
+  note, instead of counting as 0.
+- **Defaults for new decks:** a user can set a default view that new decks start
+  with. Only the per-deck setting is saved after that.
+
 ### E. Deck analysis
 
 | ID | Feature | Pri | Phase | App | Size |
