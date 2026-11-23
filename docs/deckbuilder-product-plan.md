@@ -784,13 +784,28 @@ on `main`.
 deck to an external source) move from P6 into **P3**, because linked decks stay
 linked and need a safe update path as soon as editing exists.
 
-**Comments (J5), open points**
-1. Where: on decks only, or also on cards in a deck, or on templates?
-2. Who may write: any logged-in user, or only on decks visible to them?
-3. Edit and delete: authors edit and delete their own comments, and deck
-   owners delete any comment on their deck?
-4. Should a deck owner be notified, and how (nothing exists today)?
-5. Plain text only, or simple Markdown?
+**Comments (J5), decided (2026-11-23)**
+1. **Where:** comments from other users go **on the deck only**, not on single
+   cards and not on templates. The owner's own per-card notes (B12) are a
+   separate private feature.
+2. **Who may write:** any logged-in user on any deck visible to them.
+3. **Edit and delete:** authors edit and delete their own comments, and deck
+   owners can delete any comment on their deck.
+4. **Notifications:** the deck owner is notified of new comments. The channel is
+   not decided yet (see the open point below). Nothing like it exists on the
+   site today.
+5. **Format:** plain text for now. Markdown may follow later.
+
+Open points for comments:
+- **Notification channel:** a badge or list inside the site, a Discord message
+  (a Discord bot is in development on another branch), or both? An in-site
+  notification list is the minimum, since it needs nothing external.
+- **Deleted decks and users:** comments disappear with the deck. A deleted user's
+  comments could stay with a "deleted user" label, or be removed.
+- **Private decks:** a private deck has no comments from others, since only the
+  owner can see it.
+- **Rate limit:** a limit per user and minute, as for other write endpoints, so
+  comments cannot be used to flood a deck.
 
 ### K. Platform and quality
 
