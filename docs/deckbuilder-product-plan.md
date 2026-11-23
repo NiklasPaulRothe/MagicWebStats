@@ -675,6 +675,55 @@ entries (H4).
 | I6 | Scryfall ids in all exports so printings survive the round trip | M | P3 | n/a | S |
 | I7 | Optional sync from a linked source with diff preview (see B14) | H | P6 | Partial | M |
 
+**Decisions for section I (2026-11-23)**
+
+Recommendations and the proposed rules are accepted.
+
+| ID | Decision |
+|----|----------|
+| I1 | Keep. Need. |
+| I2 | Keep. Need. |
+| I3 | Keep. Need. Exports **carry the user's marks** (in deck, proxy, finish, language) in every format that can hold them. Formats that cannot hold them export the card list only. |
+| I4 | Later (P6). |
+| I5 | Keep. Need. |
+| I6 | Keep. Need. |
+| I7 | Keep. **Becomes more important** (see the consequence below). |
+
+**Rules (accepted)**
+- Imports never overwrite a chosen printing. A source line without a printing
+  uses the default rule (owned first). A line with a printing uses it as given.
+- Every import shows a preview first. Nothing is saved until the user confirms.
+  The preview lists recognised lines, unrecognised lines, additions and
+  conflicts.
+- Imports and reloads never touch games or history, and never change a version.
+- Size and rate limits apply to pasted lists and uploads.
+
+**Answers to the questions for I**
+
+| # | Topic | Answer |
+|---|-------|--------|
+| 1 | Nightly reload | **Option A: stop the nightly reload for all decks.** Linked decks update only by a manual sync with a diff preview (I7). |
+| 2 | Existing linked decks | They **stay linked** until the user detaches them (B15). |
+| 3 | Import conflicts | A card already in the deck: ask once in the preview, with "add to the count" as the default. |
+| 4 | Unknown cards | Import the rest, and list the errors in the preview so lines can be fixed before confirming. |
+| 5 | Backup format | JSON per user, plus an optional zip with one text file per deck and a collection CSV, readable without the site. |
+| 6 | Restore | **Merge by default**, with a warning. Replace is a separate, explicit choice. |
+| 7 | Marks in exports | Export the marks where the format allows. |
+
+**Consequences**
+- Removing the nightly reload means linked decks no longer update on their
+  own. `reload_all_decks` in `scripts/fetch_card_data.py` and its call in the
+  nightly flow go away, or become a no-op. That script runs against the
+  production database, so the change is handed to the user to apply.
+- **The single-deck "reload from link" button replaces the cards** of a deck.
+  Once a linked deck has local edits, that would destroy them. Until I7 (diff
+  sync) exists, this button must be disabled for edited decks, or I7 must be
+  built with P3. Proposal: **move I7 and B14 into P3**, since linked decks stay
+  linked and need a safe update path as soon as editing exists. To be confirmed.
+- The nightly step that re-applies marks by `card_id` (see `reload_deck` in
+  `app/decks/routes.py`) is reused by the diff sync, so marks survive an
+  applied sync.
+
 ### J. Sharing and social
 
 | ID | Feature | Pri | Phase | App | Size |
