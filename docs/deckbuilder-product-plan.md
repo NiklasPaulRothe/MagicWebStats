@@ -284,6 +284,32 @@ Proposed rule, to be confirmed:
   only when stated by the format rules) is a property of the board, not of the
   card.
 
+**Answers to the questions for C1 to C5 (2026-11-23)**
+
+| # | Topic | Answer |
+|---|-------|--------|
+| 1 | Counting custom boards | Each custom board has **separate switches**: count toward price, and (separately) count toward deck. A "to buy" board can count toward price only. Default for a new custom board: counts toward nothing. |
+| 2 | One place or several | Cards can be shown under **several places**, with a **view option**: show a card only under its main category, or under every category it belongs to. Interpretation to confirm: this describes categories and tags. A card physically sits on one board. |
+| 3 | Board names | Board templates: **account-wide templates** (apply to all your decks) and **deck-specific boards**. |
+| 4 | Default boards | Can be **hidden**. They are not deleted, so a hidden board keeps its cards and can be shown again. |
+| 5 | Same card twice | **Yes.** The same card may appear several times in one deck with different printings. |
+| 6 | Default printing (C5) | **Owned first** as the default rule. The user can override it, per user and per deck. |
+
+Points that follow from these answers and still need a decision:
+- **Hidden board with cards:** do hidden boards still count toward price,
+  legality and statistics? Proposed: yes, hiding is only about display. Counting
+  is controlled by the board's switches.
+- **Owned-first details:** if several owned printings exist, which one wins
+  (newest, oldest, or the one not yet assigned to another deck)? If none is
+  owned, which fallback rule applies (for example newest non-promo)? Proposed:
+  prefer a copy not assigned to another deck, then the oldest owned printing,
+  and fall back to the user's chosen fallback rule when nothing is owned.
+- **Several copies of one card with different printings** interact with the
+  collection (a deck needs two specific copies). The board model, collection
+  matching (H8) and the "same card twice" rule must be designed together.
+- **Several categories per card:** the deck-card table currently stores one
+  primary and several secondary categories, so the data already supports it.
+
 ### D. Deck views: sort, group, filter, display
 
 | ID | Feature | Pri | Phase | App | Size |
