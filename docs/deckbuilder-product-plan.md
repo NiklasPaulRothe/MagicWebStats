@@ -1188,13 +1188,12 @@ Not a schema. This lists what has to change so the plan holds together.
    encode: 100-card minimum, singleton, no sideboard, 10 points, extra points
    for larger decks, Vintage banned list.
 3. **Pauper.** Scryfall provides a `pauper` legality, so no extra data is needed.
-4. **Board templates, still to confirm.** Decided: a template board has the same
-   values in every deck, and a deck that **overrides** a value turns that board
-   into a **deck-specific board**, which is no longer the template. Not yet
-   confirmed: (a) when you change a template's values, all decks that still use
-   it follow (proposed); (b) when you delete a template, decks that hold cards on
-   it keep the board as a deck-specific board, and decks where it is empty lose
-   it (proposed).
+4. **Board templates, decided (2026-11-23).** A template board has the same
+   values in every deck. A deck that **overrides** a value turns that board into
+   a **deck-specific board**, which is no longer the template. When you change a
+   template's values, **all decks that still use it follow**. When you delete a
+   template, decks that hold cards on it **keep the board as a deck-specific
+   board**, and decks where it is empty lose it.
 
 Resolved on 2026-11-23, now part of 7.1:
 - Canadian Highlander: if the nightly fetch fails, **the last list is kept**.
