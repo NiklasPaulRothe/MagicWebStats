@@ -78,7 +78,7 @@ Most requirements depend on data the app does not store today.
 | A1 | Printing attributes: collector number, promo flag and types, border color, frame, full art, security stamp, set type, finishes, games, language, Universes Beyond flag, first-printing flag, reprint flag | M | P1 | Missing | M |
 | A2 | Store tokens and the link from each card to the tokens it creates (Scryfall `all_parts`) | M | P1 | Missing (tokens are skipped on import) | M |
 | A3 | `produced_mana`, game-changer flag, EDHREC rank, color identity of tokens | H | P1 | Missing | S |
-| A4 | ~~Multiple price sources and price history~~ | dropped | none | Partial (CM EUR, current day only stays as is) | n/a |
+| A4 | **Revised:** US dollar prices (Scryfall `usd`, `usd_foil`, `usd_etched`, TCGplayer market) next to Cardmarket EUR, needed for the Value Vintage budget. Still no price history and no further sources | M (for Value Vintage) | P3 (with formats) | Partial (CM EUR only) | S |
 | A5 | Card-data update that **never deletes a printing in use** and keeps printing ids stable | M | P1 | To verify | S |
 | A6 | Set list, set icons, set type, release order | H | P1 | Partial (set code and name on the card) | S |
 | A7 | Reversible-card and double-faced handling (front/back image, both faces searchable) | H | P1 | Partial (faces stored) | S |
@@ -91,7 +91,7 @@ Most requirements depend on data the app does not store today.
 | A1 | Keep. Needed. |
 | A2 | Keep. Needed. |
 | A3 | Keep. Add together with A1. |
-| A4 | **Dropped.** Cardmarket EUR, current day only, stays the single price source. No price history, no other sources. |
+| A4 | **Dropped first, then narrowed back in.** Cardmarket EUR stays the price shown everywhere. **US dollar prices (TCGplayer market via Scryfall) are added only for the Value Vintage budget rule.** No price history, no other sources. |
 | A5 | Keep. Needed. First step: check how the nightly update treats printings in use. |
 | A6 | Keep. |
 | A7 | Keep. Needed for hover previews. |
@@ -126,7 +126,7 @@ Answers to the open questions for A:
 | B6 | Deck versions as today (rework, patch, change) **tied to real card diffs** | H | P3 | Partial (version numbers exist, no card diff) | M |
 | B7 | Automatic edit history with undo and "restore to this state" | H | P3 | Missing | L |
 | B8 | Named snapshots (for example "before the rework") | N | P3 | Missing | S |
-| B9 | Deck templates and starter packages (for example a mana base) | L | P7 | Missing | M |
+| B9 | **Card packages** (starter packages, for example a mana base) that can be shared | L | P6 | Missing | M |
 | B10 | Precon library and "copy precon" | N | P7 | Partial (precon decks exist as shared decks) | M |
 | B11 | Deck cover image (commander art or any printing) | H | P3 | Partial (commander image choice exists) | S |
 | B12 | Deck notes and per-card notes | N | P3 | Missing | S |
@@ -382,7 +382,7 @@ Section C is complete.
 | D5 | Keep. Need. |
 | D6 | Later (P5). |
 | D7 | Keep. Need. On touch devices a **long press** opens the preview. |
-| D8 | Keep. Need. No price source switch (Cardmarket only, see A4). Foil or non-foil price follows the **finish chosen for that card**. |
+| D8 | Keep. Need. No price source switch: Cardmarket EUR is the displayed price, USD is used only for the Value Vintage budget (see A4). Foil or non-foil price follows the **finish chosen for that card**. |
 | D9 | Keep. Need. View settings are remembered **per deck**. This includes the choice between showing a card under its main category only or under all its categories. |
 | D10 | Keep. |
 | D11 | Keep. |
@@ -956,7 +956,7 @@ their catalogue ID.
 
 | ID | What | Why |
 |----|------|-----|
-| A4 | Other price sources, price history | Cardmarket EUR current day is enough |
+| A4 (partly) | Price history, and any source beyond Cardmarket EUR and TCGplayer USD | Current-day prices are enough. USD is kept only for Value Vintage |
 | C14 | Custom lists inside a deck | A custom board does the same |
 | C19 | Custom cards | Not wanted |
 | E12 | Per-card play statistics | Sample sizes too small in Commander |
@@ -1036,6 +1036,10 @@ Prerequisites in this phase, in order:
    filled once for existing games.
 3. Boards replace the `in_deck` flag, with a migration of existing cards.
 4. Deck edit history (event log) and versions chosen by the user.
+
+Formats: Commander first. Pauper, Value Vintage (needs the USD prices from A4 and
+a community ban list) and Canadian Highlander (needs the points list from the
+nightly update) follow once the Commander flow is stable.
 
 Then: B1 to B4, B6 to B8, B11 to B15, C1 to C13, C15, C17, C18, C20, F1 to F7,
 F10, I1 to I3, I6, I7, J1, K1 to K3, K7 to K9. The commander and format lock after
@@ -1118,6 +1122,11 @@ Not a schema. This lists what has to change so the plan holds together.
   (user, kind, comment, read time) for the in-site badge. Deleted users' comments
   stay labelled "deleted user".
 - **Translation:** all user-visible text goes through one translation mechanism.
+- **Prices:** Cardmarket EUR (normal, foil, etched) as today plus the new etched
+  column, and TCGplayer USD (normal, foil, etched) for the Value Vintage budget.
+- **Format rules:** a `format` rules table (deck size, copy limit, sideboard
+  size, restricted handling, banned list source) and a `format_points` table for
+  the Canadian Highlander points list, refreshed by the nightly update.
 - **Not added:** price history, other price sources, custom cards, deck
   assignment of copies.
 - Migrations follow the project's SQL migration approach (ADR-001). Every
@@ -1150,38 +1159,40 @@ Not a schema. This lists what has to change so the plan holds together.
 | Boards | A deck line sits on **exactly one board**. Categories and tags can show it in several places. |
 | Collection visibility | **The user decides** whether others can see their collection. Default proposal: private. Visible means to logged-in users only. H18 is therefore in scope as a setting, not parked. |
 | Next formats | After Commander: **Pauper, Value Vintage and Canadian Highlander**. See the open points for their rule sources. |
+| Value Vintage prices | Value Vintage needs **other price sources**. The format caps deck and sideboard together at 30 US dollars, basic lands excluded, priced at **TCGplayer market price on the cheapest eligible English tournament-legal printing**. Scryfall provides this as `usd` (and `usd_foil`, `usd_etched`), so USD prices are added to the card data (A4, narrowed). Cardmarket EUR remains the displayed price. |
+| Canadian Highlander points | The points list is **fetched with the nightly update** and stored, so the current point values are always used. |
+| Board templates | A board added as a template to the user's profile exists in **every deck with the same values** (for example whether it counts toward price). They are profile-level boards. Deck-specific boards stay separate. |
+| Card packages (B9) | A different feature from board templates: a shareable starter package of cards. **Metadata is decided while implementing**, not now. |
 
 ### 7.2 Still open
 
-1. **Value Vintage budget.** The format limits the whole deck to **30 US dollars**
-   (basic lands excluded). Our only price is Cardmarket in euro. Options: a
-   configurable euro budget as an approximation, or storing a dollar price too.
-   A second price source was dropped (A4), so this needs a decision before
-   Value Vintage is added. Also to confirm: the format uses the Vintage banned
-   and restricted list (Scryfall has a `vintage` legality), and whether decks are
-   60 or 75 cards (sources differ; the budget includes the sideboard).
-2. **Canadian Highlander points.** The format is a 100-card singleton 1v1 format
-   with **10 points** to spend on a points list that the format maintainers
-   publish (canadianhighlander.ca). Scryfall does not carry it. The site would
-   need its own copy of the list, a way to update it, and a rule for deck sizes
-   above 100 (extra points per 100 cards). Decide who maintains the list.
+1. **Value Vintage rule details.** From the format's public rules (read on
+   valuevintagemtg.com): at least 60 cards in the main deck, no maximum;
+   optional sideboard of at most 15; at most four copies of a card across main
+   deck and sideboard together; restricted cards at most one; the Vintage banned
+   and restricted list plus community bans (for example Nadu, Winged Wisdom);
+   non-snow basic lands and the budget excluded, snow basics and Wastes count.
+   Open: where the community ban list comes from (it is not in Scryfall, so the
+   site needs its own small list), and how "cheapest eligible printing" is
+   computed: the lowest `usd` among English, tournament-legal printings of that
+   card, excluding non-tournament runs such as Summer Magic and other oversized
+   or novelty prints. Needs the printing attributes from A1.
+2. **Canadian Highlander data source.** The points list is published at
+   canadianhighlander.ca. Open: confirm it can be fetched in a machine-readable
+   form (page or file) and what to do when the fetch fails (keep the last list).
+   The nightly update lives in `scripts/fetch_card_data.py`, which writes to the
+   production database, so the change is handed to the owner to run. Rules to
+   encode: 100-card minimum, singleton, no sideboard, 10 points, extra points
+   for larger decks, Vintage banned list.
 3. **Pauper.** Scryfall provides a `pauper` legality, so no extra data is needed.
-4. **Shared templates (B9), reminder below.** What a template contains and which
-   metadata it carries.
-
-**Reminder: templates (B9).** The plan has two different "template" ideas that
-should not be mixed:
-- **Board templates (C3)**: your own set of boards (for example "Upgrades",
-  "Chopping block") applied to new decks, plus deck-specific boards. These are
-  personal settings.
-- **Deck templates (B9)**: a starter deck or card package, for example a mana
-  base or a Treasure package, that you can create and **share with other users**.
-  Decided so far: the owner can mark a template **site-wide visible**, other
-  users **copy** it and cannot edit the original, and metadata can come later.
-  Not decided: what a template contains (only cards, or also boards, categories
-  and tags), whether it is tied to a format or color identity, and which
-  metadata fields it should carry.
-  J7 (clone another user's whole deck) was dropped and is a different feature.
+4. **Board templates, inheritance.** A profile-level board has the same values in
+   every deck. Open: if you change a template's values (for example "counts toward
+   price"), do all decks follow, or only new decks? Following is simpler and
+   matches "the same values in every deck". Can a single deck override a value
+   for itself? And what happens to cards on a board when you delete the template?
+   (Proposed: decks follow changes, no per-deck override, and deleting a template
+   keeps the board in decks that hold cards, as a deck-specific board.)
+5. **Collection visibility default.** Proposed: private until the user changes it.
 
 ## 8. Risks
 
