@@ -797,15 +797,36 @@ linked and need a safe update path as soon as editing exists.
 5. **Format:** plain text for now. Markdown may follow later.
 
 Open points for comments:
-- **Notification channel:** a badge or list inside the site, a Discord message
-  (a Discord bot is in development on another branch), or both? An in-site
-  notification list is the minimum, since it needs nothing external.
-- **Deleted decks and users:** comments disappear with the deck. A deleted user's
-  comments could stay with a "deleted user" label, or be removed.
+Decided on the open points:
+- **Notification channel:** a **badge inside the site** (with a list behind
+  it). No Discord message for now.
+- **Deleted decks and users:** comments go with a deleted deck. A deleted
+  user's comments stay, labelled "deleted user". (The answer was a plain "yes"
+  to the question "stay with a label, or be removed"; this is the reading used.
+  Correct it if removal was meant.)
 - **Private decks:** a private deck has no comments from others, since only the
   owner can see it.
-- **Rate limit:** a limit per user and minute, as for other write endpoints, so
-  comments cannot be used to flood a deck.
+- **Rate limit:** yes, a limit per user and minute, as for other write
+  endpoints.
+
+**Registration (checked in the code on `main`, 2026-11-23).** Registration may
+stay open. A new account is created with `active = False` (`app/auth/routes.py`
+`register`) and the login route refuses inactive accounts ("Account ist nicht
+aktiviert"), so a new user cannot enter until someone sets `active = true` in
+the database. There is no activation screen in the site, so activation stays a
+manual database step. New accounts get role `user` from the column default, and
+the `ck_users_role` constraint limits roles to user, maintainer and admin.
+Findings next to this rule, none changed yet:
+1. **`active` is only checked at login.** The user loader
+   (`load_user` in `app/models.py`) does not check it, and Flask-Login's
+   `is_active` is always true for this model. Setting `active = false` in the
+   database does not log out a session that is already open, including a
+   "remember me" cookie, until it expires. Deactivating an account therefore
+   does not take effect at once.
+2. **The register route has no rate limit** (login has 10 per minute). Anyone can
+   create many inactive account rows.
+3. Duplicate username or email errors on the form reveal which usernames and
+   emails exist. Low risk on a private site.
 
 ### K. Platform and quality
 
