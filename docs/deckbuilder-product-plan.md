@@ -587,7 +587,7 @@ Recommendations are accepted except where noted.
 | H5 | Keep. Need. |
 | H6 | Keep. Need. |
 | H7 | Keep, **simplified**: one free-text location per entry (see below). Decks are not a location. |
-| H8 | **Changed.** No explicit assignment of copies to decks. Matching stays (see below). "Build from collection" becomes the missing-cards view (H11). |
+| H8 | **Changed.** No explicit assignment of copies to decks and no automatic matching. The user's own "in deck" mark is the claim (see below). "Build from collection" becomes the missing-cards view (H11). |
 | H9 | Keep (current value only). |
 | H10 | Keep. Need. |
 | H11 | Keep. Need. |
@@ -606,16 +606,21 @@ Recommendations are accepted except where noted.
   edit, move and remove owned copies.
 - A card that is in a deck **also shows up in the collection**, together with
   which deck(s) use it. The collection answers "where is this card used".
-- A deck shows ownership as a **read-only result** of matching its cards
-  against the collection (owned, missing, shared with another deck).
+- A deck shows ownership from the user's own marks. Whether it also shows a
+  read-only hint for unmarked cards is an open point below.
 
-**Matching, not assignment.**
-- A deck card is matched to collection entries by printing, finish and
-  language, as today. No copy is physically tied to one deck, and no move
-  warning between decks is needed.
-- Known limit of matching: one owned copy can look available to two decks. The
-  collection view should show "owned N, used by M decks" and mark
-  over-committed copies, as the current availability status does.
+**Claims by user action, no automatic matching.**
+- The user marks a deck card **"in deck"** when the physical card is in the
+  paper deck. That mark is a user decision and is never set automatically. It
+  claims one collection copy that matches the card's printing, finish and
+  language, as today (`physical_status`).
+- No copy is otherwise tied to a deck, and no move warning between decks is
+  needed.
+- **The site does not require a collection.** A user without a collection can
+  build and manage decks fully. Collection features are optional.
+- Known limit: one owned copy can be claimed by two decks. The collection view
+  shows "owned N, used by M decks" and marks over-committed copies, as the
+  current availability status does.
 
 **Locations (H7).** Each collection entry has exactly **one location**, a free
 text name chosen by the user (for example "Binder 3", "Red box", "Deck box
@@ -628,18 +633,29 @@ and paging must run on the server with indexes, not in the browser as today. The
 current page loads the full list into the page, which will not scale to this
 size.
 
+**Answers on the deck-side controls (2026-11-23)**
+1. **The "in deck" / "proxy" / "unset" mark stays on the deck card** and stays a
+   user decision. It is not replaced by automatic matching. The user sets "in
+   deck" once the physical card is in the paper deck. The site must not force a
+   collection and must not match a card without a user action.
+2. **Language is part of the card's metadata** and stays on the deck card
+   (`physical_language`), as does finish.
+3. **Existing marks need no migration.** The existing mark model is unchanged.
+
+This corrects the earlier proposal in this section, which wanted to replace the
+"in deck" mark with automatic matching. That is not wanted.
+
 **Open points**
-1. **Collection controls inside the deck view.** Today the deck overview lets
-   the owner mark a card as "in deck", "proxy" or "unset" and edit finish and
-   language, to claim a collection copy. Under the principle above, these
-   claims belong to the collection side. Proposed: a deck card keeps its chosen
-   **printing and finish** (that is a deck choice) and the **proxy marker**
-   (C15, a deck choice). The "in deck" claim marker is replaced by automatic
-   matching. Needs confirmation, and an assessment of existing marks (see K8).
-2. **Language** per deck card: kept for matching (owned German copy versus
-   English printing), or dropped from the deck side?
-3. **Several copies of one card in different printings** (C4): matching treats
-   each deck line separately, in deck order. Confirm that this is enough.
+1. **Unmarked cards:** today an "unset" card can still display as "available"
+   when a matching copy exists in the collection. Should that read-only hint
+   stay, or should an unset card show no collection information at all? Without
+   the hint, a user who has not marked anything sees nothing about ownership.
+2. **Several copies of one card in different printings** (C4): each deck line is
+   its own claim, so two lines claim two collection copies. Confirm.
+3. **Collection-first view:** the collection shows "used by deck X" only for
+   cards the user has marked "in deck". Cards in a deck but not marked do not
+   appear as used. Confirm this is the wanted meaning of "a card in a deck also
+   shows up in the collection".
 
 ### I. Import, export and interop
 
