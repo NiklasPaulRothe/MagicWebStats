@@ -204,6 +204,30 @@ Proposed rule, to be confirmed:
   against that. Open question: should game history show the name at game time
   (from the snapshot) or the current name? Showing the current name keeps lists
   consistent, and the snapshot name stays available for audit.
+- **Decided: game history shows the current deck name.**
+- **Decided: deck names are unique per player, not globally.** Two players
+  may each have a deck with the same name.
+
+**Consequences of per-player deck names (found in the code, to plan in P3)**
+- `scripts/schema.sql` has `name TEXT NOT NULL UNIQUE` on `decks`. This must
+  become `UNIQUE (player_id, name)`. It is a schema migration, run on the local
+  database first and handed to you for production.
+- Deck pages and APIs identify a deck **by name alone**:
+  `/decks/show/<deckname>`, `/decks/edit/<deckname>`, `/decks/choose_image/`,
+  `/decks/set_commander_image/`, `/decks/version-history/`,
+  `/api/deck-performance/<deckname>`, `/api/deck-participant-averages/<deckname>`,
+  the achievement endpoints, and several name lookups in forms and quick-add.
+  With duplicate names across players these lookups return the wrong deck or
+  fail. They must switch to the deck id (the newer overview, folder and card
+  routes already use `deck_id`). Old name-based URLs need a redirect or a
+  fallback that works while the name is still unique.
+- The game-entry form builds options as "DeckName (Commander)". With duplicate
+  names across players, the option label must also show the owner.
+- The name check in the create, edit and quick-add forms must become
+  "unique among this player's decks".
+- Public templates and clone flow (B4, B9): a copy takes the copier's player
+  and may keep the same name without conflict, unless the copier already has a
+  deck with that name.
 - Open for later: edge cases for the commander lock (wrong commander entered,
   a card is errata'd or banned as commander, a partner is added later). A
   maintainer override is one option.
