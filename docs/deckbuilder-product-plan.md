@@ -97,10 +97,22 @@ Most requirements depend on data the app does not store today.
 | A7 | Keep. Needed for hover previews. |
 | A8 | **Keep, in P2** (raised in priority). Rulings and oracle tags shown in the card popup. |
 
-Open questions for A, not yet answered:
-1. Do tokens get their own images and hover previews, or a name list only?
-2. English printings only, or also foreign-language printings searchable?
-3. Digital-only printings (Arena, MTGO) stay excluded, with the `games` field kept for filtering?
+Answers to the open questions for A:
+1. **Tokens have their own images and hover previews.** A2 must therefore
+   store a token image per token (front and back face for double-faced tokens).
+2. **Language rule:** the English printing is used whenever one exists. A
+   printing that exists only in another language is included. Consequence: the
+   importer keeps its English filter but adds an exception for cards with no
+   English printing. Foreign printings of cards that do have an English one
+   stay out of the card table. Collection entries keep their own language field.
+   To check in P1: how a collection entry in a foreign language (for example a
+   German Sol Ring) maps to the English printing it is stored under.
+3. **Digital-only printings are excluded entirely.** Printings not available in
+   paper (Arena-only, MTGO-only, including Alchemy and similar rebalanced cards)
+   are dropped at import. The `games` field is not needed for filtering. Check
+   in P1 that the current importer already does this, and that decks which
+   reference a digital-only card (for example imported from Archidekt) fall
+   back to a paper printing or are flagged.
 
 ### B. Deck lifecycle
 
