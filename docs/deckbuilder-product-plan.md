@@ -260,6 +260,30 @@ Proposed rule, to be confirmed:
 | C19 | Custom cards (name, text, image) | L | P7 | Missing | L |
 | C20 | Commander-specific: color identity enforcement, partner/background pairing, "cards outside identity" warning | H | P3 | Partial (color identity stored) | M |
 
+**Decisions for section C, first group (C1 to C5) (2026-11-23)**
+
+| ID | Decision |
+|----|----------|
+| C1 | Keep. Needed. |
+| C2 | Keep. Needed. |
+| C3 | Keep. Needed, **with user-defined boards** (see below). |
+| C4 | Keep. Needed. |
+| C5 | Keep. |
+
+**Board model (C3)**
+- **Default boards:** mainboard, sideboard, maybeboard.
+- **Special zones:** a companion zone for every deck, and a commander zone for
+  Commander-type formats.
+- **Custom boards:** the user can create their own boards, with their own names
+  (for example "Upgrades", "Chopping block", "Tokens to bring"). Custom boards
+  are **outside the counted deck**: they do not count toward deck size, legality,
+  price total or statistics unless the user turns that on per board.
+- This replaces the `in_deck` flag on `deck_component`. Today it is a single
+  true/false value, which cannot express several boards.
+- Which boards count toward the deck (mainboard, commander zone, and companion
+  only when stated by the format rules) is a property of the board, not of the
+  card.
+
 ### D. Deck views: sort, group, filter, display
 
 | ID | Feature | Pri | Phase | App | Size |
