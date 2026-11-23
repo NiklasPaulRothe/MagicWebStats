@@ -199,8 +199,11 @@ Proposed rule, to be confirmed:
   against deck renames.
 - The clone flow (B4) therefore becomes part of the core flow and should be
   built together with it, even though B4 itself is low priority.
-- Open for later: whether a **rename** is allowed after games exist. The
-  snapshot keeps the old name in game history either way.
+- **Decided: a deck can be renamed at any time**, also after games exist.
+  Deck names are unique today (`decks.name`), so a rename must be checked
+  against that. Open question: should game history show the name at game time
+  (from the snapshot) or the current name? Showing the current name keeps lists
+  consistent, and the snapshot name stays available for audit.
 - Open for later: edge cases for the commander lock (wrong commander entered,
   a card is errata'd or banned as commander, a partner is added later). A
   maintainer override is one option.
