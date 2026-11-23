@@ -574,6 +574,73 @@ from the list sort (G4), so G3 does not include a reorder function.
 | H19 | Scanner | L | out of scope | Missing | n/a |
 | H20 | Proxy inventory (cards printed as proxies, not part of the collection value) | N | P4 | Partial (proxy status per deck card) | S |
 
+**Decisions for section H (2026-11-23)**
+
+Recommendations are accepted except where noted.
+
+| ID | Decision |
+|----|----------|
+| H1 | Keep. Need. |
+| H2 | Keep. Need. |
+| H3 | Keep. Need. |
+| H4 | Keep. Need. **Collection size to support: about 25,000 entries and growing** (the owner's own collection). |
+| H5 | Keep. Need. |
+| H6 | Keep. Need. |
+| H7 | Keep, **simplified**: one free-text location per entry (see below). Decks are not a location. |
+| H8 | **Changed.** No explicit assignment of copies to decks. Matching stays (see below). "Build from collection" becomes the missing-cards view (H11). |
+| H9 | Keep (current value only). |
+| H10 | Keep. Need. |
+| H11 | Keep. Need. |
+| H12 | Keep. |
+| H13 | Keep condition, language, finish and purchase price. **Signed and altered are left out.** |
+| H14 | Keep. Need. Default import mode is **add**, unless the user chooses replace. |
+| H15 | Keep. Need. |
+| H16 | Keep. |
+| H17 | Later (P7). |
+| H18 | Later, decided in section J. |
+| H19 | Out of scope. Users scan with ManaBox and import the CSV. |
+| H20 | **Dropped.** No proxy inventory for now. |
+
+**Principle: the collection is managed in the collection, not in decks.**
+- Decks are for deckbuilding. The collection page is the one place to add,
+  edit, move and remove owned copies.
+- A card that is in a deck **also shows up in the collection**, together with
+  which deck(s) use it. The collection answers "where is this card used".
+- A deck shows ownership as a **read-only result** of matching its cards
+  against the collection (owned, missing, shared with another deck).
+
+**Matching, not assignment.**
+- A deck card is matched to collection entries by printing, finish and
+  language, as today. No copy is physically tied to one deck, and no move
+  warning between decks is needed.
+- Known limit of matching: one owned copy can look available to two decks. The
+  collection view should show "owned N, used by M decks" and mark
+  over-committed copies, as the current availability status does.
+
+**Locations (H7).** Each collection entry has exactly **one location**, a free
+text name chosen by the user (for example "Binder 3", "Red box", "Deck box
+Atraxa"). The user decides how to organise the collection. Locations are
+filterable and sortable. Renaming a location renames it for all entries that use
+it. Unset means "no location".
+
+**Performance (H4).** 25,000 entries is the design size. Filtering, sorting
+and paging must run on the server with indexes, not in the browser as today. The
+current page loads the full list into the page, which will not scale to this
+size.
+
+**Open points**
+1. **Collection controls inside the deck view.** Today the deck overview lets
+   the owner mark a card as "in deck", "proxy" or "unset" and edit finish and
+   language, to claim a collection copy. Under the principle above, these
+   claims belong to the collection side. Proposed: a deck card keeps its chosen
+   **printing and finish** (that is a deck choice) and the **proxy marker**
+   (C15, a deck choice). The "in deck" claim marker is replaced by automatic
+   matching. Needs confirmation, and an assessment of existing marks (see K8).
+2. **Language** per deck card: kept for matching (owned German copy versus
+   English printing), or dropped from the deck side?
+3. **Several copies of one card in different printings** (C4): matching treats
+   each deck line separately, in deck order. Confirm that this is enough.
+
 ### I. Import, export and interop
 
 | ID | Feature | Pri | Phase | App | Size |
