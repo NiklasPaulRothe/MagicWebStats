@@ -57,6 +57,12 @@ S13 later                             (playtester, collaborators, trade lists)
 - **Done on `main`:** login required on every route (commit `ab82765`).
 - **Handed to the owner (production):** schema changes, the nightly script
   changes in `scripts/fetch_card_data.py`, and any data migration.
+- **Migrations (branch rule):** every database change is a numbered, idempotent
+  file in `scripts/migrations/deckbuilder/`, checked for data loss on the local
+  database with `check_data_loss.py` and logged in that folder's README. The owner
+  applies them to production in number order before going live.
+- **Local database:** loaded from a production backup on 24.11.2026 and verified
+  identical (24 tables, 3.346.499 rows, all checksums equal).
 - **Tests:** each spec lists the tests for its data-safety rules (see the K7 list
   in the plan).
 - **UI:** the mockups in `docs/mockups/` are the vibe check. Stacks are the default
