@@ -95,7 +95,10 @@ Verified from code on `main`.
 - Collector number, promo flag, border color, frame, full art, security stamp,
   `finishes`/`games` (paper/MTGO/Arena), `produced_mana`, `all_parts`
   (the link from a card to the tokens it makes), EDHREC rank, game-changer flag.
-- Tokens are not stored. `scripts/fetch_card_data.py` skips token-like entries.
+- **Correction (2026-11-23):** this document first said tokens are not stored.
+  That was wrong. The local database holds token rows (layout `token`, 2,911)
+  and emblems (140) in the `cards` table. What is missing is the link from a card
+  to the tokens it creates (`all_parts`).
 
 ## 3. Feature catalogue
 
@@ -214,7 +217,7 @@ The "Req" column points at the requirement list in section 4.
 | T7 | Printable token list for a pod night | - | - | - | Missing | LOW | R6 |
 
 Token data comes from Scryfall's `all_parts` field (components with
-`component: token`). The app's card import currently drops tokens, so this
+`component: token`). (Corrected: tokens are already imported as card rows, but the link is not stored, so this
 needs a data change before any token feature works.
 
 ### 3.7 Analysis and statistics
@@ -267,8 +270,8 @@ These decide how much of section 3 is cheap and how much needs new data.
    can also be derived by comparing `released_at` across the same `oracle_id`,
    but the Scryfall flags are more reliable (reprints, reserved list, and
    reissues in odd sets).
-2. **Tokens.** Needed for R6: store token cards and the `all_parts` relation
-   card → token. The fetch script currently skips them. Folder-level
+2. **Tokens.** Needed for R6: store the `all_parts` relation
+   card → token (the token cards themselves are already imported). Folder-level
    aggregation (T3) is then a query over the folder's decks, deduplicated by
    token identity. Decide what "same token" means (name + type + P/T + colors +
    abilities, i.e. Scryfall's oracle id for tokens) before building it.

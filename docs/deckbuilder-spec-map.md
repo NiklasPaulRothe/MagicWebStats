@@ -1,0 +1,70 @@
+# Deckbuilder: Spec Map
+
+Date: 2026-11-23
+Branch: `feature/deckbuilder-research`
+Source: [deckbuilder-product-plan.md](deckbuilder-product-plan.md) (decisions A to K,
+scope, roadmap P0 to P7).
+
+The product plan is too large for one spec. The repository's existing specs
+(`.kiro/specs/<name>/` with `requirements.md`, `design.md`, `tasks.md`) each cover
+one feature of about 16 KB of requirements. This map splits the plan into specs of
+that size, in build order. Each spec is written, reviewed and built before the
+next one starts, so later specs can use what earlier ones learned.
+
+Workflow per spec: requirements, review, design, review, tasks, review, then
+build. Work happens on its own feature branch per the git workflow rule. Anything
+that writes to the production database is prepared as a script or SQL file and
+handed to the owner. Tests are wanted (K7).
+
+## Order and dependencies
+
+```
+S1 card-data-foundation
+ ├─ S2 english-and-translation        (independent, can run in parallel with S3)
+ ├─ S3 deck-routes-by-id
+ │    └─ S4 deck-views-and-folders
+ └─ S5 deck-model-v2                  (needs S3)
+      ├─ S6 deck-editing              (needs S1, S5)
+      │    ├─ S7 card-search          (needs S1)
+      │    ├─ S8 import-export-sync   (needs S5, S6)
+      │    └─ S9 formats              (needs S1, S6)
+      └─ S10 collection-2             (parts can start after S1; deck links need S6)
+           └─ S11 analysis-and-versions (needs S5, S6)
+S12 sharing-comments-backup           (needs S6)
+S13 later                             (playtester, collaborators, trade lists)
+```
+
+## The specs
+
+| Spec | Phase | Plan IDs | Summary | Size |
+|------|-------|----------|---------|------|
+| S1 `deckbuilder-card-data` | P1 | A1, A2, A3, A5, A6, A7, A4 (USD, etched) | Printing attributes, token links with images, produced mana and flags, sets, double-faced handling, English-with-exception rule, price columns, update safety checks | M |
+| S2 `english-and-translation` | P2 | K6 | Translation mechanism, translate existing German texts, keep German date format | M |
+| S3 `deck-routes-by-id` | P2 | (prerequisite) | Deck pages and APIs by id, redirects for old name URLs | S |
+| S4 `deck-views-and-folders` | P2 | A8, D1 to D5, D7 to D11, E1, G2 to G9, K4, K5 | Group and sort (two keys), stacks default, table, hover and long press, tokens, folder rename and delete, folder summary, mobile | L |
+| S5 `deck-model-v2` | P3 | prerequisites | Per-player names, participant snapshots, boards replacing `in_deck`, edit history, versions, visibility field | L |
+| S6 `deck-editing` | P3 | B1 to B4, B6 to B8, B11 to B13, B15, C1 to C13, C15, C17, C18, C20, J1, K1 to K3, K9 | Create, edit, delete, clone, boards, printings, categories and tags, bulk actions, history and undo, locks, privacy | XL |
+| S7 `card-search` | P3 | F1 to F7, F9, F10 | Search form, require/ignore/exclude, presets, add to boards | L |
+| S8 `import-export-sync` | P3 | I1 to I3, I6, I7, B14, B15 | Text and link import, export with marks, diff sync, nightly reload removed | L |
+| S9 `deck-formats` | P3 | B2, A4 | Commander rules and warnings, then Pauper, Value Vintage, Canadian Highlander | M |
+| S10 `collection-2` | P4 | H1 to H7, H9 to H16, G10 | Server-side filters at 25,000 entries, locations, saved views, availability hint, acquire list | L |
+| S11 `analysis-and-versions` | P5 | E2 to E7, E11, E13, F8, D6 | Curve, mana, legality, bracket estimate, version compare, games linked to versions | L |
+| S12 `sharing-comments-backup` | P6 | B5, B9, D12, I4, I5, J3, J5, H18 | Comments with badge, shared folders, card packages, backup and restore, collection visibility | L |
+| S13 later | P7 | E8, C13, C16, B10, H17, J4 | Playtester, collaborators, trade lists | n/a |
+
+## Work not tied to one spec
+
+- **Done on `main`:** login required on every route (commit `ab82765`).
+- **Handed to the owner (production):** schema changes, the nightly script
+  changes in `scripts/fetch_card_data.py`, and any data migration.
+- **Tests:** each spec lists the tests for its data-safety rules (see the K7 list
+  in the plan).
+- **UI:** the mockups in `docs/mockups/` are the vibe check. Stacks are the default
+  view, the side navigation stays.
+
+## Status
+
+| Spec | Requirements | Design | Tasks | Built |
+|------|--------------|--------|-------|-------|
+| S1 `deckbuilder-card-data` | drafted for review | | | |
+| S2 to S13 | | | | |

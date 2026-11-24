@@ -76,7 +76,7 @@ Most requirements depend on data the app does not store today.
 | ID | Feature | Pri | Phase | App | Size |
 |----|---------|-----|-------|-----|------|
 | A1 | Printing attributes: collector number, promo flag and types, border color, frame, full art, security stamp, set type, finishes, games, language, Universes Beyond flag, first-printing flag, reprint flag | M | P1 | Missing | M |
-| A2 | Store tokens and the link from each card to the tokens it creates (Scryfall `all_parts`) | M | P1 | Missing (tokens are skipped on import) | M |
+| A2 | Link each card to the tokens it creates (Scryfall `all_parts`), and use token cards with images | M | P1 | Partial: token cards are already stored as card rows (layout `token`; 2,911 in the local database, plus 140 emblems). The card to token link is missing | S to M |
 | A3 | `produced_mana`, game-changer flag, EDHREC rank, color identity of tokens | H | P1 | Missing | S |
 | A4 | **Revised:** US dollar prices (Scryfall `usd`, `usd_foil`, `usd_etched`, TCGplayer market) next to Cardmarket EUR, needed for the Value Vintage budget. Still no price history and no further sources | M (for Value Vintage) | P3 (with formats) | Partial (CM EUR only) | S |
 | A5 | Card-data update that **never deletes a printing in use** and keeps printing ids stable | M | P1 | To verify | S |
@@ -113,6 +113,25 @@ Answers to the open questions for A:
    in P1 that the current importer already does this, and that decks which
    reference a digital-only card (for example imported from Archidekt) fall
    back to a paper printing or are flagged.
+
+**Findings from reading `scripts/fetch_card_data.py` and the local database
+(2026-11-23)**
+- **Digital-only printings are already excluded.** `should_skip_card` drops
+  everything without `paper` in `games`, art series, and non-English printings.
+  The open check is only what a deck line does when its source references a
+  digital-only card.
+- **The importer is English only.** The exception for cards with no English
+  printing (answer 2 above) is new work.
+- **Printings are upserted by id and never deleted** by the nightly update
+  (`INSERT ... ON CONFLICT (id) DO UPDATE`). The child rows (faces, colors,
+  color identity, keywords, legalities) are deleted and re-inserted per batch.
+  So A5 is mostly met already. What remains is the case where Scryfall changes
+  or retires an id, which the update would not notice (the old row stays,
+  unchanged).
+- **Tokens and emblems are already stored** as card rows (`token` 2,911,
+  `emblem` 140 in the local database). The `all_parts` link is what is missing.
+- **Local database size:** 106,808 card rows, 35,379 distinct oracle ids, 16,316
+  collection entries (the owner's own database may differ).
 
 ### B. Deck lifecycle
 
@@ -1223,6 +1242,27 @@ Resolved on 2026-11-23, now part of 7.1:
   routes and forms, so it is easy to miss strings. Plan a search and a review.
 - **Name-based URLs.** Moving deck pages to ids breaks old bookmarks and links.
   Plan a redirect for the old paths.
+
+## UI direction (from the mockup review, 2026-11-23)
+
+Three mockups were made and reviewed: A "Workbench", B "Table-first" and C "Deck
+Hub". The files are kept in `docs/mockups/` (static HTML, open in a browser).
+They are a **vibe check, not a specification**. Decisions about what fits are made
+on the fly while building.
+
+Direction given by the owner:
+- **Image stack view is the default** view of a deck. It must be available
+  whichever overall layout is used.
+- **The navigation stays at the side** (the existing sidebar shell).
+- Apart from that, the general look and feel of all three is liked: the dark and
+  gold theme, dense but readable lists, a search panel with require/ignore/exclude
+  filters, the version and snapshot timeline, the collapsible token section, and
+  phone layouts with a long-press preview.
+- No single mockup is preferred. Elements may be combined.
+
+Rules that follow for every screen: English text, German date format, the
+existing theme tokens in `app/static/css/theme.css`, and the app shell in
+`app/templates/base.html`.
 
 ## 9. Sources
 
