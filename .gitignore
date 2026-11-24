@@ -22,6 +22,8 @@ logs/webstats.log
 backups/
 .kiro/
 migrations/
+# Numbered deckbuilder migrations must be tracked (applied to production before go-live).
+!scripts/migrations/
 .hypothesis/
 .pytest_cache/
 test_results.txt
