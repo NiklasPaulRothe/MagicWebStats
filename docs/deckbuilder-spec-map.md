@@ -72,5 +72,5 @@ S13 later                             (playtester, collaborators, trade lists)
 
 | Spec | Requirements | Design | Tasks | Built |
 |------|--------------|--------|-------|-------|
-| S1 `deckbuilder-card-data` | drafted for review | | | |
+| S1 `deckbuilder-card-data` | done | drafted for review | | |
 | S2 to S13 | | | | |
