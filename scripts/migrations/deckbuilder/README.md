@@ -57,3 +57,7 @@ database **in number order**.
 | 24.11.2026 | Backup of the previous local database `backups/full_20261124_200336/database.dump` (99,5 MB) | done |
 | 24.11.2026 | Restore of the production backup into the local database (`--clean`) | done, no errors |
 | 24.11.2026 | `check_data_loss.py compare` production vs local after restore: 24 tables, 3.346.499 rows | LOSS 0, CHANGED 0, ADDED 0 |
+| 26.11.2026 | S1 task 1.3 baseline: unchanged card phase on local, `--target local --phases cards --bulk-file backups/bulk/all_cards_20261126.jsonl.gz` (bulk file 389,2 MB, downloaded in 40 s) | **63,8 s** for 105.004 cards. Performance target for S1: at most 1,8 × 63,8 s ≈ 115 s |
+| 26.11.2026 | Data-loss check around the baseline run | LOSS 0, CHANGED 0, ADDED 4 (cards +1, card_faces +1, card_keywords +8, card_legalities +23) |
+
+Note on the check: CHANGED is only reported for columns of tables whose row count did not change. In the baseline run the `cards` table gained one row, so updated prices on existing cards were not listed as CHANGED. LOSS detection (fewer rows, fewer non-NULL values, missing tables or columns) is not affected.
