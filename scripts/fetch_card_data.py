@@ -23,18 +23,25 @@ def get_bulk_data_uri(bulk_type: str) -> str:
     raise ValueError(f"Bulk data type '{bulk_type}' not found")
 
 
-def stream_jsonl_gz(url: str) -> Iterator[dict]:
-    """Stream a gzipped JSONL file, yielding one parsed dict per line."""
+def stream_jsonl_gz(source: str) -> Iterator[dict]:
+    """Stream a gzipped JSONL file, yielding one parsed dict per line.
+
+    `source` is either an http(s) URL (streamed from Scryfall) or a path to a
+    local `.jsonl.gz` file (``--bulk-file``, used for local runs and tests).
+    """
     import io
 
-    headers = {'User-Agent': 'MagicWebStats/1.0'}
-    response = requests.get(url, stream=True, headers=headers)
-    response.raise_for_status()
+    if source.startswith(('http://', 'https://')):
+        headers = {'User-Agent': 'MagicWebStats/1.0'}
+        response = requests.get(source, stream=True, headers=headers)
+        response.raise_for_status()
 
-    # The file itself is gzip-compressed (not Content-Encoding),
-    # so we decompress manually. Disable urllib3's decode to get raw bytes.
-    response.raw.decode_content = False
-    decompressed = gzip.GzipFile(fileobj=response.raw)
+        # The file itself is gzip-compressed (not Content-Encoding),
+        # so we decompress manually. Disable urllib3's decode to get raw bytes.
+        response.raw.decode_content = False
+        decompressed = gzip.GzipFile(fileobj=response.raw)
+    else:
+        decompressed = gzip.open(source, 'rb')
     reader = io.TextIOWrapper(io.BufferedReader(decompressed, buffer_size=65536), encoding='utf-8')
 
     line_num = 0
@@ -436,16 +443,99 @@ def reload_all_decks():
         print(f"  Reloaded {reloaded} decks")
 
 
-if __name__ == '__main__':
-    print('Fetching Card Data...')
-    load_dotenv()
+# ---------------------------------------------------------------------------
+# Target database and run options
+# ---------------------------------------------------------------------------
 
-    conn = psycopg2.connect(os.environ.get('DATABASE_URL', '').replace(
-        'postgres://', 'postgresql://'))
+# Phases in run order. `decktags` = Archidekt deck tags, `cards` = Scryfall card
+# data, `tags` = Scryfall oracle tags, `rulings` = card rulings, `decks` = deck
+# reload from source sites, `elo` = rating recalculation.
+ALL_PHASES = ('decktags', 'cards', 'tags', 'rulings', 'decks', 'elo')
+LOCAL_HOSTS = ('localhost', '127.0.0.1')
 
-    # =========================================================================
-    # Phase 1: Archidekt deck tags
-    # =========================================================================
+
+class TargetError(Exception):
+    """The requested target database is not allowed."""
+
+
+def _normalise_url(url: str | None) -> str:
+    return (url or '').strip().replace('postgres://', 'postgresql://')
+
+
+def resolve_target(target: str, environ) -> str:
+    """Return the database URL for `target` ('prod' or 'local').
+
+    'prod' returns DATABASE_URL (today's behaviour, used by the nightly job).
+    'local' returns LOCAL_DATABASE_URL and refuses it when it equals
+    DATABASE_URL or does not point at localhost / 127.0.0.1, so a local run can
+    never write to the production database by mistake.
+    """
+    from urllib.parse import urlsplit
+
+    prod_url = _normalise_url(environ.get('DATABASE_URL'))
+    if target == 'prod':
+        if not prod_url:
+            raise TargetError('DATABASE_URL is not set.')
+        return prod_url
+    if target != 'local':
+        raise TargetError(f'Unknown target {target!r}; use prod or local.')
+
+    local_url = _normalise_url(environ.get('LOCAL_DATABASE_URL'))
+    if not local_url:
+        raise TargetError('LOCAL_DATABASE_URL is not set.')
+    if local_url == prod_url:
+        raise TargetError('LOCAL_DATABASE_URL equals DATABASE_URL; refusing to run.')
+    host = urlsplit(local_url).hostname
+    if host not in LOCAL_HOSTS:
+        raise TargetError(f'LOCAL_DATABASE_URL host {host!r} is not local; refusing to run.')
+    return local_url
+
+
+def parse_phases(value: str | None) -> tuple[str, ...]:
+    """Parse the --phases comma list. None or 'all' means every phase."""
+    if value is None or value.strip().lower() == 'all':
+        return ALL_PHASES
+    phases = tuple(p.strip().lower() for p in value.split(',') if p.strip())
+    unknown = [p for p in phases if p not in ALL_PHASES]
+    if unknown:
+        raise ValueError(f"Unknown phase(s): {', '.join(unknown)}. "
+                         f"Choose from: {', '.join(ALL_PHASES)}")
+    return phases
+
+
+def parse_args(argv=None):
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description='Nightly data import: deck tags, Scryfall card data, oracle '
+                    'tags, rulings, deck reload, Elo recalculation.')
+    parser.add_argument(
+        '--target', choices=('prod', 'local'), default='prod',
+        help='Database to write to. prod (default) uses DATABASE_URL, as the '
+             'nightly job does. local uses LOCAL_DATABASE_URL and refuses to run '
+             'unless it is a different, local database.')
+    parser.add_argument(
+        '--phases', default=None,
+        help=f"Comma list of phases to run (default: all). Choose from: {', '.join(ALL_PHASES)}.")
+    parser.add_argument(
+        '--bulk-file', default=None,
+        help='Read Scryfall all_cards from this local .jsonl.gz instead of downloading it.')
+    args = parser.parse_args(argv)
+    try:
+        args.phases = parse_phases(args.phases)
+    except ValueError as e:
+        parser.error(str(e))
+    if args.bulk_file and not os.path.isfile(args.bulk_file):
+        parser.error(f'--bulk-file not found: {args.bulk_file}')
+    return args
+
+
+# ---------------------------------------------------------------------------
+# Phases
+# ---------------------------------------------------------------------------
+
+def run_decktags_phase(conn) -> None:
+    """Phase 1: Archidekt deck tags (non-fatal)."""
     print('Fetching deck tags from Archidekt...')
     try:
         cur = conn.cursor()
@@ -492,11 +582,15 @@ if __name__ == '__main__':
 
     except Exception as e:
         print(f'Archidekt tags phase failed: {str(e)}')
-        # Continue to Phase 2 regardless
+        # Continue with the next phase regardless
 
-    # =========================================================================
-    # Phase 2: Scryfall card data (new JSONL streaming + batched inserts)
-    # =========================================================================
+
+def run_cards_phase(conn, bulk_file: str | None = None) -> None:
+    """Phase 2: Scryfall card data (JSONL streaming + batched inserts).
+
+    Fatal on error (exits non-zero), as before. `bulk_file` reads a local
+    `.jsonl.gz` instead of downloading the bulk file.
+    """
     print('Starting Scryfall card data fetch...')
     try:
         from psycopg2.extras import execute_values
@@ -506,7 +600,7 @@ if __name__ == '__main__':
         # should_skip_card() narrows this to English paper printings so we store
         # every paper set/collector-number printing without duplicating each
         # across languages.
-        cards_url = get_bulk_data_uri("all_cards")
+        cards_url = bulk_file or get_bulk_data_uri("all_cards")
         print(f'Streaming card data from: {cards_url}')
 
         cur = conn.cursor()
@@ -667,9 +761,9 @@ if __name__ == '__main__':
         print(f"Card data processing failed: {e}")
         sys.exit(1)
 
-    # =========================================================================
-    # Phase 3: Oracle tags
-    # =========================================================================
+
+def run_oracle_tags_phase(conn) -> None:
+    """Phase 3: Oracle tags (non-fatal)."""
     print('Fetching oracle tags...')
     try:
         tags_url = get_bulk_data_uri("oracle_tags")
@@ -680,11 +774,12 @@ if __name__ == '__main__':
         print('Oracle tags import complete.')
     except Exception as e:
         print(f"Oracle tags failed (non-fatal): {e}")
+        conn.rollback()
         # Card data already committed, so we continue (Req 6.6)
 
-    # =========================================================================
-    # Phase 4: Card rulings (Gatherer/Scryfall)
-    # =========================================================================
+
+def run_rulings_phase(conn) -> None:
+    """Phase 4: Card rulings (non-fatal)."""
     print('Fetching card rulings...')
     try:
         rulings_url = get_bulk_data_uri("rulings")
@@ -695,13 +790,16 @@ if __name__ == '__main__':
         print(f'Card rulings import complete: {count} rulings.')
     except Exception as e:
         print(f"Card rulings failed (non-fatal): {e}")
+        conn.rollback()
         # Card data already committed, so we continue.
 
-    # =========================================================================
-    # Phase 5: Re-import decks from their source sites
-    # =========================================================================
-    # Runs after card data so the name-based printing fallback resolves against
-    # fresh card rows. Refreshes each deck's cards + the in_deck flags.
+
+def run_decks_phase() -> None:
+    """Phase 5: Re-import decks from their source sites (non-fatal).
+
+    Runs after card data so the name-based printing fallback resolves against
+    fresh card rows. Refreshes each deck's cards + the in_deck flags.
+    """
     print('Reloading decks from source sites...')
     try:
         reload_all_decks()
@@ -709,9 +807,9 @@ if __name__ == '__main__':
     except Exception as e:
         print(f"Deck reload failed (non-fatal): {e}")
 
-    # =========================================================================
-    # Phase 6: Elo rating recalculation
-    # =========================================================================
+
+def run_elo_phase(conn) -> None:
+    """Phase 6: Elo rating recalculation (non-fatal)."""
     print('Recalculating Elo ratings...')
     try:
         calculate_elo_ratings(conn)
@@ -719,5 +817,44 @@ if __name__ == '__main__':
     except Exception as e:
         print(f"Elo calculation failed (non-fatal): {e}")
 
-    conn.close()
+
+def main(argv=None) -> None:
+    args = parse_args(argv)
+    load_dotenv()
+
+    try:
+        db_url = resolve_target(args.target, os.environ)
+    except TargetError as e:
+        print(f'ERROR: {e}')
+        sys.exit(2)
+
+    # Phases that build the Flask app (deck reload, Elo) read DATABASE_URL via
+    # config.py. Point it at the chosen target BEFORE the app is imported so a
+    # local run never touches production. (config.py's load_dotenv does not
+    # override variables that are already set.)
+    os.environ['DATABASE_URL'] = db_url
+    phases = args.phases
+    print(f"Fetching Card Data... target={args.target} phases={','.join(phases)}"
+          + (f" bulk-file={args.bulk_file}" if args.bulk_file else ''))
+
+    conn = psycopg2.connect(db_url)
+    try:
+        if 'decktags' in phases:
+            run_decktags_phase(conn)
+        if 'cards' in phases:
+            run_cards_phase(conn, args.bulk_file)
+        if 'tags' in phases:
+            run_oracle_tags_phase(conn)
+        if 'rulings' in phases:
+            run_rulings_phase(conn)
+        if 'decks' in phases:
+            run_decks_phase()
+        if 'elo' in phases:
+            run_elo_phase(conn)
+    finally:
+        conn.close()
     print('All done!')
+
+
+if __name__ == '__main__':
+    main()
