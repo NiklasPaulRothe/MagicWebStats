@@ -234,6 +234,7 @@ def build_game_history(
             player = players.get(opp.player_id)
             deck_obj = decks.get(opp.deck_id)
             opponent_data.append({
+                "deck_id": deck_obj.id if deck_obj else None,
                 "player_name": player.name if player else "Unknown",
                 "deck_name": deck_obj.name if deck_obj else "Unknown Deck",
                 "commander_image": deck_obj.image_uri if deck_obj and deck_obj.image_uri else "/static/img/default_commander.png",

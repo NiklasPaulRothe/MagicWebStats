@@ -375,7 +375,7 @@ class TestDeckDataEndpoint:
 
         formatted = format_deck_data(results[0])
         expected_keys = {
-            "deck_name", "player_name", "commander", "color_identity", "games",
+            "deck_id", "deck_name", "player_name", "commander", "color_identity", "games",
             "wins", "winrate_pct", "avg_win_turns", "win_turns_count",
             "decklist", "elo", "color_imgs", "tags",
         }

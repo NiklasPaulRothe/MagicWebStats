@@ -1,6 +1,6 @@
 /* deckdetail.js — Deck detail page behaviour.
  * Reads its configuration from data-* attributes on #deck-detail:
- *   data-deckname, data-rework, data-patch (ISO dates or ''),
+ *   data-deck-id, data-rework, data-patch (ISO dates or ''),
  *   data-url-add, data-url-progress, data-url-delete (the latter two end in /0).
  * Handles: Stats/Achievements view toggle, range filters (performance + private
  * averages, kept in sync), and achievement add/progress/delete.
@@ -11,7 +11,7 @@
     const root = document.getElementById('deck-detail');
     if (!root) return;
 
-    const deckname = root.dataset.deckname;
+    const deckId = root.dataset.deckId;
     const lastRework = root.dataset.rework || null;
     const lastPatch = root.dataset.patch || null;
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
@@ -134,7 +134,7 @@
     }
 
     async function load(kind, since, infoEl, apply) {
-        let url = `/api/${kind}/${encodeURIComponent(deckname)}`;
+        let url = `/api/decks/${encodeURIComponent(deckId)}/${kind}`;
         if (since) url += `?since=${since}`;
         if (infoEl) infoEl.textContent = 'Loading...';
         try {
@@ -148,8 +148,8 @@
 
     function applyFilter(key, since) {
         setActive(key);
-        load('deck-performance', since, perfInfo, updatePerf);
-        if (hasAvgs) load('deck-participant-averages', since, avgInfo, updateAvg);
+        load('performance', since, perfInfo, updatePerf);
+        if (hasAvgs) load('participant-averages', since, avgInfo, updateAvg);
     }
 
     [perfBtns, avgBtns].forEach((group) => {

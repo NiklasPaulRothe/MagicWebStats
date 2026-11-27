@@ -65,7 +65,7 @@
                         {% for deck in decks %}
                         <tr class="{{ 'is-archived' if not deck.active }}">
                             <td>
-                                <a class="deck-name-link" href="{{ url_for('decks.deck_show', deckname=deck.name) }}">{{ deck.name }}</a>
+                                <a class="deck-name-link" href="{{ url_for('decks.deck_show', deck_id=deck.id) }}">{{ deck.name }}</a>
                                 {% if not deck.active %}<span class="archived-badge">{{ _('archived') }}</span>{% endif %}
                             </td>
                             <td>{{ deck.commander }}</td>

@@ -295,8 +295,7 @@ document.addEventListener('DOMContentLoaded', function () {
             row.innerHTML = Array.from(headers).map(header => {
                 const key = header.getAttribute('data-key');
                 if (key === 'deck_name') {
-                    Deck = item[key];
-                    let URL = encodeURIComponent(Deck);
+                    let URL = encodeURIComponent(item.deck_id);
                     // Add tags below the deck name if they exist
                     const tags = item.tags || [];
                     let tagsHtml = '';
@@ -318,7 +317,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                         tagsHtml = `<div class="deck-tags">${visibleBadges}${expanderHtml}</div>`;
                     }
-                    return `<td><a href="/decks/show/${URL}">${escapeHtml(item[key])}</a>${tagsHtml}</td>`;
+                    return `<td><a href="/decks/${URL}">${escapeHtml(item[key])}</a>${tagsHtml}</td>`;
                 }
                 if (key === 'commander') {
                     return `<td><a href="dummy">${escapeHtml(item[key])}</a></td>`;

@@ -58,6 +58,7 @@ def format_deck_data(r: DeckDataResult) -> dict:
     None winrate is preserved as None (serializes to JSON null).
     """
     return {
+        "deck_id": r.get("deck_id"),
         "deck_name": r["deck_name"],
         "player_name": r["player_name"],
         "commander": r["commander"],

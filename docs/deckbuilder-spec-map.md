@@ -58,9 +58,10 @@ S13 later                             (playtester, collaborators, trade lists)
 |------|--------------|--------|-------|-------|
 | S1 `deckbuilder-card-data` | done | done | done | done on the local database (migration 001 and the new import applied, LOSS 0); production steps are in `scripts/migrations/deckbuilder/README.md` |
 | S2 `english-and-translation` | done | done | done | done: English UI, Flask-Babel with English ids, D.M.YYYY dates, guard tests; no database change. Wording review list: `docs/translation-inventory.md` |
-| S3 to S13 | open | open | open | open |
+| S3 `deck-routes-by-id` | done | done | done | done: deck pages and APIs by id (`/decks/<id>`, `/decks/<id>/edit`, `/decks/<id>/image`, `/decks/<id>/versions`, `/api/decks/<id>/...`), old name URLs redirect (302/307, 404 when the name is unknown or ambiguous), all links by id; owner checks added to achievement add and image routes; no database change |
+| S4 to S13 | open | open | open | open |
 
-Next: S3 `deck-routes-by-id`.
+Next: S4 `deck-views-and-folders`.
 
 ## Work not tied to one spec
 

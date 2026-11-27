@@ -12,6 +12,7 @@ from app.models import Player, User, Color, ColorComponent, Deck, Card, ColorIde
 from app.services.audit import write_audit_log
 from app.services.color_service import resolve_color_images
 from app.i18n import _
+from app.decks.legacy import deck_id_for_name, redirect_to
 
 # --- CSRF Audit (Requirement 16.1) ---
 # All POST endpoints in this module are protected by Flask-WTF CSRFProtect (init'd in app/__init__.py).
@@ -173,6 +174,7 @@ def quick_add_deck():
     db.session.commit()
 
     return jsonify({
+        'id': deck.id,
         'name': deck.name,
         'commander': deck.commander,
         'player': player_name
@@ -182,12 +184,27 @@ def quick_add_deck():
 @bp.route('/deck-participant-averages/<deckname>')
 @min_role_required(ROLE_MAINTAINER)
 @login_required
-def deck_participant_averages(deckname):
+def deck_participant_averages_by_name(deckname):
+    """Old name URL (spec S3): redirect to the id route."""
+    return redirect_to('api.deck_participant_averages', deck_id=deck_id_for_name(deckname))
+
+
+@bp.route('/deck-performance/<deckname>')
+@login_required
+def deck_performance_by_name(deckname):
+    """Old name URL (spec S3): redirect to the id route."""
+    return redirect_to('api.deck_performance', deck_id=deck_id_for_name(deckname))
+
+
+@bp.route('/decks/<int:deck_id>/participant-averages')
+@min_role_required(ROLE_MAINTAINER)
+@login_required
+def deck_participant_averages(deck_id):
     """Return participant averages for a deck, optionally filtered by a 'since' date."""
     from app.models import Deck, Participant, Game
     import statistics
 
-    deck = Deck.query.filter_by(name=deckname).first()
+    deck = db.session.get(Deck, deck_id)
     if not deck:
         return jsonify({'error': _('Deck not found')}), 404
 
@@ -298,16 +315,16 @@ def deck_participant_averages(deckname):
     return jsonify(result)
 
 
-@bp.route('/deck-performance/<deckname>')
+@bp.route('/decks/<int:deck_id>/performance')
 @login_required
-def deck_performance(deckname):
+def deck_performance(deck_id):
     """Return deck performance stats (games, wins, winrate, turn stats, pod size breakdown), optionally filtered by a 'since' date."""
     from collections import defaultdict
     from app.models import Deck, Participant, Game
     from app.services.elo_service import DECK_OWNER_OVERRIDE_PLAYER_ID
     from app.services.stats_service import compute_deck_performance
 
-    deck = Deck.query.filter_by(name=deckname).first()
+    deck = db.session.get(Deck, deck_id)
     if not deck:
         return jsonify({'error': _('Deck not found')}), 404
 

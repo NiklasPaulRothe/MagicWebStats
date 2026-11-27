@@ -103,7 +103,8 @@ def _login_user(client, username, password="testpassword"):
 # Endpoints by tier for the parametrized checks.
 ADMIN_ONLY_ENDPOINTS = ["/audit-log", "/decks/elo"]
 MAINTAINER_PLUS_ENDPOINTS = [
-    "/api/deck-participant-averages/TestDeck",
+    "/api/decks/1/participant-averages",
+    "/api/deck-participant-averages/TestDeck",  # old name URL (redirect), same role gate
     "/PlayerAdd",
     "/DeckAdd",
     "/game-add",

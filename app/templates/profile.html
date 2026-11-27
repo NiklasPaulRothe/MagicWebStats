@@ -530,7 +530,7 @@
                     <div class="pf-highlight">
                         <div class="pf-highlight-kind">{{ _('Signature Deck') }}</div>
                         <div class="pf-highlight-name">
-                            <a href="/decks/show/{{ _mp.name | urlencode }}">{{ _mp.name }}</a>
+                            <a href="{{ url_for('decks.deck_show', deck_id=_mp.deck_id) }}">{{ _mp.name }}</a>
                         </div>
                         {% if _mp.commander %}<div class="pf-highlight-commander">{{ _mp.commander }}</div>{% endif %}
                         <div class="pf-highlight-metric">{{ ngettext('%(num)s game', '%(num)s games', _mp.games) }} &middot; {{ _('%(rate)s%% winrate', rate='%.1f'|format(_mp.winrate)) }}</div>
@@ -540,7 +540,7 @@
                     <div class="pf-highlight">
                         <div class="pf-highlight-kind">{{ _('Best Performer') }}</div>
                         <div class="pf-highlight-name">
-                            <a href="/decks/show/{{ _best.name | urlencode }}">{{ _best.name }}</a>
+                            <a href="{{ url_for('decks.deck_show', deck_id=_best.deck_id) }}">{{ _best.name }}</a>
                         </div>
                         {% if _best.commander %}<div class="pf-highlight-commander">{{ _best.commander }}</div>{% endif %}
                         <div class="pf-highlight-metric">{{ _('%(rate)s%% winrate', rate='%.1f'|format(_best.winrate)) }} &middot; {{ ngettext('%(num)s game', '%(num)s games', _best.games) }}</div>
@@ -550,7 +550,7 @@
                     <div class="pf-highlight">
                         <div class="pf-highlight-kind">{{ _('Highest Rated') }}</div>
                         <div class="pf-highlight-name">
-                            <a href="/decks/show/{{ _hr.name | urlencode }}">{{ _hr.name }}</a>
+                            <a href="{{ url_for('decks.deck_show', deck_id=_hr.deck_id) }}">{{ _hr.name }}</a>
                         </div>
                         {% if _hr.commander %}<div class="pf-highlight-commander">{{ _hr.commander }}</div>{% endif %}
                         <div class="pf-highlight-metric">{{ _('Elo %(elo)s', elo=_hr.elo) }}</div>

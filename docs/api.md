@@ -286,12 +286,31 @@ Returns `[]` if `q` is less than 2 characters.
 
 ---
 
-## `GET /api/deck-participant-averages/<deckname>?since=`
+## `GET /api/decks/<deck_id>/participant-averages?since=`
 
 Private per-deck averages (mana/gas, mulligans, land drops, …) shown in the
-collapsed "Private stats" section of the deck page.
+collapsed "Private stats" section of the deck page. `404 {"error": …}` for an
+unknown id.
 
 **Auth:** login required + maintainer role or higher
+
+## `GET /api/decks/<deck_id>/performance?since=`
+
+Deck performance (games, wins, winrate, turn stats, pod-size breakdown) used by
+the range filters on the deck page. `{"empty": true, "message": …}` when no game
+matches the filter; `404 {"error": …}` for an unknown id.
+
+**Auth:** login required
+
+## Old name-based URLs (redirects)
+
+`/api/deck-participant-averages/<deckname>` and `/api/deck-performance/<deckname>`
+redirect (302, query string kept) to the id routes above when exactly one deck
+has that name, and return 404 otherwise. The same applies to the old pages:
+`/decks/show/<name>` → `/decks/<id>`, `/decks/edit/<name>` → `/decks/<id>/edit`,
+`/decks/choose_image/<name>` → `/decks/<id>/image`,
+`/decks/version-history/<name>` → `/decks/<id>/versions`, and
+`POST /decks/set_commander_image/<name>` → `POST /decks/<id>/image` (307).
 
 ---
 

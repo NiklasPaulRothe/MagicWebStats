@@ -136,6 +136,7 @@ class ColorDataResult(TypedDict):
 
 
 class DeckDataResult(TypedDict):
+    deck_id: int
     deck_name: str
     player_name: str
     commander: str  # "commander + partner" or just "commander"
@@ -648,6 +649,7 @@ def get_deck_data(session: Session) -> list[DeckDataResult]:
 
         results.append(
             DeckDataResult(
+                deck_id=row.deck_id,
                 deck_name=row.deck_name,
                 player_name=row.player_name,
                 commander=row.commander,

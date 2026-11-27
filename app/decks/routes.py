@@ -11,6 +11,7 @@ from app import db, models
 from app.auth import min_role_required, is_maintainer, ROLE_ADMIN
 from app.decks import bp
 from app.decks.forms import DeckEditForm
+from app.decks.legacy import deck_id_for_name, redirect_to
 from app.models import Deck, Player, User, Game, Participant, DeckFolder
 from app.services.audit import write_audit_log
 from app.services.deck_service import (
@@ -40,19 +41,52 @@ from app.formatting import format_date
 # ---
 
 
+# --- Old name-based URLs (spec S3): redirect to the id routes -------------
+# Kept so bookmarks and old links keep working. Each one resolves the name to
+# exactly one deck (else 404) and redirects with 302 (GET) or 307 (POST).
+
 @bp.route('/edit/<deckname>', methods=['GET', 'POST'])
 @login_required
-def deck_edit(deckname):
-    deck = db.session.execute(sa.select(Deck).where(Deck.name == deckname)).scalar_one()
+def deck_edit_by_name(deckname):
+    return redirect_to('decks.deck_edit', deck_id=deck_id_for_name(deckname))
+
+
+@bp.route('/choose_image/<deckname>', methods=['GET'], strict_slashes=False)
+@login_required
+def choose_image_by_name(deckname):
+    return redirect_to('decks.choose_commander_image', deck_id=deck_id_for_name(deckname))
+
+
+@bp.route('/set_commander_image/<deckname>', methods=['POST'])
+@login_required
+def set_image_by_name(deckname):
+    return redirect_to('decks.set_commander_image', deck_id=deck_id_for_name(deckname))
+
+
+@bp.route('/version-history/<deckname>', methods=['GET'], strict_slashes=False)
+@login_required
+def version_history_by_name(deckname):
+    return redirect_to('decks.version_history', deck_id=deck_id_for_name(deckname))
+
+
+@bp.route('/show/<deckname>', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_show_by_name(deckname):
+    return redirect_to('decks.deck_show', deck_id=deck_id_for_name(deckname))
+
+
+@bp.route('/<int:deck_id>/edit', methods=['GET', 'POST'])
+@login_required
+def deck_edit(deck_id):
+    deck = db.get_or_404(Deck, deck_id)
     user = db.session.execute(sa.select(User).where(User.username == current_user.username)).scalar_one()
-    owner = db.session.execute(sa.select(Player).where(Player.id == user.player_id)).scalar_one()
-    if deck.player_id != owner.id:
+    if user.player_id is None or deck.player_id != user.player_id:
         flash(_('You are not allowed to edit this deck.'))
         return redirect(url_for('main.index'))
 
     form = DeckEditForm()
 
-    deckname = deckname + " (" + deck.commander + ")"
+    deckname = deck.name + " (" + deck.commander + ")"
 
     # Where to go after a successful edit/version action. When the edit modal
     # on the deck overview submits, it sends next=overview so the user returns
@@ -121,13 +155,12 @@ def deck_edit(deckname):
 
     return render_template('decks/edit.html', form=form, deckname=deckname, current_version=current_version)
 
-@bp.route('/choose_image/<deckname>', methods=['GET'], strict_slashes=False)
+@bp.route('/<int:deck_id>/image', methods=['GET'], strict_slashes=False)
 @login_required
-def choose_commander_image(deckname):
-    deck = db.session.execute(sa.select(models.Deck).where(models.Deck.name == deckname)).scalar_one_or_none()
-    if not deck:
-        flash(_("Deck not found"), "error")
-        return redirect(url_for('main.index'))
+def choose_commander_image(deck_id):
+    deck = db.get_or_404(models.Deck, deck_id)
+    if deck.player_id != getattr(current_user, 'player_id', None):
+        abort(403)
 
     # Query the new cards table, get front face images
     cards = db.session.scalars(sa.select(models.Card).where(models.Card.name == deck.commander)).all()
@@ -137,28 +170,31 @@ def choose_commander_image(deckname):
         if front_face and front_face.image_uri:
             images.append(front_face.image_uri)
 
-    return render_template('decks/choose_image.html', deckname=deckname, commander=deck.commander, images=images)
+    return render_template('decks/choose_image.html', deck_id=deck.id, deckname=deck.name,
+                           commander=deck.commander, images=images)
 
-@bp.route('/set_commander_image/<deckname>', methods=['POST'])
+@bp.route('/<int:deck_id>/image', methods=['POST'])
 @login_required
-def set_commander_image(deckname):
+def set_commander_image(deck_id):
     image_uri = request.form.get('image_uri')
-    deck = db.session.execute(sa.select(models.Deck).where(models.Deck.name == deckname)).scalar_one_or_none()
+    deck = db.get_or_404(models.Deck, deck_id)
+    if deck.player_id != getattr(current_user, 'player_id', None):
+        abort(403)
 
-    if not deck or not image_uri:
+    if not image_uri:
         flash(_("Could not update the image."), "error")
-        return redirect(url_for('decks.deck_show', deckname=deckname))
+        return redirect(url_for('decks.deck_show', deck_id=deck.id))
     deck.image_uri = image_uri
     db.session.commit()
 
     flash(_("Commander image updated."), "success")
-    return redirect(url_for('decks.deck_show', deckname=deckname))
+    return redirect(url_for('decks.deck_show', deck_id=deck.id))
 
 
-@bp.route('/version-history/<deckname>', methods=['GET'], strict_slashes=False)
+@bp.route('/<int:deck_id>/versions', methods=['GET'], strict_slashes=False)
 @login_required
-def version_history(deckname):
-    deck = db.first_or_404(sa.select(models.Deck).where(models.Deck.name == deckname))
+def version_history(deck_id):
+    deck = db.get_or_404(models.Deck, deck_id)
 
     # Get all version history entries for this deck, ordered by timestamp descending
     history = db.session.scalars(
@@ -169,14 +205,16 @@ def version_history(deckname):
 
     return render_template(
         'decks/version_history.html',
+        deck_id=deck.id,
         deckname=deck.name,
         history=history
     )
 
-@bp.route('/show/<deckname>', methods=['GET'], strict_slashes=False)
+@bp.route('/<int:deck_id>', methods=['GET'], strict_slashes=False)
 @login_required
-def deck_show(deckname):
-    deck = db.first_or_404(sa.select(models.Deck).where(models.Deck.name == deckname))
+def deck_show(deck_id):
+    deck = db.get_or_404(models.Deck, deck_id)
+    deckname = deck.name
     user = db.session.execute(sa.select(models.User).where(models.User.username == current_user.username)).scalar_one()
     is_owner = (deck.player_id == user.player_id)
 
@@ -328,6 +366,7 @@ def deck_show(deckname):
 
     return render_template(
         'decks/show.html',
+        deck_id=deck.id,
         deckname=deck.name,
         deck_tags=list(deck_tags),
         deck_version=f"{deck.version}.{deck.patch}.{deck.change}",
@@ -410,21 +449,15 @@ def add_achievement():
     from flask import request, jsonify
 
     # Accept both JSON and form submissions to improve robustness
-    if request.is_json:
-        data = request.get_json(silent=True) or {}
-        deckname = (data.get('deckname') or '').strip()
-        titel = (data.get('titel') or '').strip()
-        beschreibung = (data.get('beschreibung') or '').strip()
-        anzahl = data.get('anzahl')
-    else:
-        form = request.form or {}
-        deckname = (form.get('deckname') or '').strip()
-        titel = (form.get('titel') or '').strip()
-        beschreibung = (form.get('beschreibung') or '').strip()
-        anzahl = form.get('anzahl')
+    data = (request.get_json(silent=True) or {}) if request.is_json else (request.form or {})
+    raw_deck_id = data.get('deck_id')
+    deckname = (data.get('deckname') or '').strip()  # fallback for pages opened before S3
+    titel = (data.get('titel') or '').strip()
+    beschreibung = (data.get('beschreibung') or '').strip()
+    anzahl = data.get('anzahl')
 
-    if not deckname or not titel:
-        return jsonify({"ok": False, "message": _("Deck name and title are required.")}), 400
+    if (raw_deck_id in (None, '') and not deckname) or not titel:
+        return jsonify({"ok": False, "message": _("Deck and title are required.")}), 400
 
     try:
         anzahl = int(anzahl)
@@ -433,7 +466,18 @@ def add_achievement():
     if anzahl < 1:
         anzahl = 1
 
-    deck = db.first_or_404(sa.select(models.Deck).where(models.Deck.name == deckname))
+    if raw_deck_id not in (None, ''):
+        try:
+            deck_id = int(raw_deck_id)
+        except (TypeError, ValueError):
+            return jsonify({"ok": False, "message": _("Deck not found.")}), 404
+    else:
+        deck_id = deck_id_for_name(deckname)
+    deck = db.session.get(models.Deck, deck_id)
+    if deck is None:
+        return jsonify({"ok": False, "message": _("Deck not found.")}), 404
+    if deck.player_id != getattr(current_user, 'player_id', None):
+        return jsonify({"ok": False, "message": _("Not allowed.")}), 403
 
     ach = models.Achievement(
         title=titel,

@@ -13,7 +13,7 @@
 {% block content %}
 {% set has_filters = last_rework_date or last_patch_date %}
 <div id="deck-detail"
-     data-deckname="{{ deckname }}"
+     data-deck-id="{{ deck_id }}"
      data-rework="{{ last_rework_date or '' }}"
      data-patch="{{ last_patch_date or '' }}"
      data-url-add="{{ url_for('decks.add_achievement') }}"
@@ -34,7 +34,7 @@
     </div>
     <div class="dd-head__actions">
         {% if decklist_url %}<a class="dd-btn" href="{{ decklist_url }}" target="_blank" rel="noopener noreferrer">{{ _('Decklist') }}</a>{% endif %}
-        <a class="dd-btn" href="{{ url_for('decks.version_history', deckname=deckname) }}">{{ _('Versions') }}</a>
+        <a class="dd-btn" href="{{ url_for('decks.version_history', deck_id=deck_id) }}">{{ _('Versions') }}</a>
         <button type="button" class="dd-btn" id="btn-mode-achievements" aria-pressed="false">{{ _('Achievements') }}</button>
     </div>
 </header>
@@ -106,7 +106,7 @@
 
 <section class="dd-hero" aria-label="{{ _('Deck overview') }}">
     {% if is_owner %}
-    <a class="dd-commander-wrap" href="{{ url_for('decks.choose_commander_image', deckname=deckname) }}" title="{{ _('Change image') }}">
+    <a class="dd-commander-wrap" href="{{ url_for('decks.choose_commander_image', deck_id=deck_id) }}" title="{{ _('Change image') }}">
         <img src="{{ commander }}" alt="{{ _('Commander') }}" class="dd-commander">
     </a>
     {% else %}
@@ -235,7 +235,7 @@
             {% if csrf_token %}
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             {% endif %}
-            <input type="hidden" name="deckname" value="{{ deckname }}">
+            <input type="hidden" name="deck_id" value="{{ deck_id }}">
             <div class="modal-actions">
                 <button type="button" class="dd-btn" id="btn-cancel-add">{{ _('Cancel') }}</button>
                 <button type="submit" class="dd-btn dd-btn--primary">{{ _('Save') }}</button>
@@ -293,7 +293,7 @@
                             item so a line never starts with "·". -#}
                         <span class="dd-opps">
                             {%- for opponent in game.gegner %}
-                            <span class="dd-opp-item"><a class="dd-opp" href="{{ url_for('decks.deck_show', deckname=opponent.deck_name) }}" title="{{ opponent.player_name }}">{{ opponent.deck_name }}</a>{% if not loop.last %}<span class="dd-opp__sep" aria-hidden="true">{{ _('&nbsp;·') }}</span>{% endif %}</span>
+                            <span class="dd-opp-item">{% if opponent.deck_id %}<a class="dd-opp" href="{{ url_for('decks.deck_show', deck_id=opponent.deck_id) }}" title="{{ opponent.player_name }}">{{ opponent.deck_name }}</a>{% else %}<span class="dd-opp" title="{{ opponent.player_name }}">{{ opponent.deck_name }}</span>{% endif %}{% if not loop.last %}<span class="dd-opp__sep" aria-hidden="true">{{ _('&nbsp;·') }}</span>{% endif %}</span>
                             {%- endfor %}
                         </span>
                     </td>

@@ -73,8 +73,7 @@
                     let cells = '';
 
                     // Name — link to deck show page
-                    const encodedName = encode(item.name);
-                    cells += `<td><a href="/decks/show/${encodedName}">${item.name || ''}</a></td>`;
+                    cells += `<td><a href="/decks/${encodeURIComponent(item.id)}">${item.name || ''}</a></td>`;
 
                     // Commander — link to decklist if available, plain text otherwise
                     if (item.decklist) {

@@ -85,5 +85,6 @@ Apply one migration locally with the check around it:
 | 27.11.2026 | Independent bulk-file check: paper cards with no English paper printing | 0, so pass 2 correctly stores nothing today |
 
 | 27.11.2026 | S2 english-and-translation (code only, no schema change): local snapshot `after_s2_20261128.json` compared with `after_s1import_20261127_200941.json` | LOSS 0, CHANGED 0, ADDED 0. This snapshot is also the "before" snapshot for S3 |
+| 27.11.2026 | S3 deck-routes-by-id (code only, no schema change): `after_s3_20261128.json` compared with `after_s2_20261128.json` | LOSS 0, CHANGED 0, ADDED 0 |
 
 Note on the check: CHANGED is only reported for columns of tables whose row count did not change. In the baseline run the `cards` table gained one row, so updated prices on existing cards were not listed as CHANGED. LOSS detection (fewer rows, fewer non-NULL values, missing tables or columns) is not affected.

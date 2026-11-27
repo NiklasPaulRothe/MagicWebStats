@@ -100,7 +100,7 @@
     }
 
     function cardHtml(d, totalGames) {
-        const url = `/decks/show/${encodeURIComponent(d.name)}`;
+        const url = `/decks/${encodeURIComponent(d.id)}`;
         const share = totalGames ? (d.games || 0) / totalGames * 100 : 0;
         const shareTxt = `${Math.round(share * 10) / 10}%`;
         const pips = (d.color_imgs || [])
@@ -114,7 +114,7 @@
 
         let action = '';
         if (view === 'active' && isOwner) {
-            action = `<a class="mds-action mds-raise" href="/decks/edit/${encodeURIComponent(d.name)}"
+            action = `<a class="mds-action mds-raise" href="/decks/${encodeURIComponent(d.id)}/edit"
                          title="${esc(t('Edit deck'))}" aria-label="${esc(t('Edit %(name)s', {name: d.name}))}">\u270E</a>`;
         } else if (view === 'archived' && canReactivate && d.id != null) {
             action = `<form method="POST" class="mds-raise" action="${esc(dearchiveUrl.replace(/0$/, String(d.id)))}">

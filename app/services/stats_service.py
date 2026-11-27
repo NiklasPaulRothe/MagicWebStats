@@ -1418,6 +1418,7 @@ def get_color_identity_detail(name: str) -> dict | None:
 
     deck_rows = db.session.execute(
         sa.select(
+            Deck.id.label("id"),
             Deck.name.label("name"),
             commander_label.label("commander"),
             Player.name.label("player"),
@@ -1435,6 +1436,7 @@ def get_color_identity_detail(name: str) -> dict | None:
         d_games = row.games or 0
         d_wins = row.wins or 0
         decks.append({
+            'id': row.id,
             'name': row.name,
             'commander': row.commander,
             'player': row.player,

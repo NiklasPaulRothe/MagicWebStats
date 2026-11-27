@@ -75,7 +75,7 @@
         <h2 class="edit-deck-title" id="edit-deck-title">{{ _('Edit deck') }}</h2>
         <p class="edit-deck-version">{{ _('Version %(version)s', version=deck_version) }}</p>
 
-        {% set edit_action = url_for('decks.deck_edit', deckname=deckname) %}
+        {% set edit_action = url_for('decks.deck_edit', deck_id=deck_id) %}
 
         <!-- Rename + decklist -->
         <form action="{{ edit_action }}" method="post" class="edit-deck-form">
