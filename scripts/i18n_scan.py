@@ -103,6 +103,41 @@ def find_german(root: Path = APP):
     return hits
 
 
+_SCRIPT_STYLE = re.compile(r'<(script|style)\b.*?</\1>', re.S | re.I)
+_JINJA_BLOCK = re.compile(r'\{%.*?%\}', re.S)
+_JINJA_EXPR = re.compile(r'\{\{.*?\}\}', re.S)
+_TEXT_NODE = re.compile(r'>([^<>]*[A-Za-z]{2,}[^<>]*)<')
+_ATTR = re.compile(r'\b(?:title|placeholder|aria-label|alt)="([^"]*[A-Za-z]{2,}[^"]*)"')
+_ENTITY = re.compile(r'&[a-z]+;|&#\d+;')
+
+
+def find_bare_template_text(root: Path = APP):
+    """Visible template text that is not inside ``{{ _(...) }}`` (approximate).
+
+    Returns (path, line, text). Text made only of Jinja expressions is ignored.
+    """
+    hits = []
+    for path in sorted((root / 'templates').rglob('*.html')):
+        text = path.read_text(encoding='utf-8', errors='replace')
+        text = _JINJA_COMMENT.sub(_blank_keep_lines, text)
+        text = _HTML_COMMENT.sub(_blank_keep_lines, text)
+        text = _SCRIPT_STYLE.sub(_blank_keep_lines, text)
+        text = _JINJA_BLOCK.sub(_blank_keep_lines, text)
+        rel = path.relative_to(ROOT).as_posix()
+
+        def clean(s: str) -> str:
+            s = _JINJA_EXPR.sub(' ', s)
+            return _ENTITY.sub(' ', s).strip()
+
+        for rx in (_TEXT_NODE, _ATTR):
+            for m in rx.finditer(text):
+                body = clean(m.group(1))
+                if re.search(r'[A-Za-z]{2,}', body):
+                    line = text.count('\n', 0, m.start(1)) + 1
+                    hits.append((rel, line, body))
+    return sorted(hits)
+
+
 def find_date_formats(root: Path = APP):
     hits = []
     for path in iter_files(root):
@@ -113,7 +148,12 @@ def find_date_formats(root: Path = APP):
 
 
 def main(argv: list[str]) -> int:
-    hits = find_date_formats() if '--dates' in argv else find_german()
+    if '--dates' in argv:
+        hits = find_date_formats()
+    elif '--bare' in argv:
+        hits = find_bare_template_text()
+    else:
+        hits = find_german()
     out = open(argv[argv.index('--out') + 1], 'w', encoding='utf-8') if '--out' in argv else sys.stdout
     for path, no, line in hits:
         print(f'{path}:{no}: {line[:150]}', file=out)

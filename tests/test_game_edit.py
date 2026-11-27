@@ -101,7 +101,7 @@ def test_edit_game_unknown_deck_saves_nothing(app, game_setup):
         (3, "Host Deck (Host Cmdr)"),
     ]), follow_redirects=True)
     body = resp.data.decode("utf-8")
-    assert "Nichts wurde gespeichert" in body
+    assert "Nothing was saved" in body
     assert "Game updated successfully" not in body
     assert _deck_of(app, 1) == 10      # rolled back, nothing half-saved
     assert _deck_of(app, 2) == 20

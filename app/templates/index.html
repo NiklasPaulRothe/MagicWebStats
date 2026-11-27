@@ -11,45 +11,45 @@
     <div>
         <h1 class="dash-title">{{ 'cEDH dashboard' if is_cedh else 'Playgroup dashboard' }}</h1>
         <p class="dash-sub">
-            {% if is_cedh %}Everything tracked in cEDH games{% else %}Everything the pod has tracked (casual, no cEDH){% endif %}
-            &middot; all-time unless noted
+            {% if is_cedh %}{{ _('Everything tracked in cEDH games') }}{% else %}{{ _('Everything the pod has tracked (casual, no cEDH)') }}{% endif %}
+            {{ _('&middot; all-time unless noted') }}
         </p>
     </div>
     {# Slider switch between the two data sets (links, so it works without JS
        and the view is bookmarkable: / and /?mode=cedh). #}
-    <nav class="mode-switch{{ ' is-cedh' if is_cedh }}" aria-label="Dashboard data set">
+    <nav class="mode-switch{{ ' is-cedh' if is_cedh }}" aria-label="{{ _('Dashboard data set') }}">
         <span class="mode-switch__knob" aria-hidden="true"></span>
         <a class="mode-switch__opt{{ '' if is_cedh else ' is-active' }}" href="{{ url_for('main.index') }}"
-           {% if not is_cedh %}aria-current="page"{% endif %}>Casual</a>
+           {% if not is_cedh %}aria-current="page"{% endif %}>{{ _('Casual') }}</a>
         <a class="mode-switch__opt{{ ' is-active' if is_cedh }}" href="{{ url_for('main.index', mode='cedh') }}"
-           {% if is_cedh %}aria-current="page"{% endif %}>cEDH</a>
+           {% if is_cedh %}aria-current="page"{% endif %}>{{ _('cEDH') }}</a>
     </nav>
 </header>
 
 {# ── Row 1: KPI band ─────────────────────────────────────────────────────── #}
 <div class="kpi-band">
     <div class="kpi">
-        <span class="kpi__label">Games logged</span>
+        <span class="kpi__label">{{ _('Games logged') }}</span>
         <span class="kpi__value">{{ kpis.games }}</span>
     </div>
     <div class="kpi">
-        <span class="kpi__label">This month</span>
+        <span class="kpi__label">{{ _('This month') }}</span>
         <span class="kpi__value kpi__value--good">{{ kpis.games_this_month }}</span>
     </div>
     <div class="kpi">
-        <span class="kpi__label">This year</span>
+        <span class="kpi__label">{{ _('This year') }}</span>
         <span class="kpi__value">{{ kpis.games_this_year }}</span>
     </div>
     <div class="kpi">
-        <span class="kpi__label">Avg pod</span>
+        <span class="kpi__label">{{ _('Avg pod') }}</span>
         <span class="kpi__value">{{ kpis.avg_pod }}</span>
     </div>
     <div class="kpi">
-        <span class="kpi__label">Players</span>
+        <span class="kpi__label">{{ _('Players') }}</span>
         <span class="kpi__value">{{ kpis.players }}</span>
     </div>
     <div class="kpi">
-        <span class="kpi__label">Active decks</span>
+        <span class="kpi__label">{{ _('Active decks') }}</span>
         <span class="kpi__value">{{ kpis.active_decks }}</span>
     </div>
 </div>
@@ -57,8 +57,8 @@
 {# ── Row 2: Game length + Finisher ───────────────────────────────────────── #}
 <div class="dash-grid dash-grid--2">
     <section class="panel">
-        <h2 class="panel__title">Game length (turns)</h2>
-        <p class="panel__sub">median {{ game_length.median }} &middot; avg {{ game_length.avg }}</p>
+        <h2 class="panel__title">{{ _('Game length (turns)') }}</h2>
+        <p class="panel__sub">{{ _('median %(median)s', median=game_length.median) }} &middot; {{ _('avg %(avg)s', avg=game_length.avg) }}</p>
         {% if game_length.hist %}
         <div class="chart">
             <div class="chart__yaxis" aria-hidden="true">
@@ -70,7 +70,7 @@
                     <div class="chart__gridline" style="bottom: {{ (loop.revindex0 / (game_length.axis_ticks|length - 1) * 100) if game_length.axis_ticks|length > 1 else 0 }}%"></div>
                     {% endfor %}
                 </div>
-                <div class="histogram" role="img" aria-label="Distribution of game length in turns, count on the y-axis">
+                <div class="histogram" role="img" aria-label="{{ _('Distribution of game length in turns, count on the y-axis') }}">
                     <div class="histogram__bars">
                         {% for b in game_length.hist %}
                         <div class="histogram__col" tabindex="0"
@@ -87,12 +87,12 @@
             </div>
         </div>
         {% else %}
-        <p class="panel__empty">No game-length data yet.</p>
+        <p class="panel__empty">{{ _('No game-length data yet.') }}</p>
         {% endif %}
     </section>
 
     <section class="panel">
-        <h2 class="panel__title">How games end (final blow)</h2>
+        <h2 class="panel__title">{{ _('How games end (final blow)') }}</h2>
         <div class="barlist">
             {% for row in final_blow %}
             <div class="barlist__row">
@@ -103,7 +103,7 @@
                 <span class="barlist__value">{{ row.pct }}%</span>
             </div>
             {% else %}
-            <p class="panel__empty">No finisher data recorded yet.</p>
+            <p class="panel__empty">{{ _('No finisher data recorded yet.') }}</p>
             {% endfor %}
         </div>
     </section>
@@ -112,10 +112,10 @@
 {# ── Row 3: First kill + Color at the table ──────────────────────────────── #}
 <div class="dash-grid dash-grid--2">
     <section class="panel">
-        <h2 class="panel__title">First kill (turn)</h2>
+        <h2 class="panel__title">{{ _('First kill (turn)') }}</h2>
         <p class="panel__sub">
-            median {{ first_kill.median }} &middot; avg {{ first_kill.avg }} &middot;
-            fastest T{{ first_kill.fastest }}
+            {{ _('median %(median)s', median=first_kill.median) }} &middot; {{ _('avg %(avg)s', avg=first_kill.avg) }} &middot;
+            {{ _('fastest T%(turn)s', turn=first_kill.fastest) }}
         </p>
         {% if first_kill.hist %}
         <div class="chart">
@@ -128,7 +128,7 @@
                     <div class="chart__gridline" style="bottom: {{ (loop.revindex0 / (first_kill.axis_ticks|length - 1) * 100) if first_kill.axis_ticks|length > 1 else 0 }}%"></div>
                     {% endfor %}
                 </div>
-                <div class="histogram histogram--danger" role="img" aria-label="Distribution of the first-kill turn, count on the y-axis">
+                <div class="histogram histogram--danger" role="img" aria-label="{{ _('Distribution of the first-kill turn, count on the y-axis') }}">
                     <div class="histogram__bars">
                         {% for b in first_kill.hist %}
                         <div class="histogram__col" tabindex="0"
@@ -145,17 +145,17 @@
             </div>
         </div>
         {% else %}
-        <p class="panel__empty">No first-kill data yet.</p>
+        <p class="panel__empty">{{ _('No first-kill data yet.') }}</p>
         {% endif %}
     </section>
 
     <section class="panel">
-        <h2 class="panel__title">Color at the table</h2>
+        <h2 class="panel__title">{{ _('Color at the table') }}</h2>
         <div class="colortable">
             <div class="colortable__head">
                 <span class="colortable__name"></span>
-                <span class="colortable__likelihood-label">Appears in % of games</span>
-                <span class="colortable__avg-label">Avg decks / table</span>
+                <span class="colortable__likelihood-label">{{ _('Appears in %% of games') }}</span>
+                <span class="colortable__avg-label">{{ _('Avg decks / table') }}</span>
             </div>
             {% for c in colors %}
             <div class="colortable__row">
@@ -180,34 +180,34 @@
 <div class="dash-grid {{ 'dash-grid--2' if is_cedh else 'dash-grid--3' }}">
     {% if not is_cedh %}
     <section class="panel">
-        <h2 class="panel__title">Pod size split</h2>
+        <h2 class="panel__title">{{ _('Pod size split') }}</h2>
         <div class="barlist">
             {% for p in pod_split %}
             <div class="barlist__row">
-                <span class="barlist__label">{{ p.size }} players</span>
+                <span class="barlist__label">{{ _('%(num)s players', num=p.size) }}</span>
                 <span class="barlist__track">
                     <span class="barlist__fill" style="width: {{ p.pct }}%"></span>
                 </span>
                 <span class="barlist__value">{{ p.pct }}%</span>
             </div>
             {% else %}
-            <p class="panel__empty">No pod data yet.</p>
+            <p class="panel__empty">{{ _('No pod data yet.') }}</p>
             {% endfor %}
         </div>
     </section>
     {% endif %}
 
     <section class="panel">
-        <h2 class="panel__title">Turn-order win bias</h2>
+        <h2 class="panel__title">{{ _('Turn-order win bias') }}</h2>
         {% set fair = (100 / seat_pod_size) if seat_pod_size else 0 %}
         {% if seat_pod_size %}
         <p class="panel__sub">
-            win % by seat &middot; {{ seat_pod_size }}-player pods &middot;
-            fair line = {{ fair | round(1) }}% &middot;
-            {{ seat_games }} game{{ '' if seat_games == 1 else 's' }}
+            {{ _('win %% by seat') }} &middot; {{ _('%(size)s-player pods', size=seat_pod_size) }} &middot;
+            {{ _('fair line = %(fair)s%%', fair=fair | round(1)) }} &middot;
+            {{ ngettext('%(num)s game', '%(num)s games', seat_games) }}
         </p>
         {% else %}
-        <p class="panel__sub">win % by seat</p>
+        <p class="panel__sub">{{ _('win %% by seat') }}</p>
         {% endif %}
         {# Scale bars against the larger of the max winrate and the fair line so
            the reference line always sits on-chart. #}
@@ -223,7 +223,7 @@
                     <span class="seatbias__pct">{{ s.winrate }}%</span>
                     <div class="seatbias__bar"
                          style="height: {{ (s.winrate / seat_max * 100) if seat_max else 0 }}%"
-                         title="seat {{ s.seat }}: {{ s.winrate }}% over {{ s.games }} games"></div>
+                         title="{{ _('seat %(seat)s: %(winrate)s%% over %(games)s games', seat=s.seat, winrate=s.winrate, games=s.games) }}"></div>
                 </div>
                 {% endfor %}
             </div>
@@ -234,24 +234,24 @@
             </div>
         </div>
         {% else %}
-        <p class="panel__empty">No fully-seated pods tracked yet.</p>
+        <p class="panel__empty">{{ _('No fully-seated pods tracked yet.') }}</p>
         {% endif %}
     </section>
 
     {% if is_cedh %}
     <section class="panel">
-        <h2 class="panel__title">Commander winrate</h2>
-        <p class="panel__sub">cEDH games &middot; commanders with at least 4 games &middot; partner pairs count as one commander</p>
+        <h2 class="panel__title">{{ _('Commander winrate') }}</h2>
+        <p class="panel__sub">{{ _('cEDH games &middot; commanders with at least 4 games &middot; partner pairs count as one commander') }}</p>
         {% if commander_ranking %}
         <div class="cmdrank">
             <table class="cmdrank__table">
                 <thead>
                     <tr>
                         <th scope="col" class="cmdrank__num">#</th>
-                        <th scope="col">Commander</th>
-                        <th scope="col" class="cmdrank__num">Games</th>
-                        <th scope="col" class="cmdrank__num">Wins</th>
-                        <th scope="col" class="cmdrank__num">Winrate</th>
+                        <th scope="col">{{ _('Commander') }}</th>
+                        <th scope="col" class="cmdrank__num">{{ _('Games') }}</th>
+                        <th scope="col" class="cmdrank__num">{{ _('Wins') }}</th>
+                        <th scope="col" class="cmdrank__num">{{ _('Winrate') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -268,26 +268,26 @@
             </table>
         </div>
         {% else %}
-        <p class="panel__empty">No commander has 4 or more cEDH games yet.</p>
+        <p class="panel__empty">{{ _('No commander has 4 or more cEDH games yet.') }}</p>
         {% endif %}
     </section>
     {% else %}
     <section class="panel">
-        <h2 class="panel__title">Removal <span class="panel__title-note">(avg per game)</span></h2>
-        <p class="panel__sub">based on {{ removal.games }} game{{ '' if removal.games == 1 else 's' }} with removal data</p>
+        <h2 class="panel__title">{{ _('Removal') }} <span class="panel__title-note">{{ _('(avg per game)') }}</span></h2>
+        <p class="panel__sub">{{ ngettext('based on %(num)s game with removal data', 'based on %(num)s games with removal data', removal.games) }}</p>
         <div class="removal">
             <div class="removal__head">
                 <span class="removal__metric-label"></span>
-                <span class="removal__col">All</span>
-                <span class="removal__col">Winner</span>
+                <span class="removal__col">{{ _('All') }}</span>
+                <span class="removal__col">{{ _('Winner') }}</span>
             </div>
             <div class="removal__row">
-                <span class="removal__metric">Removal played</span>
+                <span class="removal__metric">{{ _('Removal played') }}</span>
                 <span class="removal__val">{{ removal.played_all }}</span>
                 <span class="removal__val removal__val--win">{{ removal.played_win }}</span>
             </div>
             <div class="removal__row">
-                <span class="removal__metric">Targeted by removal</span>
+                <span class="removal__metric">{{ _('Targeted by removal') }}</span>
                 <span class="removal__val">{{ removal.targeted_all }}</span>
                 <span class="removal__val removal__val--win">{{ removal.targeted_win }}</span>
             </div>

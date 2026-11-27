@@ -1,36 +1,36 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>Role management</h1>
+<h1>{{ _('Role management') }}</h1>
 
 <section class="form-section">
     <p>
-        Assign each account a role. Roles are hierarchical:
-        <strong>admin</strong> can do everything a <strong>maintainer</strong>
-        can, and a maintainer can do everything a <strong>user</strong> can.
+        {{ _('Assign each account a role. Roles are hierarchical:') }}
+        <strong>{{ _('admin') }}</strong> {{ _('can do everything a') }} <strong>{{ _('maintainer') }}</strong>
+        {{ _('can, and a maintainer can do everything a') }} <strong>{{ _('user') }}</strong> {{ _('can.') }}
     </p>
     <ul>
-        <li><strong>user</strong> — view stats, manage own decks and collection.</li>
-        <li><strong>maintainer</strong> — user, plus add players / decks / games and moderate archives.</li>
-        <li><strong>admin</strong> — maintainer, plus audit log, Elo recalculation and this role manager.</li>
+        <li><strong>{{ _('user') }}</strong> {{ _('— view stats, manage own decks and collection.') }}</li>
+        <li><strong>{{ _('maintainer') }}</strong> {{ _('— user, plus add players / decks / games and moderate archives.') }}</li>
+        <li><strong>{{ _('admin') }}</strong> {{ _('— maintainer, plus audit log, Elo recalculation and this role manager.') }}</li>
     </ul>
 
     {% if users %}
     <table>
         <thead>
             <tr>
-                <th><span>User</span></th>
-                <th><span>Email</span></th>
-                <th><span>Current role</span></th>
-                <th><span>Change role</span></th>
-                <th><span>Linked player</span></th>
-                <th><span>Change player</span></th>
+                <th><span>{{ _('User') }}</span></th>
+                <th><span>{{ _('Email') }}</span></th>
+                <th><span>{{ _('Current role') }}</span></th>
+                <th><span>{{ _('Change role') }}</span></th>
+                <th><span>{{ _('Linked player') }}</span></th>
+                <th><span>{{ _('Change player') }}</span></th>
             </tr>
         </thead>
         <tbody>
             {% for u in users %}
             <tr>
-                <td>{{ u.username }}{% if u.id == current_user.id %} <em>(you)</em>{% endif %}</td>
+                <td>{{ u.username }}{% if u.id == current_user.id %} <em>{{ _('(you)') }}</em>{% endif %}</td>
                 <td>{{ u.email }}</td>
                 <td>{{ u.role }}</td>
                 <td>
@@ -38,13 +38,13 @@
                           action="{{ url_for('auth.set_user_role', user_id=u.id) }}"
                           style="display:flex; gap:8px; align-items:center; margin:0; padding:0; background:none; box-shadow:none;">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <label for="role-{{ u.id }}" class="sr-only">Role for {{ u.username }}</label>
+                        <label for="role-{{ u.id }}" class="sr-only">{{ _('Role for %(name)s', name=u.username) }}</label>
                         <select id="role-{{ u.id }}" name="role">
                             {% for r in valid_roles %}
                             <option value="{{ r }}" {% if r == u.role %}selected{% endif %}>{{ r }}</option>
                             {% endfor %}
                         </select>
-                        <button type="submit">Save</button>
+                        <button type="submit">{{ _('Save') }}</button>
                     </form>
                 </td>
                 <td>{{ player_names.get(u.player_id, '—') if u.player_id else '—' }}</td>
@@ -53,14 +53,14 @@
                           action="{{ url_for('auth.set_user_player', user_id=u.id) }}"
                           style="display:flex; gap:8px; align-items:center; margin:0; padding:0; background:none; box-shadow:none;">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <label for="player-{{ u.id }}" class="sr-only">Player for {{ u.username }}</label>
+                        <label for="player-{{ u.id }}" class="sr-only">{{ _('Player for %(name)s', name=u.username) }}</label>
                         <select id="player-{{ u.id }}" name="player_id">
-                            <option value="" {% if not u.player_id %}selected{% endif %}>(none)</option>
+                            <option value="" {% if not u.player_id %}selected{% endif %}>{{ _('(none)') }}</option>
                             {% for p in players %}
                             <option value="{{ p.id }}" {% if p.id == u.player_id %}selected{% endif %}>{{ p.name }}</option>
                             {% endfor %}
                         </select>
-                        <button type="submit">Save</button>
+                        <button type="submit">{{ _('Save') }}</button>
                     </form>
                 </td>
             </tr>
@@ -68,7 +68,7 @@
         </tbody>
     </table>
     {% else %}
-    <p>No user accounts found.</p>
+    <p>{{ _('No user accounts found.') }}</p>
     {% endif %}
 </section>
 {% endblock %}

@@ -1,0 +1,7 @@
+# Allowed hits for tests/test_i18n_guard.py (spec S2).
+# Format: section|path|text contained in the line  # reason (required)
+# Sections: german, date, bare
+
+date|app/services/deck_service.py|"datum": game_data.date.strftime("%Y-%m-%d")  # machine value: ISO sort key for the game history; the template formats it with date_de
+date|app/services/stats_service.py|last_played = max(dates).strftime("%Y-%m-%d")  # machine value: ISO string; decks/show.html formats it with date_de
+date|app/stats/forms.py|format='%Y-%m-%d'  # <input type="date"> value format, not a display date

@@ -8,7 +8,7 @@
 {% block content %}
 <main>
     <div class="ci-detail-header">
-        <a class="ci-back-link" href="{{ url_for('stats.colorstats') }}">&larr; Back to Color Stats</a>
+        <a class="ci-back-link" href="{{ url_for('stats.colorstats') }}">{{ _('&larr; Back to Color Stats') }}</a>
         <h2 class="page-title">
             {% for img in imgs %}
             <img src="{{ img }}" class="ci-title-icon" alt="">
@@ -22,30 +22,30 @@
         <div class="ci-stat-cards">
             <div class="ci-stat-card">
                 <span class="ci-stat-value">{{ active_decks }}</span>
-                <span class="ci-stat-label">Active Decks</span>
+                <span class="ci-stat-label">{{ _('Active Decks') }}</span>
             </div>
             <div class="ci-stat-card">
                 <span class="ci-stat-value">{{ archived_decks }}</span>
-                <span class="ci-stat-label">Archived Decks</span>
+                <span class="ci-stat-label">{{ _('Archived Decks') }}</span>
             </div>
             <div class="ci-stat-card">
                 <span class="ci-stat-value">{{ winrate }}%</span>
-                <span class="ci-stat-label">Winrate ({{ wins }}/{{ games }})</span>
+                <span class="ci-stat-label">{{ _('Winrate (%(wins)s/%(games)s)', wins=wins, games=games) }}</span>
             </div>
             <div class="ci-stat-card">
                 <span class="ci-stat-value">{{ games_share_pct }}%</span>
-                <span class="ci-stat-label">Share of Games</span>
+                <span class="ci-stat-label">{{ _('Share of Games') }}</span>
             </div>
         </div>
 
         <!-- Decks table -->
         <div class="stats-section">
             <div class="section-header">
-                <h3 class="section-title">Decks</h3>
+                <h3 class="section-title">{{ _('Decks') }}</h3>
                 <label class="ci-toggle" for="show-archived">
                     <input type="checkbox" id="show-archived">
                     <span class="ci-toggle-slider"></span>
-                    <span class="ci-toggle-label">Show archived decks</span>
+                    <span class="ci-toggle-label">{{ _('Show archived decks') }}</span>
                 </label>
             </div>
 
@@ -53,12 +53,12 @@
                 <table id="ci-decks-table" class="modern-table">
                     <thead>
                         <tr>
-                            <th data-type="string" data-key="name">Deck</th>
-                            <th data-type="string" data-key="commander">Commander</th>
-                            <th data-type="string" data-key="player">Player</th>
-                            <th data-type="number" data-key="games">Games</th>
-                            <th data-type="number" data-key="wins">Wins</th>
-                            <th data-type="number" data-key="winrate">Winrate %</th>
+                            <th data-type="string" data-key="name">{{ _('Deck') }}</th>
+                            <th data-type="string" data-key="commander">{{ _('Commander') }}</th>
+                            <th data-type="string" data-key="player">{{ _('Player') }}</th>
+                            <th data-type="number" data-key="games">{{ _('Games') }}</th>
+                            <th data-type="number" data-key="wins">{{ _('Wins') }}</th>
+                            <th data-type="number" data-key="winrate">{{ _('Winrate %%') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -66,7 +66,7 @@
                         <tr class="{{ 'is-archived' if not deck.active }}">
                             <td>
                                 <a class="deck-name-link" href="{{ url_for('decks.deck_show', deckname=deck.name) }}">{{ deck.name }}</a>
-                                {% if not deck.active %}<span class="archived-badge">archived</span>{% endif %}
+                                {% if not deck.active %}<span class="archived-badge">{{ _('archived') }}</span>{% endif %}
                             </td>
                             <td>{{ deck.commander }}</td>
                             <td>{{ deck.player }}</td>
@@ -76,13 +76,13 @@
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="6">No decks in this color identity.</td>
+                            <td colspan="6">{{ _('No decks in this color identity.') }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-            <p id="ci-decks-empty" class="ci-empty-note" hidden>No archived decks to show.</p>
+            <p id="ci-decks-empty" class="ci-empty-note" hidden>{{ _('No archived decks to show.') }}</p>
         </div>
     </div>
 </main>

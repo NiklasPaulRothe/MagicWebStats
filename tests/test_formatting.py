@@ -28,6 +28,12 @@ def test_datetime_given_to_date_formatter_drops_time():
     assert format_date(datetime(2024, 3, 5, 23, 59)) == '5.3.2024'
 
 
+def test_iso_strings_are_parsed_and_placeholders_kept():
+    assert format_date('2024-03-05') == '5.3.2024'
+    assert format_date('\u2013') == '\u2013'
+    assert format_date('') == ''
+
+
 def test_german_helper_delegates():
     assert format_date_german(date(2024, 3, 5)) == '5.3.2024'
     assert format_date_german(None) == '-'

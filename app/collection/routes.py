@@ -21,6 +21,7 @@ from app.services.collection_service import (
     LANGUAGE_CHOICES,
     MAX_SINGLE_ADD_COUNT,
 )
+from app.i18n import _, ngettext
 
 logger = logging.getLogger(__name__)
 
@@ -78,33 +79,33 @@ def import_collection():
     """
     mode = request.form.get('mode', 'replace')
     if mode not in ('replace', 'add'):
-        flash('Unknown import mode.', 'error')
+        flash(_('Unknown import mode.'), 'error')
         return redirect(url_for('collection.collection'))
     player_id = current_user.player_id
     if player_id is None:
-        flash('Your account is not linked to a player, so a collection '
-              'cannot be imported.', 'error')
+        flash(_('Your account is not linked to a player, so a collection '
+                'cannot be imported.'), 'error')
         return redirect(url_for('collection.collection'))
 
     file = request.files.get('csv_file')
     if file is None or not file.filename:
-        flash('Please choose a CSV file to import.', 'error')
+        flash(_('Please choose a CSV file to import.'), 'error')
         return redirect(url_for('collection.collection'))
 
     if not file.filename.lower().endswith('.csv'):
-        flash('The collection import expects a .csv file.', 'error')
+        flash(_('The collection import expects a .csv file.'), 'error')
         return redirect(url_for('collection.collection'))
 
     raw = file.read(MAX_CSV_BYTES + 1)
     if len(raw) > MAX_CSV_BYTES:
-        flash('That file is too large (limit 10 MB).', 'error')
+        flash(_('That file is too large (limit 10 MB).'), 'error')
         return redirect(url_for('collection.collection'))
 
     # Decode as UTF-8 (BOM-tolerant, matching the CLI importer).
     try:
         text = raw.decode('utf-8-sig')
     except UnicodeDecodeError:
-        flash('The file could not be read as UTF-8 text.', 'error')
+        flash(_('The file could not be read as UTF-8 text.'), 'error')
         return redirect(url_for('collection.collection'))
 
     try:
@@ -119,15 +120,22 @@ def import_collection():
     except Exception:
         db.session.rollback()
         logger.exception('Collection import failed for player %s', player_id)
-        flash('The collection import failed. No changes were saved.', 'error')
+        flash(_('The collection import failed. No changes were saved.'), 'error')
         return redirect(url_for('collection.collection'))
 
-    flash(
-        f'{"Added" if mode == "add" else "Imported"} {result.imported} card entr'
-        f'{"y" if result.imported == 1 else "ies"} '
-        f'({result.total_quantity} cards total).',
-        'success',
-    )
+    if mode == 'add':
+        summary = ngettext(
+            'Added %(n)s card entry (%(total)s cards total).',
+            'Added %(n)s card entries (%(total)s cards total).',
+            result.imported, n=result.imported, total=result.total_quantity,
+        )
+    else:
+        summary = ngettext(
+            'Imported %(n)s card entry (%(total)s cards total).',
+            'Imported %(n)s card entries (%(total)s cards total).',
+            result.imported, n=result.imported, total=result.total_quantity,
+        )
+    flash(summary, 'success')
     if result.unimported:
         # Surface the cards that were skipped because their exact printing
         # isn't in our database yet — never silently substituted.
@@ -135,12 +143,15 @@ def import_collection():
             f'{e.name} [{e.set_code or "?"}#{e.collector_number or "?"}]'
             for e in result.unimported[:10]
         )
-        more = '' if len(result.unimported) <= 10 else f' (+{len(result.unimported) - 10} more)'
+        more = '' if len(result.unimported) <= 10 else ' ' + _(
+            '(+%(n)s more)', n=len(result.unimported) - 10)
+        count = len(result.unimported)
         flash(
-            f'{len(result.unimported)} entr'
-            f'{"y" if len(result.unimported) == 1 else "ies"} could not be '
-            f'matched to a known printing and {"was" if len(result.unimported) == 1 else "were"} '
-            f'skipped: {preview}{more}.',
+            ngettext(
+                '%(n)s entry could not be matched to a known printing and was skipped: %(preview)s%(more)s.',
+                '%(n)s entries could not be matched to a known printing and were skipped: %(preview)s%(more)s.',
+                count, n=count, preview=preview, more=more,
+            ),
             'warning',
         )
 
@@ -158,10 +169,10 @@ def collection_printings():
     """Printings of a card by exact name: [{id, set_code, set_name, released_at, image}]."""
     name = (request.args.get('name') or '').strip()
     if not name:
-        return jsonify({'ok': False, 'message': 'Card name is required.'}), 400
+        return jsonify({'ok': False, 'message': _('Card name is required.')}), 400
     printings = get_card_printings(name)
     if not printings:
-        return jsonify({'ok': False, 'message': f'No card named "{name}" was found.'}), 404
+        return jsonify({'ok': False, 'message': _('No card named "%(name)s" was found.', name=name)}), 404
     return jsonify({'ok': True, 'name': printings[0]['name'], 'printings': printings})
 
 
@@ -171,7 +182,7 @@ def collection_add_card():
     """Add copies of one printing: JSON {card_id, count, finish, language}."""
     player_id = current_user.player_id
     if player_id is None:
-        return jsonify({'ok': False, 'message': 'No player linked to this account.'}), 400
+        return jsonify({'ok': False, 'message': _('No player linked to this account.')}), 400
 
     data = request.get_json(silent=True) or {}
     try:
@@ -192,14 +203,18 @@ def collection_add_card():
     except Exception:
         db.session.rollback()
         logger.exception('Single-card add failed for player %s', player_id)
-        return jsonify({'ok': False, 'message': 'The card could not be added.'}), 500
+        return jsonify({'ok': False, 'message': _('The card could not be added.')}), 500
 
     added = data.get('count')
-    flash(
-        f'Added {added}\u00d7 {entry.name} ({entry.set_name}, {entry.finish}, {entry.language})'
-        + ('' if created else f' \u2014 you now have {entry.count}.'),
-        'success',
-    )
+    if created:
+        message = _('Added %(added)s\u00d7 %(name)s (%(set)s, %(finish)s, %(language)s).',
+                    added=added, name=entry.name, set=entry.set_name,
+                    finish=entry.finish, language=entry.language)
+    else:
+        message = _('Added %(added)s\u00d7 %(name)s (%(set)s, %(finish)s, %(language)s) \u2014 you now have %(total)s.',
+                    added=added, name=entry.name, set=entry.set_name,
+                    finish=entry.finish, language=entry.language, total=entry.count)
+    flash(message, 'success')
     return jsonify({'ok': True, 'created': created, 'count': entry.count})
 
 
@@ -212,7 +227,7 @@ def collection_remove_entry(entry_id):
     """
     player_id = current_user.player_id
     if player_id is None:
-        return jsonify({'ok': False, 'message': 'No player linked to this account.'}), 400
+        return jsonify({'ok': False, 'message': _('No player linked to this account.')}), 400
 
     data = request.get_json(silent=True) or {}
     amount = data.get('amount')
@@ -226,19 +241,19 @@ def collection_remove_entry(entry_id):
         return jsonify({'ok': False, 'message': str(exc)}), 404
     except PermissionError:
         db.session.rollback()
-        return jsonify({'ok': False, 'message': 'Nicht berechtigt.'}), 403
+        return jsonify({'ok': False, 'message': _('Not allowed.')}), 403
     except ValueError as exc:
         db.session.rollback()
         return jsonify({'ok': False, 'message': str(exc)}), 400
     except Exception:
         db.session.rollback()
         logger.exception('Collection remove failed for entry %s', entry_id)
-        return jsonify({'ok': False, 'message': 'The card could not be removed.'}), 500
+        return jsonify({'ok': False, 'message': _('The card could not be removed.')}), 500
 
     if remaining:
-        flash(f'Removed 1\u00d7 {label} \u2014 {remaining} left.', 'success')
+        flash(_('Removed 1\u00d7 %(label)s \u2014 %(remaining)s left.', label=label, remaining=remaining), 'success')
     else:
-        flash(f'Removed {label} from your collection.', 'success')
+        flash(_('Removed %(label)s from your collection.', label=label), 'success')
     return jsonify({'ok': True, 'remaining': remaining})
 
 
@@ -283,11 +298,11 @@ def _card_faces_payload(card):
 def collection_card(card_id):
     player_id = current_user.player_id
     if player_id is None:
-        return jsonify({'ok': False, 'message': 'No player linked to this account.'}), 400
+        return jsonify({'ok': False, 'message': _('No player linked to this account.')}), 400
 
     card = db.session.get(models.Card, card_id)
     if card is None:
-        return jsonify({'ok': False, 'message': 'Card not found.'}), 404
+        return jsonify({'ok': False, 'message': _('Card not found.')}), 404
 
     # Decks that contain this card (by oracle_id, across printings), each with
     # its computed per-deck collection status. Mark which deck entries use the

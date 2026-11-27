@@ -312,7 +312,7 @@ def test_overview_shows_edit_modal_for_owner(app, setup):
     assert 'id="edit-deck-btn"' in body
     assert 'id="edit-deck-modal"' in body
     assert 'name="next" value="overview"' in body
-    assert "Archivieren" in body  # archive submit label
+    assert 'value="Archive"' in body  # archive submit label
 
 
 def test_overview_hides_edit_modal_for_non_owner(app, setup):

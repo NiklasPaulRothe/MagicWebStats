@@ -27,14 +27,14 @@
                    aria-controls="sidebar" aria-expanded="false" tabindex="0">
                 <span></span><span></span><span></span>
             </label>
-            <a class="app-topbar__brand" href="{{ url_for('main.index') }}">MTG Stats</a>
+            <a class="app-topbar__brand" href="{{ url_for('main.index') }}">{{ _('MTG Stats') }}</a>
         </header>
 
         <!-- ── Sidebar ─────────────────────────────────────────────────── -->
         <nav class="sidebar" id="sidebar" aria-label="{{ _('Main navigation') }}">
             <div class="sidebar__header">
                 <a class="sidebar__brand" href="{{ url_for('main.index') }}">
-                    <span class="sidebar__brand-text">MTG Stats</span>
+                    <span class="sidebar__brand-text">{{ _('MTG Stats') }}</span>
                 </a>
                 <button type="button" class="sidebar__collapse" id="nav-collapse"
                         aria-label="{{ _('Collapse navigation') }}" aria-pressed="false">

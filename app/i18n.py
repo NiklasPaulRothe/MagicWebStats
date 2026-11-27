@@ -42,6 +42,9 @@ JS_MESSAGES = [
     N_('Error while deleting.'),
     N_('Delete this achievement?'),
     N_('No achievements yet.'),
+    N_('Delete achievement'),
+    N_('achieved'),
+    N_('open'),
 ]
 
 

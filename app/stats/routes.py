@@ -15,6 +15,7 @@ from app.models import Player, Deck, Game, Participant, Card, User, AuditLog
 from app.services.audit import write_audit_log
 from app.services.game_service import resolve_player_id, resolve_deck_id
 from app.services.stats_service import get_players, get_active_decks, get_color_identities, get_color_identity_detail
+from app.i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +82,7 @@ def game_hub():
         # Fall back to seat order: when no explicit first player is set but seats
         # were tracked, treat the player in seat 1 as the first player.
         if not first_player_name:
-            for participant, player, _ in participants_query:
+            for participant, player, _unused in participants_query:
                 if participant.seat == 1:
                     first_player_name = player.name
                     break
@@ -129,7 +130,7 @@ def game_delete(game_id):
     db.session.commit()
     
     # Flash success and redirect to hub
-    flash('Game deleted successfully!')
+    flash(_('Game deleted successfully!'))
     return redirect(url_for('stats.game_hub'))
 
 
@@ -155,7 +156,7 @@ def game_edit(game_id):
     form = GameEditForm()
 
     # Build choices for winner from existing participants only
-    participant_names = [(p.name, p.name) for _, p, _ in participants_query]
+    participant_names = [(p.name, p.name) for _unused1, p, _unused2 in participants_query]
     form.winner.choices = participant_names
 
     # Lenders may be any player, including ones not in this game
@@ -273,17 +274,17 @@ def game_edit(game_id):
             db.session.commit()
 
             # Flash success and redirect to hub
-            flash('Game updated successfully!')
+            flash(_('Game updated successfully!'))
             return redirect(url_for('stats.game_hub'))
 
         except ValueError as e:
             db.session.rollback()
             logger.error("Validation error in game_edit: %s", e)
-            flash(f"Spieler oder Deck nicht gefunden: {e} Nichts wurde gespeichert.")
+            flash(_("Player or deck not found: %(error)s Nothing was saved.", error=e))
         except Exception:
             db.session.rollback()
             logger.exception("Failed to update game %d", game_id)
-            flash("Ein Fehler ist aufgetreten.")
+            flash(_("An error occurred."))
 
     # GET request or validation failed - pre-populate form
     # Pre-populate game-level fields
@@ -386,7 +387,7 @@ def player_add():
         db.session.add(player)
         write_audit_log('player_add', 'Player', player.id, f'Added player: {player.name}')
         db.session.commit()
-        flash('Player added!')
+        flash(_('Player added!'))
         return redirect(url_for('stats.game_hub'))
     return render_template('stats/PlayerAdd.html', form=form)
 
@@ -435,7 +436,7 @@ def deck_add():
         db.session.add(deck)
         write_audit_log('deck_add', 'Deck', deck.id, f'Added deck: {deck.name} ({deck.commander}) for {form.player.data}')
         db.session.commit()
-        flash('Deck added!')
+        flash(_('Deck added!'))
         return redirect(url_for('stats.game_hub'))
     else:
         logger.debug("Form validation errors: %s", form.errors)
@@ -560,17 +561,17 @@ def game_add():
                 cedh=form.cedh.data,
                 added_by_user_id=current_user.id,
             )
-            flash('Game added successfully!')
+            flash(_('Game added successfully!'))
             return redirect(url_for('stats.game_hub'))
 
         except ValueError as e:
             db.session.rollback()
             logger.error("Validation error in game_add: %s", e)
-            flash("Spieler oder Deck nicht gefunden.")
+            flash(_("Player or deck not found."))
         except Exception:
             db.session.rollback()
             logger.exception("Failed to add game")
-            flash("Ein Fehler ist aufgetreten.")
+            flash(_("An error occurred."))
 
     # Render the form normally
     return render_template('stats/GameAdd.html', form=form, player=player, decks=decks,

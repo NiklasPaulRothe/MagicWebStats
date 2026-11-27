@@ -17,24 +17,24 @@
         <div class="deck-overview-titlebar">
             <h1>{{ deckname }}</h1>
             {% if is_owner %}
-            <button type="button" class="edit-deck-btn" id="edit-deck-btn">Edit deck</button>
+            <button type="button" class="edit-deck-btn" id="edit-deck-btn">{{ _('Edit deck') }}</button>
             {% endif %}
         </div>
         <p class="deck-overview-sub">
             {% if commander %}<span class="deck-overview-commander">{{ commander }}</span> &middot; {% endif %}
-            {{ total_cards }} card{{ '' if total_cards == 1 else 's' }}
+            {{ ngettext('%(num)s card', '%(num)s cards', total_cards) }}
             {% if is_owner %}&middot; <span class="deck-overview-version">v{{ deck_version }}</span>{% endif %}
         </p>
 
         {% if card_groups %}
-        <div class="view-toggle" role="group" aria-label="Group cards by">
+        <div class="view-toggle" role="group" aria-label="{{ _('Group cards by') }}">
             <button type="button" class="view-toggle-btn is-active"
-                    data-view="type" aria-pressed="true">By type</button>
+                    data-view="type" aria-pressed="true">{{ _('By type') }}</button>
             <button type="button" class="view-toggle-btn"
-                    data-view="category" aria-pressed="false">By category</button>
+                    data-view="category" aria-pressed="false">{{ _('By category') }}</button>
             {% if ownership_card_groups %}
             <button type="button" class="view-toggle-btn"
-                    data-view="collection" aria-pressed="false">By collection</button>
+                    data-view="collection" aria-pressed="false">{{ _('By collection') }}</button>
             {% endif %}
         </div>
         {% endif %}
@@ -58,7 +58,7 @@
     </div>
     {% endif %}
     {% else %}
-    <p class="deck-overview-empty">This deck has no cards to display yet.</p>
+    <p class="deck-overview-empty">{{ _('This deck has no cards to display yet.') }}</p>
     {% endif %}
 </main>
 
@@ -71,9 +71,9 @@
      role="dialog" aria-modal="true" aria-labelledby="edit-deck-title">
     <div class="edit-deck-backdrop" data-edit-close="1"></div>
     <div class="edit-deck-dialog" role="document">
-        <button type="button" class="edit-deck-close" data-edit-close="1" aria-label="Close">&times;</button>
-        <h2 class="edit-deck-title" id="edit-deck-title">Edit deck</h2>
-        <p class="edit-deck-version">Version {{ deck_version }}</p>
+        <button type="button" class="edit-deck-close" data-edit-close="1" aria-label="{{ _('Close') }}">&times;</button>
+        <h2 class="edit-deck-title" id="edit-deck-title">{{ _('Edit deck') }}</h2>
+        <p class="edit-deck-version">{{ _('Version %(version)s', version=deck_version) }}</p>
 
         {% set edit_action = url_for('decks.deck_edit', deckname=deckname) %}
 
@@ -88,7 +88,7 @@
             <span class="edit-deck-error">{{ error }}</span>
             {% endfor %}
             <label class="edit-deck-label">{{ edit_form.decklist.label.text }}
-                {{ edit_form.decklist(class="edit-deck-input", placeholder="Archidekt / Moxfield URL (optional)") }}
+                {{ edit_form.decklist(class="edit-deck-input", placeholder="{{ _('Archidekt / Moxfield URL (optional)') }}") }}
             </label>
             <div class="edit-deck-actions">
                 {{ edit_form.submit(class="btn btn-primary") }}
@@ -97,47 +97,44 @@
 
         <!-- Reload from source link -->
         <div class="edit-deck-section">
-            <h3 class="edit-deck-subtitle">Reload from link</h3>
+            <h3 class="edit-deck-subtitle">{{ _('Reload from link') }}</h3>
             {% if deck_has_source %}
-            <button type="button" class="btn" id="reload-deck-btn" data-deck-id="{{ deck_id }}">Reload deck from link</button>
+            <button type="button" class="btn" id="reload-deck-btn" data-deck-id="{{ deck_id }}">{{ _('Reload deck from link') }}</button>
             <p class="edit-deck-hint" id="reload-deck-note">
-                Re-imports the card list from the deck's Archidekt/Moxfield link
-                (the same as the nightly refresh). Your in-deck / proxy marks are
-                kept where the card is still in the list.
+                {{ _('Re-imports the card list from the deck\'s Archidekt/Moxfield link (the same as the nightly refresh). Your in-deck / proxy marks are kept where the card is still in the list.') }}
             </p>
             {% else %}
-            <p class="edit-deck-hint">This deck has no source link to reload from.</p>
+            <p class="edit-deck-hint">{{ _('This deck has no source link to reload from.') }}</p>
             {% endif %}
         </div>
 
         <!-- Version update -->
         <div class="edit-deck-section">
-            <h3 class="edit-deck-subtitle">Version update</h3>
+            <h3 class="edit-deck-subtitle">{{ _('Version update') }}</h3>
             <form action="{{ edit_action }}" method="post" class="edit-deck-form">
                 {{ edit_form.hidden_tag() }}
                 <input type="hidden" name="next" value="overview">
                 {{ edit_form.version_comment(class="edit-deck-input", rows="2",
-                    placeholder="What changed in this version? (optional)") }}
+                    placeholder="{{ _('What changed in this version? (optional)') }}") }}
                 <div class="edit-deck-actions edit-deck-version-actions">
                     {{ edit_form.version_reworked(class="btn") }}
                     {{ edit_form.version_patched(class="btn") }}
                     {{ edit_form.version_changed(class="btn") }}
                 </div>
                 <p class="edit-deck-hint">
-                    <strong>Reworked</strong> bumps the major version (concept / power-level
-                    change), <strong>Patched</strong> the patch version (notable fixes), and
-                    <strong>Changed</strong> the change version (single-card swaps).
+                    <strong>{{ _('Reworked') }}</strong> {{ _('bumps the major version (concept / power-level change),') }} <strong>{{ _('Patched') }}</strong> {{ _('the patch version (notable fixes), and') }}
+                    <strong>{{ _('Changed') }}</strong> {{ _('the change version (single-card swaps).') }}
                 </p>
             </form>
         </div>
 
         <!-- Archive -->
         <div class="edit-deck-section">
-            <h3 class="edit-deck-subtitle">Danger zone</h3>
+            <h3 class="edit-deck-subtitle">{{ _('Danger zone') }}</h3>
             <form action="{{ edit_action }}" method="post" class="edit-deck-form">
                 {{ edit_form.hidden_tag() }}
                 {{ edit_form.archive_button(class="btn btn-danger") }}
-                <p class="edit-deck-hint">Archiving removes the deck from your active list.</p>
+                <p class="edit-deck-hint">{{ _('Archiving removes the deck from your active list.') }}</p>
             </form>
         </div>
     </div>
@@ -152,19 +149,19 @@
     <div class="card-modal-backdrop" data-close="1"></div>
     <div class="card-modal-dialog" role="document">
         <button type="button" class="card-modal-close" data-close="1"
-                aria-label="Close">&times;</button>
+                aria-label="{{ _('Close') }}">&times;</button>
         <div class="card-modal-body" id="card-modal-body">
             <div class="card-modal-image-wrap">
                 <img class="card-modal-image" id="card-modal-image" src="" alt="">
                 <button type="button" class="card-modal-printing-btn"
-                        id="card-modal-printing-btn" hidden>Change printing</button>
+                        id="card-modal-printing-btn" hidden>{{ _('Change printing') }}</button>
             </div>
             <div class="card-modal-info">
                 <h2 class="card-modal-title" id="card-modal-title"></h2>
                 <div class="card-modal-type" id="card-modal-type"></div>
                 <div class="card-modal-text" id="card-modal-text"></div>
                 <section class="card-modal-decks" id="card-modal-decks">
-                    <h3 class="card-modal-decks-title">In your decks</h3>
+                    <h3 class="card-modal-decks-title">{{ _('In your decks') }}</h3>
                     <div class="card-modal-decks-body" id="card-modal-decks-body"></div>
                 </section>
             </div>
@@ -175,8 +172,8 @@
         <div class="card-printing-picker" id="card-printing-picker" hidden>
             <div class="card-printing-header">
                 <button type="button" class="card-printing-back" id="card-printing-back"
-                        aria-label="Back to card">&larr;</button>
-                <h2 class="card-printing-title" id="card-printing-title">Choose a printing</h2>
+                        aria-label="{{ _('Back to card') }}">&larr;</button>
+                <h2 class="card-printing-title" id="card-printing-title">{{ _('Choose a printing') }}</h2>
             </div>
             <div class="card-printing-list" id="card-printing-list"></div>
         </div>
@@ -312,17 +309,17 @@
    the exact tokens present in the owner's collection, so an edit always
    targets a real collection pool. The printing picker reuses the card modal's
    existing flow. #}
-<div class="cc-editor" id="cc-editor" hidden role="dialog" aria-label="Edit collection status">
+<div class="cc-editor" id="cc-editor" hidden role="dialog" aria-label="{{ _('Edit collection status') }}">
     <div class="cc-editor-row">
-        <label class="cc-editor-label">Status</label>
+        <label class="cc-editor-label">{{ _('Status') }}</label>
         <div class="cc-editor-status" role="group">
-            <button type="button" class="cc-status-btn" data-value="unset">Unset</button>
-            <button type="button" class="cc-status-btn" data-value="in_deck">In deck</button>
-            <button type="button" class="cc-status-btn" data-value="proxy">Proxy</button>
+            <button type="button" class="cc-status-btn" data-value="unset">{{ _('Unset') }}</button>
+            <button type="button" class="cc-status-btn" data-value="in_deck">{{ _('In deck') }}</button>
+            <button type="button" class="cc-status-btn" data-value="proxy">{{ _('Proxy') }}</button>
         </div>
     </div>
     <div class="cc-editor-row">
-        <label class="cc-editor-label" for="cc-finish">Finish</label>
+        <label class="cc-editor-label" for="cc-finish">{{ _('Finish') }}</label>
         <select class="cc-editor-input" id="cc-finish">
             {% for f in finish_options %}
             <option value="{{ f }}">{{ f }}</option>
@@ -330,7 +327,7 @@
         </select>
     </div>
     <div class="cc-editor-row">
-        <label class="cc-editor-label" for="cc-language">Language</label>
+        <label class="cc-editor-label" for="cc-language">{{ _('Language') }}</label>
         <select class="cc-editor-input" id="cc-language">
             {% for l in language_options %}
             <option value="{{ l }}">{{ l }}</option>
@@ -339,8 +336,8 @@
     </div>
     <p class="cc-editor-note" id="cc-editor-note" hidden></p>
     <div class="cc-editor-actions">
-        <button type="button" class="btn btn-secondary" id="cc-editor-cancel">Cancel</button>
-        <button type="button" class="btn btn-primary" id="cc-editor-save">Save</button>
+        <button type="button" class="btn btn-secondary" id="cc-editor-cancel">{{ _('Cancel') }}</button>
+        <button type="button" class="btn btn-primary" id="cc-editor-save">{{ _('Save') }}</button>
     </div>
 </div>
 {% endif %}

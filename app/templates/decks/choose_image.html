@@ -8,7 +8,7 @@
 
 {% block content %}
 <main class="image-selection-container">
-    <h1>Wähle ein Bild für {{ commander }}</h1>
+    <h1>{{ _('Choose an image for %(name)s', name=commander) }}</h1>
 
     <div class="image-grid">
         {% for uri in images %}
@@ -16,7 +16,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="image_uri" value="{{ uri }}">
                 <button type="submit" class="image-select-btn">
-                    <img src="{{ uri }}" alt="Commander Image Option" class="selectable-image">
+                    <img src="{{ uri }}" alt="{{ _('Commander Image Option') }}" class="selectable-image">
                 </button>
             </form>
         {% endfor %}

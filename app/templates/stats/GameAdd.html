@@ -6,7 +6,7 @@
 {% endblock %}
 
 {% block content %}
-    <h1>Add Game</h1>
+    <h1>{{ _('Add Game') }}</h1>
     <form action="" method="post">
         {{ form.hidden_tag() }}
 
@@ -16,10 +16,10 @@
         <input type="hidden" id="show-interaction" value="{{ 'true' if show_my_game else 'false' }}">
 
         <section class="form-section" id="section-players">
-            <h2 class="section-header">Players</h2>
+            <h2 class="section-header">{{ _('Players') }}</h2>
             <div class="quick-add-buttons">
-                <button type="button" id="open-add-player-modal" class="quick-add-btn">+ New Player</button>
-                <button type="button" id="open-add-deck-modal" class="quick-add-btn">+ New Deck</button>
+                <button type="button" id="open-add-player-modal" class="quick-add-btn">{{ _('+ New Player') }}</button>
+                <button type="button" id="open-add-deck-modal" class="quick-add-btn">{{ _('+ New Deck') }}</button>
             </div>
             <div id="players-fields">
                 {% for player_form in form.players %}
@@ -56,7 +56,7 @@
                             <div class="form-field form-field--inline">
                                 {{ player_form.early_fast_mana() }}
                                 {{ player_form.early_fast_mana.label }}
-                                <span class="field-hint">Sol Ring oder ähnliches in Turn 1-2</span>
+                                <span class="field-hint">{{ _('Sol Ring or similar in turn 1-2') }}</span>
                             </div>
                         </div>
                         {% if show_my_game %}
@@ -76,12 +76,12 @@
                         </div>
                         {% endif %}
                         <div class="remove-btn-row">
-                            <button type="button" class="remove-player">Remove</button>
+                            <button type="button" class="remove-player">{{ _('Remove') }}</button>
                         </div>
                     </div>
                 {% endfor %}
             </div>
-            <button type="button" id="add-player">Add another player</button>
+            <button type="button" id="add-player">{{ _('Add another player') }}</button>
         </section>
 
         <datalist id="game-condition-list">
@@ -91,7 +91,7 @@
         </datalist>
 
         <section class="form-section" id="section-game-info">
-            <h2 class="section-header">Game Info</h2>
+            <h2 class="section-header">{{ _('Game Info') }}</h2>
 
             <div class="game-info-cedh">
                 <div class="form-field form-field--inline">
@@ -112,7 +112,7 @@
                     <div class="form-field form-field--inline">
                         {{ form.seats_not_tracked() }}
                         {{ form.seats_not_tracked.label }}
-                        <span class="field-hint">Check if seat order is unknown</span>
+                        <span class="field-hint">{{ _('Check if seat order is unknown') }}</span>
                     </div>
                     <div class="form-field">
                         {{ form.date.label }}
@@ -134,7 +134,7 @@
                     <div class="form-field">
                         {{ form.final_blow.label }}
                         {{ form.final_blow(list="game-condition-list", class="input-error" if form.final_blow.errors else "") }}
-                        <span class="field-hint">Win condition or combo used</span>
+                        <span class="field-hint">{{ _('Win condition or combo used') }}</span>
                         {% for error in form.final_blow.errors %}
                             <span class="field-error">{{ error }}</span>
                         {% endfor %}
@@ -152,7 +152,7 @@
                     <div class="form-field">
                         {{ form.first_ko_by.label }}
                         {{ form.first_ko_by(list="game-condition-list", class="input-error" if form.first_ko_by.errors else "") }}
-                        <span class="field-hint">Means of first KO (combo, attack, etc.)</span>
+                        <span class="field-hint">{{ _('Means of first KO (combo, attack, etc.)') }}</span>
                         {% for error in form.first_ko_by.errors %}
                             <span class="field-error">{{ error }}</span>
                         {% endfor %}
@@ -163,14 +163,14 @@
 
         {% if show_my_game %}
         <section class="form-section" id="section-my-game">
-            <h2 class="section-header">My Game</h2>
+            <h2 class="section-header">{{ _('My Game') }}</h2>
 
             <div class="my-game-numbers">
                 <div class="my-game-group">
                     <div class="form-field">
                         {{ form.mulligan.label }}
                         {{ form.mulligan(size=5, class="input-error" if form.mulligan.errors else "") }}
-                        <span class="field-hint">Number of mulligans (0–7)</span>
+                        <span class="field-hint">{{ _('Number of mulligans (0–7)') }}</span>
                         {% for error in form.mulligan.errors %}
                             <span class="field-error">{{ error }}</span>
                         {% endfor %}
@@ -178,7 +178,7 @@
                     <div class="form-field">
                         {{ form.landdrops.label }}
                         {{ form.landdrops(size=5, class="input-error" if form.landdrops.errors else "") }}
-                        <span class="field-hint">Land drops taken this game</span>
+                        <span class="field-hint">{{ _('Land drops taken this game') }}</span>
                         {% for error in form.landdrops.errors %}
                             <span class="field-error">{{ error }}</span>
                         {% endfor %}
@@ -240,15 +240,15 @@
     <!-- Quick-Add Player Modal -->
     <div class="modal-overlay" id="add-player-modal" style="display:none">
         <div class="modal-content">
-            <h3>Add Player</h3>
+            <h3>{{ _('Add Player') }}</h3>
             <div class="modal-field">
-                <label for="new-player-name">Name</label>
+                <label for="new-player-name">{{ _('Name') }}</label>
                 <input type="text" id="new-player-name" maxlength="64">
             </div>
             <div class="modal-error" id="add-player-error"></div>
             <div class="modal-actions">
-                <button type="button" id="add-player-cancel" class="modal-btn modal-btn--cancel">Cancel</button>
-                <button type="button" id="add-player-confirm" class="modal-btn modal-btn--confirm">Add</button>
+                <button type="button" id="add-player-cancel" class="modal-btn modal-btn--cancel">{{ _('Cancel') }}</button>
+                <button type="button" id="add-player-confirm" class="modal-btn modal-btn--confirm">{{ _('Add') }}</button>
             </div>
         </div>
     </div>
@@ -256,35 +256,35 @@
     <!-- Quick-Add Deck Modal -->
     <div class="modal-overlay" id="add-deck-modal" style="display:none">
         <div class="modal-content">
-            <h3>Add Deck</h3>
+            <h3>{{ _('Add Deck') }}</h3>
             <div class="modal-field">
-                <label for="new-deck-name">Name</label>
+                <label for="new-deck-name">{{ _('Name') }}</label>
                 <input type="text" id="new-deck-name">
             </div>
             <div class="modal-field">
-                <label for="new-deck-commander">Commander</label>
+                <label for="new-deck-commander">{{ _('Commander') }}</label>
                 <input type="text" id="new-deck-commander">
             </div>
             <div class="modal-field">
-                <label for="new-deck-partner">Partner (optional)</label>
+                <label for="new-deck-partner">{{ _('Partner (optional)') }}</label>
                 <input type="text" id="new-deck-partner">
             </div>
             <div class="modal-field">
-                <label for="new-deck-player">Player</label>
+                <label for="new-deck-player">{{ _('Player') }}</label>
                 <select id="new-deck-player"></select>
             </div>
             <div class="modal-field">
-                <label for="new-deck-ci">Color Identity</label>
+                <label for="new-deck-ci">{{ _('Color Identity') }}</label>
                 <select id="new-deck-ci"></select>
             </div>
             <div class="modal-field modal-field--inline">
                 <input type="checkbox" id="new-deck-cedh">
-                <label for="new-deck-cedh">cEDH</label>
+                <label for="new-deck-cedh">{{ _('cEDH') }}</label>
             </div>
             <div class="modal-error" id="add-deck-error"></div>
             <div class="modal-actions">
-                <button type="button" id="add-deck-cancel" class="modal-btn modal-btn--cancel">Cancel</button>
-                <button type="button" id="add-deck-confirm" class="modal-btn modal-btn--confirm">Add</button>
+                <button type="button" id="add-deck-cancel" class="modal-btn modal-btn--cancel">{{ _('Cancel') }}</button>
+                <button type="button" id="add-deck-confirm" class="modal-btn modal-btn--confirm">{{ _('Add') }}</button>
             </div>
         </div>
     </div>

@@ -5,6 +5,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.models import Deck
+from app.i18n import _, _l
 
 # NOTE: DB queries in form validators is an intentional WTForms pattern.
 # Uniqueness checks run during validation to provide immediate user feedback.
@@ -12,17 +13,17 @@ from app.models import Deck
 
 class DeckEditForm(FlaskForm):
     current_name = HiddenField()
-    name = StringField('Name', validators=[DataRequired()])
-    decklist = StringField('Link', validators=[Optional()])
-    version_comment = TextAreaField('Version Change Comment', validators=[Optional()])
-    submit = SubmitField('Deck ändern')
-    archive_button = SubmitField('Archivieren')
-    version_changed = SubmitField('Deck Changed')
-    version_patched = SubmitField('Deck Patched')
-    version_reworked = SubmitField('Deck Reworked')
+    name = StringField(_l('Name'), validators=[DataRequired()])
+    decklist = StringField(_l('Link'), validators=[Optional()])
+    version_comment = TextAreaField(_l('Version Change Comment'), validators=[Optional()])
+    submit = SubmitField(_l('Change Deck'))
+    archive_button = SubmitField(_l('Archive'))
+    version_changed = SubmitField(_l('Deck Changed'))
+    version_patched = SubmitField(_l('Deck Patched'))
+    version_reworked = SubmitField(_l('Deck Reworked'))
 
     def validate_name(self, name):
         deckname = db.session.scalar(sa.select(Deck).where(
             Deck.name == name.data))
         if deckname is not None and deckname.name != self.current_name.data:
-            raise ValidationError('Es gibt schon ein Deck mit diesem Namen.')
+            raise ValidationError(_('A deck with this name already exists.'))

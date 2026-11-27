@@ -147,7 +147,7 @@
                 <span class="mds-share__pct">${shareTxt}</span>
             </div>
             <div class="mds-card__foot">
-                <span>${d.last_played_iso ? `Last played ${esc(d.last_played_iso)}` : 'Not played yet'}</span>
+                <span>${d.last_played_iso ? `Last played ${esc(d.last_played || d.last_played_iso)}` : 'Not played yet'}</span>
                 ${action}
             </div>
         </article>`;
@@ -207,7 +207,7 @@
             console.error('Failed to load decks:', err);
             summary.textContent = '';
             grid.innerHTML = '';
-            empty.textContent = 'Daten konnten nicht geladen werden.';
+            empty.textContent = t('Could not load data.');
             empty.hidden = false;
         }
     }

@@ -10,13 +10,13 @@
 <main class="deck-container">
     <h1 style="margin-bottom: 5px;">{{ deckname }}</h1>
     <h2 style="color: #f4c430; font-size: 1.2em; margin-top: 0; margin-bottom: 20px;">
-        Version History
+        {{ _('Version History') }}
     </h2>
     
     <div style="width: 100%; max-width: 900px; margin-bottom: 20px;">
         <a href="{{ url_for('decks.deck_show', deckname=deckname) }}" 
            style="color: #f4c430; text-decoration: none; font-size: 0.9em;">
-            ← Back to Deck
+            {{ _('← Back to Deck') }}
         </a>
     </div>
 
@@ -25,24 +25,24 @@
         <table class="deck-games-table">
             <thead>
                 <tr>
-                    <th>Date</th>
-                    <th>Change Type</th>
-                    <th>Previous Version</th>
-                    <th>New Version</th>
-                    <th>Comment</th>
+                    <th>{{ _('Date') }}</th>
+                    <th>{{ _('Change Type') }}</th>
+                    <th>{{ _('Previous Version') }}</th>
+                    <th>{{ _('New Version') }}</th>
+                    <th>{{ _('Comment') }}</th>
                 </tr>
             </thead>
             <tbody>
             {% for entry in history %}
                 <tr>
-                    <td>{{ entry.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>{{ entry.timestamp|datetime_de }}</td>
                     <td>
                         {% if entry.change_type == 'rework' %}
-                            <span style="color: #ff6b6b; font-weight: 600;">Rework</span>
+                            <span style="color: #ff6b6b; font-weight: 600;">{{ _('Rework') }}</span>
                         {% elif entry.change_type == 'patch' %}
-                            <span style="color: #4ecdc4; font-weight: 600;">Patch</span>
+                            <span style="color: #4ecdc4; font-weight: 600;">{{ _('Patch') }}</span>
                         {% else %}
-                            <span style="color: #95e1d3; font-weight: 600;">Change</span>
+                            <span style="color: #95e1d3; font-weight: 600;">{{ _('Change') }}</span>
                         {% endif %}
                     </td>
                     <td>{{ entry.previous_version }}.{{ entry.previous_patch }}.{{ entry.previous_change }}</td>
@@ -53,7 +53,7 @@
                         {% if entry.comment %}
                             {{ entry.comment }}
                         {% else %}
-                            <span style="color: #666; font-style: italic;">No comment</span>
+                            <span style="color: #666; font-style: italic;">{{ _('No comment') }}</span>
                         {% endif %}
                     </td>
                 </tr>
@@ -62,8 +62,8 @@
         </table>
         {% else %}
         <div style="background-color: #1e1e1e; padding: 40px; border-radius: 10px; text-align: center; color: #999;">
-            <p style="margin: 0; font-size: 1.1em;">No version history available yet.</p>
-            <p style="margin: 10px 0 0 0; font-size: 0.9em;">Version changes will appear here once you update the deck.</p>
+            <p style="margin: 0; font-size: 1.1em;">{{ _('No version history available yet.') }}</p>
+            <p style="margin: 10px 0 0 0; font-size: 0.9em;">{{ _('Version changes will appear here once you update the deck.') }}</p>
         </div>
         {% endif %}
     </section>

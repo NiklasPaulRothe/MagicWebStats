@@ -181,14 +181,14 @@
         card.className = 'achievement-card';
         card.setAttribute('data-achievement-id', a.id);
         const checks = Array.from({ length: a.amount || 0 }, (_, i) => `
-            <label class="check" title="${i < (a.achieved || 0) ? 'erreicht' : 'offen'}">
+            <label class="check" title="${i < (a.achieved || 0) ? t('achieved') : t('open')}">
                 <input type="checkbox" class="achievement-check" ${i < (a.achieved || 0) ? 'checked' : ''}>
                 <span></span>
             </label>`).join('');
         card.innerHTML = `
             <div class="achievement-header">
                 <h4 class="achievement-title"></h4>
-                <button type="button" class="dd-btn btn-ach-delete" title="Achievement löschen" aria-label="Achievement löschen">\u2715</button>
+                <button type="button" class="dd-btn btn-ach-delete" title="${t('Delete achievement')}" aria-label="${t('Delete achievement')}">\u2715</button>
             </div>
             <p class="achievement-desc"></p>
             <div class="achievement-checks">${checks}</div>`;
@@ -215,7 +215,7 @@
         fetch(root.dataset.urlAdd, { method: 'POST', body, credentials: 'same-origin' })
             .then(async (r) => {
                 const data = await r.json().catch(() => null);
-                if (!r.ok || !data || !data.ok) throw new Error((data && data.message) || 'Speichern fehlgeschlagen');
+                if (!r.ok || !data || !data.ok) throw new Error((data && data.message) || t('Saving failed.'));
                 let grid = $('achievements-grid');
                 if (!grid) {
                     grid = document.createElement('div');
@@ -233,7 +233,7 @@
             })
             .catch((err) => {
                 console.error('Failed to add achievement:', err);
-                alert(err.message || 'Fehler beim Speichern.');
+                alert(err.message || t('Error while saving.'));
             });
     });
 
@@ -266,7 +266,7 @@
 
     function onDeleteAchievement(card) {
         const id = card.getAttribute('data-achievement-id');
-        if (!id || !confirm('Achievement wirklich löschen?')) return;
+        if (!id || !confirm(t('Delete this achievement?'))) return;
         fetch(withId(root.dataset.urlDelete, id), {
             method: 'POST',
             headers: csrfHeaders,
@@ -274,19 +274,19 @@
         })
             .then(async (r) => {
                 const data = await r.json().catch(() => null);
-                if (!r.ok || !data || !data.ok) throw new Error((data && data.message) || 'Löschen fehlgeschlagen');
+                if (!r.ok || !data || !data.ok) throw new Error((data && data.message) || t('Deleting failed.'));
                 card.remove();
                 const grid = $('achievements-grid');
                 if (grid && grid.children.length === 0) {
                     const p = document.createElement('p');
                     p.className = 'achievements-empty dd-muted';
-                    p.textContent = 'Keine Achievements vorhanden.';
+                    p.textContent = t('No achievements yet.');
                     grid.parentNode.insertBefore(p, grid.nextSibling);
                 }
             })
             .catch((err) => {
                 console.error('Failed to delete achievement:', err);
-                alert(err.message || 'Fehler beim Löschen.');
+                alert(err.message || t('Error while deleting.'));
             });
     }
 

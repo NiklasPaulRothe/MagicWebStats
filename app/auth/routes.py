@@ -7,6 +7,7 @@ from app.auth import bp, min_role_required, ROLE_ADMIN, VALID_ROLES
 from app.auth.forms import LoginForm, RegistrationForm
 from app.models import User
 from app.services.audit import write_audit_log
+from app.i18n import _
 
 # --- CSRF Audit (Requirement 16.1) ---
 # All POST endpoints in this module are protected by Flask-WTF CSRFProtect (init'd in app/__init__.py).
@@ -26,10 +27,10 @@ def login():
         user = db.session.scalar(
             sa.select(User).where(User.username == form.username.data))
         if user is None or not user.check_password(form.password.data):
-            flash('Invalid username or password')
+            flash(_('Invalid username or password'))
             return redirect(url_for('auth.login'))
         if user.active is False:
-            flash('Account ist nicht aktiviert')
+            flash(_('Account is not activated'))
             return redirect(url_for('auth.login'))
         login_user(user, remember=form.remember_me.data)
         next_page = request.args.get('next')
@@ -56,7 +57,7 @@ def register():
         user.active = False
         db.session.add(user)
         db.session.commit()
-        flash('Congratulations, you are now a registered user!')
+        flash(_('Congratulations, you are now a registered user!'))
         return redirect(url_for('auth.login'))
     return render_template('auth/register.html', title='Register', form=form)
 
@@ -109,12 +110,12 @@ def set_user_role(user_id):
     new_role = (request.form.get('role') or '').strip()
 
     if new_role not in VALID_ROLES:
-        flash(f'Unknown role: {new_role!r}.', 'error')
+        flash(_('Unknown role: %(role)r.', role=new_role), 'error')
         return redirect(url_for('auth.manage_roles'))
 
     old_role = target.role
     if old_role == new_role:
-        flash(f'{target.username} is already {new_role}.', 'warning')
+        flash(_('%(username)s is already %(role)s.', username=target.username, role=new_role), 'warning')
         return redirect(url_for('auth.manage_roles'))
 
     # Lockout guard: if this change removes the last admin, refuse.
@@ -123,7 +124,7 @@ def set_user_role(user_id):
             sa.select(sa.func.count()).select_from(User).where(User.role == ROLE_ADMIN)
         )
         if admin_count is not None and admin_count <= 1:
-            flash('Cannot remove the last admin — promote another admin first.', 'error')
+            flash(_('Cannot remove the last admin — promote another admin first.'), 'error')
             return redirect(url_for('auth.manage_roles'))
 
     target.role = new_role
@@ -132,7 +133,7 @@ def set_user_role(user_id):
         f'Role for {target.username}: {old_role} \u2192 {new_role}',
     )
     db.session.commit()
-    flash(f'{target.username} is now {new_role}.', 'success')
+    flash(_('%(username)s is now %(role)s.', username=target.username, role=new_role), 'success')
     return redirect(url_for('auth.manage_roles'))
 
 
@@ -159,12 +160,12 @@ def set_user_player(user_id):
         try:
             new_player_id = int(raw)
         except ValueError:
-            flash('Invalid player selection.', 'error')
+            flash(_('Invalid player selection.'), 'error')
             return redirect(url_for('auth.manage_roles'))
 
         player = db.session.get(Player, new_player_id)
         if player is None:
-            flash('That player does not exist.', 'error')
+            flash(_('That player does not exist.'), 'error')
             return redirect(url_for('auth.manage_roles'))
 
         # Enforce the one-user-per-player assumption used across the app.
@@ -176,20 +177,20 @@ def set_user_player(user_id):
         )
         if existing is not None:
             flash(
-                f'Player "{player.name}" is already linked to {existing.username}. '
-                f'Unassign it there first.',
+                _('Player "%(player)s" is already linked to %(username)s. Unassign it there first.',
+                  player=player.name, username=existing.username),
                 'error',
             )
             return redirect(url_for('auth.manage_roles'))
 
     old_player_id = target.player_id
     if old_player_id == new_player_id:
-        flash('No change to the linked player.', 'warning')
+        flash(_('No change to the linked player.'), 'warning')
         return redirect(url_for('auth.manage_roles'))
 
     def _name(pid):
         if pid is None:
-            return '(none)'
+            return _('(none)')
         p = db.session.get(Player, pid)
         return p.name if p else f'#{pid}'
 
@@ -199,5 +200,5 @@ def set_user_player(user_id):
         f'Player for {target.username}: {_name(old_player_id)} \u2192 {_name(new_player_id)}',
     )
     db.session.commit()
-    flash(f'{target.username} is now linked to {_name(new_player_id)}.', 'success')
+    flash(_('%(username)s is now linked to %(player)s.', username=target.username, player=_name(new_player_id)), 'success')
     return redirect(url_for('auth.manage_roles'))

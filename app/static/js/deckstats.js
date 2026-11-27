@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const tbody = document.querySelector('#deck-stats-table tbody');
             if (tbody) {
                 const colCount = document.querySelectorAll('#deck-stats-table thead th').length;
-                tbody.innerHTML = `<tr><td colspan="${colCount}">Daten konnten nicht geladen werden.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${colCount}">${t('Could not load data.')}</td></tr>`;
             }
         });
 

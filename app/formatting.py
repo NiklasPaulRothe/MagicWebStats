@@ -12,14 +12,22 @@ from datetime import date, datetime
 EMPTY = "-"
 
 
-def format_date(d: date | datetime | None) -> str:
+def format_date(d: date | datetime | str | None) -> str:
     """Format a date as "D.M.YYYY", or "-" for None.
+
+    An ISO string ("2024-03-05", as some services return for sorting) is parsed
+    first. Any other string (for example a "–" placeholder) is returned as is.
 
     >>> format_date(date(2024, 3, 5))
     '5.3.2024'
     """
     if d is None:
         return EMPTY
+    if isinstance(d, str):
+        try:
+            d = date.fromisoformat(d[:10])
+        except ValueError:
+            return d
     return f"{d.day}.{d.month}.{d.year}"
 
 

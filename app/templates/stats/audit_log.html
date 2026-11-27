@@ -3,24 +3,24 @@
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gamead.css') }}">{% endblock %}
 
 {% block content %}
-<h1>Audit Log</h1>
+<h1>{{ _('Audit Log') }}</h1>
 
 <section class="form-section">
     {% if entries %}
     <table class="deck-games-table">
         <thead>
             <tr>
-                <th>Timestamp</th>
-                <th>User</th>
-                <th>Action</th>
-                <th>Type</th>
-                <th>Details</th>
+                <th>{{ _('Timestamp') }}</th>
+                <th>{{ _('User') }}</th>
+                <th>{{ _('Action') }}</th>
+                <th>{{ _('Type') }}</th>
+                <th>{{ _('Details') }}</th>
             </tr>
         </thead>
         <tbody>
             {% for entry in entries %}
             <tr>
-                <td>{{ entry.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td>{{ entry.timestamp|datetime_de }}</td>
                 <td>{{ entry.username }}</td>
                 <td>{{ entry.action }}</td>
                 <td>{{ entry.entity_type }}</td>
@@ -33,17 +33,17 @@
     {% if pagination.pages > 1 %}
     <div class="pagination">
         {% if pagination.has_prev %}
-            <a href="{{ url_for('stats.audit_log', page=pagination.prev_num) }}">&laquo; Prev</a>
+            <a href="{{ url_for('stats.audit_log', page=pagination.prev_num) }}">{{ _('&laquo; Prev') }}</a>
         {% endif %}
-        <span>Page {{ pagination.page }} of {{ pagination.pages }}</span>
+        <span>{{ _('Page %(page)s of %(pages)s', page=pagination.page, pages=pagination.pages) }}</span>
         {% if pagination.has_next %}
-            <a href="{{ url_for('stats.audit_log', page=pagination.next_num) }}">Next &raquo;</a>
+            <a href="{{ url_for('stats.audit_log', page=pagination.next_num) }}">{{ _('Next &raquo;') }}</a>
         {% endif %}
     </div>
     {% endif %}
 
     {% else %}
-    <p>No log entries yet.</p>
+    <p>{{ _('No log entries yet.') }}</p>
     {% endif %}
 </section>
 {% endblock %}

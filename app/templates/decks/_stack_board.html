@@ -29,7 +29,7 @@
           data-finish="{{ card.physical_finish or '' }}"
           data-language="{{ card.physical_language or '' }}"
           title="{{ cc_titles[st] }}"
-          aria-label="Collection: {{ cc_titles[st] }}">
+          aria-label="{{ _('Collection: %(status)s', status=cc_titles[st]) }}">
         <span class="cc-dot" aria-hidden="true"></span>
     </span>
     {% endif %}
@@ -52,7 +52,7 @@
                 <li class="stack-card">
                     <button type="button" class="stack-card-btn"
                             data-card-id="{{ card.id }}"
-                            aria-label="View {{ card.name }}{% if card.count > 1 %} (x{{ card.count }}){% endif %}">
+                            aria-label="{% if card.count > 1 %}{{ _('View %(name)s (x%(count)s)', name=card.name, count=card.count) }}{% else %}{{ _('View %(name)s', name=card.name) }}{% endif %}">
                     {% if card.image %}
                     <img class="stack-card-img"
                          src="{{ card.image }}"

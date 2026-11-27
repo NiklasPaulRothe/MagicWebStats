@@ -5,7 +5,7 @@
 {% block content %}
     <h1 style="margin-bottom: 5px;">{{ deckname }}</h1>
     <p style="color: #f4c430; font-size: 0.9em; margin-top: 0; margin-bottom: 30px;">
-        Version {{ current_version }}
+        {{ _('Version %(version)s', version=current_version) }}
     </p>
     
     <div style="display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap;">
@@ -26,7 +26,7 @@
 
         <!-- Deck Actions Box -->
         <div class="form-section" style="flex: 0 0 auto; min-width: 250px;">
-            <h2 class="section-header">Deck Actions</h2>
+            <h2 class="section-header">{{ _('Deck Actions') }}</h2>
             <div style="display: flex; gap: 12px; flex-wrap: wrap;">
                 <form action="" method="post" style="display: inline;">
                     {{ form.hidden_tag() }}
@@ -38,14 +38,14 @@
 
     <div class="form-section" style="margin-top: 30px;">
         <h2 class="section-header" style="display: flex; align-items: center; gap: 8px;">
-            Version Update
+            {{ _('Version Update') }}
             <span class="info-icon" style="position: relative; display: inline-block;">
                 <span style="display: inline-block; width: 18px; height: 18px; border-radius: 50%; background-color: #f4c430; color: #1e1e1e; text-align: center; line-height: 18px; font-size: 12px; font-weight: bold; cursor: pointer;">?</span>
                 <span class="info-tooltip" style="visibility: hidden; opacity: 0; position: absolute; left: 25px; top: -10px; background-color: #2a2a2a; color: #f4c430; padding: 8px 10px; border-radius: 4px; border: 1px solid #f4c430; width: 250px; font-size: 0.75em; font-weight: normal; line-height: 1.4; z-index: 1000; transition: opacity 0.3s, visibility 0.3s; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); white-space: normal;">
-                    <strong>Version Update Erklärung:</strong><br><br>
-                    <strong>Deck Reworked:</strong> Erhöht die Hauptversion (X.0.0). Gedacht für konzeptuelle Überarbeitungen des Decks oder Powerlevel Changes.<br><br>
-                    <strong>Deck Patched:</strong> Erhöht die Patch-Version (X.Y.0). Gedacht für Anpassungen die Probleme des Decks beheben oder insgesamt merkliche Changes ohne das Deck konzeptuell zu verändern.<br><br>
-                    <strong>Deck Changed:</strong> Erhöht die Change-Version (X.Y.Z). Gedacht für einzelne getauschte Karten z.B. durch neue Sets.
+                    <strong>{{ _('Version update explained:') }}</strong><br><br>
+                    <strong>{{ _('Deck Reworked:') }}</strong> {{ _('Raises the major version (X.0.0). Meant for conceptual reworks of the deck or power-level changes.') }}<br><br>
+                    <strong>{{ _('Deck Patched:') }}</strong> {{ _('Raises the patch version (X.Y.0). Meant for adjustments that fix problems of the deck or noticeable changes that do not change the deck conceptually.') }}<br><br>
+                    <strong>{{ _('Deck Changed:') }}</strong> {{ _('Raises the change version (X.Y.Z). Meant for single swapped cards, for example from new sets.') }}
                 </span>
             </span>
         </h2>
@@ -55,13 +55,13 @@
             
             <div style="margin-bottom: 15px;">
                 <label for="version_comment" style="display: block; margin-bottom: 5px; color: #f4c430; font-size: 0.9em;">
-                    Version Change Comment (optional)
+                    {{ _('Version Change Comment (optional)') }}
                 </label>
                 {{ form.version_comment(
                     id="version_comment",
                     rows="3",
                     style="width: 100%; max-width: 600px; padding: 8px; background-color: #2a2a2a; color: antiquewhite; border: 1px solid #3a3f4b; border-radius: 6px; font-family: inherit; font-size: 0.9em;",
-                    placeholder="Describe what changed in this version..."
+                    placeholder="{{ _('Describe what changed in this version...') }}"
                 ) }}
             </div>
             

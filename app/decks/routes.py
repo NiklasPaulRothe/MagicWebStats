@@ -20,6 +20,8 @@ from app.services.deck_service import (
 )
 from app.services.elo_service import recalculate_all_elo, DECK_OWNER_OVERRIDE_PLAYER_ID
 from app.services.stats_service import compute_participant_averages, compute_deck_performance
+from app.i18n import _
+from app.formatting import format_date
 
 # --- CSRF Audit (Requirement 16.1) ---
 # All POST endpoints in this module are protected by Flask-WTF CSRFProtect (init'd in app/__init__.py).
@@ -45,7 +47,7 @@ def deck_edit(deckname):
     user = db.session.execute(sa.select(User).where(User.username == current_user.username)).scalar_one()
     owner = db.session.execute(sa.select(Player).where(Player.id == user.player_id)).scalar_one()
     if deck.player_id != owner.id:
-        flash('Du bist nicht berechtigt dieses Deck zu bearbeiten')
+        flash(_('You are not allowed to edit this deck.'))
         return redirect(url_for('main.index'))
 
     form = DeckEditForm()
@@ -67,7 +69,7 @@ def deck_edit(deckname):
             archive_deck(deck)
             write_audit_log('deck_archive', 'Deck', deck.id, f'Archived deck: {deck.name}')
             db.session.commit()
-            flash(f'Deck "{deck.name}" wurde archiviert')
+            flash(_('Deck "%(name)s" was archived.', name=deck.name))
             # Archive always returns to My Decks — the deck has left the active
             # list, so the overview would 404/no longer be the right place.
             return redirect(url_for('main.user', identifier=current_user.player_id))
@@ -77,7 +79,7 @@ def deck_edit(deckname):
             new_version = version_change(deck, comment)
             write_audit_log('deck_version', 'Deck', deck.id, f'Version change: {deck.name} → {new_version}')
             db.session.commit()
-            flash(f'Deck version updated to {new_version}')
+            flash(_('Deck version updated to %(version)s.', version=new_version))
             return _after_edit_redirect()
 
         elif form.version_patched.data:
@@ -85,7 +87,7 @@ def deck_edit(deckname):
             new_version = version_patch(deck, comment)
             write_audit_log('deck_version', 'Deck', deck.id, f'Version patch: {deck.name} → {new_version}')
             db.session.commit()
-            flash(f'Deck version updated to {new_version}')
+            flash(_('Deck version updated to %(version)s.', version=new_version))
             return _after_edit_redirect()
 
         elif form.version_reworked.data:
@@ -93,7 +95,7 @@ def deck_edit(deckname):
             new_version = version_rework(deck, comment)
             write_audit_log('deck_version', 'Deck', deck.id, f'Version rework: {deck.name} → {new_version}')
             db.session.commit()
-            flash(f'Deck version updated to {new_version}')
+            flash(_('Deck version updated to %(version)s.', version=new_version))
             return _after_edit_redirect()
 
     if not form.validate_on_submit():
@@ -105,7 +107,7 @@ def deck_edit(deckname):
                 try:
                     update_decklist(deck, form.decklist.data)
                 except Exception:
-                    flash('Karten für dieses Deck konnten nicht korrekt geladen werden.')
+                    flash(_('Cards for this deck could not be loaded correctly.'))
             write_audit_log('deck_edit', 'Deck', deck.id, f'Edited deck: {deck.name}')
             db.session.commit()
             return _after_edit_redirect()
@@ -124,7 +126,7 @@ def deck_edit(deckname):
 def choose_commander_image(deckname):
     deck = db.session.execute(sa.select(models.Deck).where(models.Deck.name == deckname)).scalar_one_or_none()
     if not deck:
-        flash("Deck not found", "error")
+        flash(_("Deck not found"), "error")
         return redirect(url_for('main.index'))
 
     # Query the new cards table, get front face images
@@ -144,12 +146,12 @@ def set_commander_image(deckname):
     deck = db.session.execute(sa.select(models.Deck).where(models.Deck.name == deckname)).scalar_one_or_none()
 
     if not deck or not image_uri:
-        flash("Fehler beim Aktualisieren des Bildes", "error")
+        flash(_("Could not update the image."), "error")
         return redirect(url_for('decks.deck_show', deckname=deckname))
     deck.image_uri = image_uri
     db.session.commit()
 
-    flash("Commander-Bild aktualisiert!", "success")
+    flash(_("Commander image updated."), "success")
     return redirect(url_for('decks.deck_show', deckname=deckname))
 
 
@@ -226,7 +228,7 @@ def deck_show(deckname):
         logger.exception("Failed to build game history for deck %s", deckname)
         db.session.rollback()
         row = []
-        flash("Ein Fehler ist aufgetreten beim Laden der Spielhistorie.")
+        flash(_("An error occurred while loading the game history."))
 
     # === Deck performance stats via stats_service ===
     try:
@@ -292,7 +294,8 @@ def deck_show(deckname):
                 continue
             private_comments.append({
                 "game_id": p.game_id,
-                "date": game_obj.date.strftime("%Y-%m-%d") if getattr(game_obj, "date", None) else "",
+                "date": game_obj.date.isoformat() if getattr(game_obj, "date", None) else "",
+                "date_display": format_date(game_obj.date) if getattr(game_obj, "date", None) else "",
                 "text": text
             })
         # Sort newest first
@@ -330,7 +333,7 @@ def deck_show(deckname):
         deck_version=f"{deck.version}.{deck.patch}.{deck.change}",
         owner_name=deck.player_rel.name if deck.player_rel else "",
         color_identity=deck.color_identity,
-        updated_on=deck.last_change.strftime("%b %d") if deck.last_change else None,
+        updated_on=format_date(deck.last_change) if deck.last_change else None,
         decklist_url=deck.decklist or deck.decksite,
         # Rating is only shown once the deck has >= 5 counted games (else unrated).
         elo=(round(deck.elo_rating) if deck.elo_rating is not None and (deck.elo_games or 0) >= 5 else None),
@@ -393,7 +396,7 @@ def delete_achievement(achievement_id):
     deck = db.get_or_404(models.Deck, ach.deck_id)
     user = db.session.execute(sa.select(models.User).where(models.User.username == current_user.username)).scalar_one()
     if deck.player_id != user.player_id:
-        return jsonify({"ok": False, "message": "Nicht berechtigt."}), 403
+        return jsonify({"ok": False, "message": _("Not allowed.")}), 403
 
     db.session.delete(ach)
     db.session.commit()
@@ -421,7 +424,7 @@ def add_achievement():
         anzahl = form.get('anzahl')
 
     if not deckname or not titel:
-        return jsonify({"ok": False, "message": "Deckname und Titel sind erforderlich."}), 400
+        return jsonify({"ok": False, "message": _("Deck name and title are required.")}), 400
 
     try:
         anzahl = int(anzahl)
@@ -486,7 +489,7 @@ def dearchive(deck_id):
     # user sees the remaining archived decks. Fixed whitelist value — never a
     # caller-supplied URL (no open redirect).
     if request.form.get('return_to') == 'mydeckstats':
-        flash(f'"{deck.name}" is active again.')
+        flash(_('"%(name)s" is active again.', name=deck.name))
         return redirect(url_for('main.user', identifier=deck.player_id, view='archived'))
     return redirect(url_for('decks.deck_archive', player_name=player_name))
 
@@ -911,7 +914,7 @@ def card_detail(card_id):
 
     card = db.session.get(models.Card, card_id)
     if card is None:
-        return jsonify({'ok': False, 'message': 'Card not found.'}), 404
+        return jsonify({'ok': False, 'message': _('Card not found.')}), 404
 
     faces = [
         {
@@ -964,7 +967,7 @@ def card_printings(deck_id, card_id):
 
     card = db.session.get(models.Card, card_id)
     if card is None:
-        return jsonify({'ok': False, 'message': 'Card not found.'}), 404
+        return jsonify({'ok': False, 'message': _('Card not found.')}), 404
 
     # List every printing of this card by oracle_id (shared across all
     # printings), NOT by name: reversible_card printings are stored with a
@@ -1011,12 +1014,12 @@ def set_card_printing(deck_id, card_id):
         sa.select(models.User).where(models.User.username == current_user.username)
     ).scalar_one()
     if deck.player_id != user.player_id:
-        return jsonify({'ok': False, 'message': 'Nicht berechtigt.'}), 403
+        return jsonify({'ok': False, 'message': _('Not allowed.')}), 403
 
     payload = request.get_json(silent=True) or {}
     new_card_id = (payload.get('printing_id') or '').strip()
     if not new_card_id:
-        return jsonify({'ok': False, 'message': 'printing_id is required.'}), 400
+        return jsonify({'ok': False, 'message': _('printing_id is required.')}), 400
 
     # The component currently pointing at the old printing in this deck.
     component = db.session.scalar(
@@ -1026,12 +1029,12 @@ def set_card_printing(deck_id, card_id):
         )
     )
     if component is None:
-        return jsonify({'ok': False, 'message': 'Card is not in this deck.'}), 404
+        return jsonify({'ok': False, 'message': _('Card is not in this deck.')}), 404
 
     old_card = db.session.get(models.Card, card_id)
     new_card = db.session.get(models.Card, new_card_id)
     if new_card is None:
-        return jsonify({'ok': False, 'message': 'Chosen printing not found.'}), 404
+        return jsonify({'ok': False, 'message': _('Chosen printing not found.')}), 404
 
     # Guard: the new printing must be the SAME card, so we only ever swap
     # art/set, never change which card is in the deck. Compare by oracle_id
@@ -1039,7 +1042,7 @@ def set_card_printing(deck_id, card_id):
     # carry a "Front // Back" name that differs from the normal printing's name,
     # so a name check would wrongly reject a valid same-card printing.
     if old_card is not None and new_card.oracle_id != old_card.oracle_id:
-        return jsonify({'ok': False, 'message': 'Printing does not match the card.'}), 400
+        return jsonify({'ok': False, 'message': _('Printing does not match the card.')}), 400
 
     component.card_id = new_card_id
     db.session.commit()
@@ -1089,7 +1092,7 @@ def set_component_collection(deck_id, component_id):
 
     physical_status = payload.get('physical_status')
     if physical_status is not None and physical_status not in VALID_PHYSICAL_STATUSES:
-        return jsonify({'ok': False, 'message': 'Invalid status.'}), 400
+        return jsonify({'ok': False, 'message': _('Invalid status.')}), 400
 
     # 'printing_id' present (even null) means "set the printing"; absent means
     # "leave it". Validate a provided printing is the same card (same oracle).
@@ -1104,10 +1107,10 @@ def set_component_collection(deck_id, component_id):
             comp = db.session.get(models.DeckComponent, component_id)
             new_card = db.session.get(models.Card, new_card_id)
             if new_card is None:
-                return jsonify({'ok': False, 'message': 'Chosen printing not found.'}), 404
+                return jsonify({'ok': False, 'message': _('Chosen printing not found.')}), 404
             old_card = db.session.get(models.Card, comp.card_id) if comp and comp.card_id else None
             if old_card is not None and new_card.oracle_id != old_card.oracle_id:
-                return jsonify({'ok': False, 'message': 'Printing does not match the card.'}), 400
+                return jsonify({'ok': False, 'message': _('Printing does not match the card.')}), 400
 
         update_deck_component_collection(
             player_id, deck_id, component_id,
@@ -1118,9 +1121,9 @@ def set_component_collection(deck_id, component_id):
             set_card_id=set_card_id,
         )
     except PermissionError:
-        return jsonify({'ok': False, 'message': 'Nicht berechtigt.'}), 403
+        return jsonify({'ok': False, 'message': _('Not allowed.')}), 403
     except LookupError:
-        return jsonify({'ok': False, 'message': 'Not found.'}), 404
+        return jsonify({'ok': False, 'message': _('Not found.')}), 404
     except ValueError as e:
         return jsonify({'ok': False, 'message': str(e)}), 400
 
@@ -1177,12 +1180,12 @@ def reload_deck(deck_id):
 
     deck = db.get_or_404(models.Deck, deck_id)
     if deck.player_id != getattr(current_user, 'player_id', None):
-        return jsonify({'ok': False, 'message': 'Nicht berechtigt.'}), 403
+        return jsonify({'ok': False, 'message': _('Not allowed.')}), 403
 
     if not deck.decksite or not deck.archidekt_id:
         return jsonify({
             'ok': False,
-            'message': 'This deck has no source link to reload from.',
+            'message': _('This deck has no source link to reload from.'),
         }), 400
 
     # Snapshot the owner's manual collection marks before the re-import (which
@@ -1210,14 +1213,14 @@ def reload_deck(deck_id):
         else:
             return jsonify({
                 'ok': False,
-                'message': f'Unsupported deck source: {deck.decksite}.',
+                'message': _('Unsupported deck source: %(source)s.', source=deck.decksite),
             }), 400
     except Exception:
         db.session.rollback()
         logger.exception('Manual reload failed for deck %s', deck.id)
         return jsonify({
             'ok': False,
-            'message': 'Could not load the deck from its link. Nothing was changed.',
+            'message': _('Could not load the deck from its link. Nothing was changed.'),
         }), 502
 
     # Re-apply the snapshotted marks to the freshly imported components. Only
@@ -1368,21 +1371,21 @@ def create_folder():
     """
     player_id = getattr(current_user, 'player_id', None)
     if player_id is None:
-        return jsonify({'ok': False, 'message': 'No player linked to this account.'}), 400
+        return jsonify({'ok': False, 'message': _('No player linked to this account.')}), 400
 
     data = request.get_json(silent=True) or {}
     name = (data.get('name') or '').strip()
     parent_id = data.get('parent_id')
 
     if not name:
-        return jsonify({'ok': False, 'message': 'Folder name is required.'}), 400
+        return jsonify({'ok': False, 'message': _('Folder name is required.')}), 400
     if len(name) > 255:
-        return jsonify({'ok': False, 'message': 'Folder name is too long.'}), 400
+        return jsonify({'ok': False, 'message': _('Folder name is too long.')}), 400
 
     if parent_id is not None:
         parent = db.session.get(DeckFolder, parent_id)
         if parent is None or parent.player_id != player_id:
-            return jsonify({'ok': False, 'message': 'Parent folder not found.'}), 404
+            return jsonify({'ok': False, 'message': _('Parent folder not found.')}), 404
 
     folder = DeckFolder(player_id=player_id, name=name, parent_id=parent_id)
     db.session.add(folder)
@@ -1408,9 +1411,9 @@ def move_deck_to_folder(deck_id):
     player_id = getattr(current_user, 'player_id', None)
     deck = db.session.get(Deck, deck_id)
     if deck is None:
-        return jsonify({'ok': False, 'message': 'Deck not found.'}), 404
+        return jsonify({'ok': False, 'message': _('Deck not found.')}), 404
     if deck.player_id != player_id:
-        return jsonify({'ok': False, 'message': 'Nicht berechtigt.'}), 403
+        return jsonify({'ok': False, 'message': _('Not allowed.')}), 403
 
     data = request.get_json(silent=True) or {}
     target_folder_id = data.get('folder_id')
@@ -1418,7 +1421,7 @@ def move_deck_to_folder(deck_id):
     if target_folder_id is not None:
         folder = db.session.get(DeckFolder, target_folder_id)
         if folder is None or folder.player_id != player_id:
-            return jsonify({'ok': False, 'message': 'Target folder not found.'}), 404
+            return jsonify({'ok': False, 'message': _('Target folder not found.')}), 404
 
     deck.folder_id = target_folder_id
     write_audit_log('deck_move_folder', 'Deck', deck.id, f'Moved deck {deck.name} to folder {target_folder_id}')
@@ -1441,27 +1444,27 @@ def move_folder(folder_id):
     player_id = getattr(current_user, 'player_id', None)
     folder = db.session.get(DeckFolder, folder_id)
     if folder is None:
-        return jsonify({'ok': False, 'message': 'Folder not found.'}), 404
+        return jsonify({'ok': False, 'message': _('Folder not found.')}), 404
     if folder.player_id != player_id:
-        return jsonify({'ok': False, 'message': 'Nicht berechtigt.'}), 403
+        return jsonify({'ok': False, 'message': _('Not allowed.')}), 403
 
     data = request.get_json(silent=True) or {}
     target_id = data.get('parent_id')
 
     if target_id is not None:
         if isinstance(target_id, bool) or not isinstance(target_id, int):
-            return jsonify({'ok': False, 'message': 'Invalid target folder.'}), 400
+            return jsonify({'ok': False, 'message': _('Invalid target folder.')}), 400
         if target_id == folder.id:
-            return jsonify({'ok': False, 'message': 'A folder cannot be moved into itself.'}), 400
+            return jsonify({'ok': False, 'message': _('A folder cannot be moved into itself.')}), 400
         target = db.session.get(DeckFolder, target_id)
         if target is None or target.player_id != player_id:
-            return jsonify({'ok': False, 'message': 'Target folder not found.'}), 404
+            return jsonify({'ok': False, 'message': _('Target folder not found.')}), 404
         # Cycle guard: walk up from the target; reaching the moved folder means
         # the target is one of its descendants.
         node, seen = target, set()
         while node is not None and node.id not in seen:
             if node.id == folder.id:
-                return jsonify({'ok': False, 'message': 'A folder cannot be moved into its own subfolder.'}), 400
+                return jsonify({'ok': False, 'message': _('A folder cannot be moved into its own subfolder.')}), 400
             seen.add(node.id)
             node = db.session.get(DeckFolder, node.parent_id) if node.parent_id else None
 
