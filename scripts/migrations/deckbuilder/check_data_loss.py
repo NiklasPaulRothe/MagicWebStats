@@ -128,6 +128,8 @@ def compare(before: dict, after: dict) -> int:
                 loss.append(f"{table}.{col} is gone ({bc['non_null']} non-NULL values)")
             elif ac["non_null"] < bc["non_null"]:
                 loss.append(f"{table}.{col}: non-NULL {bc['non_null']} -> {ac['non_null']}")
+            elif ac["non_null"] > bc["non_null"]:
+                added.append(f"{table}.{col}: non-NULL {bc['non_null']} -> {ac['non_null']} (values filled)")
             elif ac["md5"] != bc["md5"] and a["rows"] == b["rows"] and ac["non_null"] == bc["non_null"]:
                 changed.append(f"{table}.{col}: values changed")
         for col in a["columns"]:

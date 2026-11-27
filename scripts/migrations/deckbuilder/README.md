@@ -69,4 +69,8 @@ Apply one migration locally with the check around it:
 | 27.11.2026 | ORM check on the local database (read-only): new models and columns load | OK; new columns NULL until the next import |
 | 27.11.2026 | The owner pointed `DATABASE_URL` at the local database for testing. The local guards now refuse only non-local hosts, not equal URLs | — |
 
+| 27.11.2026 | New two-pass card import on local (`--target local --phases sets,cards --bulk-file …20261126`) | **90,3 s** (pass 1 69,5 s, pass 2 16,3 s, post-steps 3,5 s), target ≤ 115 s met. LOSS 0; ADDED: sets 1.069, token links 14.111, promo types 50.961, frame effects 31.429, produced mana 36.258; CHANGED only `card_faces.id` (face rows are rewritten each import; nothing references that id) |
+| 27.11.2026 | `scripts/verify_card_data.py` on local | RESULT OK: first_print on exactly one printing for each of 35.678 cards; 13.906 of 14.111 token links resolved (205 unresolved: "The Ring // The Ring Tempts You", typed "Emblem // Card", deliberately not imported); 2.654 older card rows are not in the current bulk file and keep NULL in the new columns (25 of them are used by decks or the collection, none lost) |
+| 27.11.2026 | Independent bulk-file check: paper cards with no English paper printing | 0, so pass 2 correctly stores nothing today |
+
 Note on the check: CHANGED is only reported for columns of tables whose row count did not change. In the baseline run the `cards` table gained one row, so updated prices on existing cards were not listed as CHANGED. LOSS detection (fewer rows, fewer non-NULL values, missing tables or columns) is not affected.

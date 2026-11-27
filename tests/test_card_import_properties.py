@@ -169,3 +169,54 @@ def test_property_5_language_and_paper_rule(raw):
     keys = [(c['oracle_id'], c['set'], c['collector_number']) for c in pass2]
     assert len(keys) == len(set(keys))
     assert all(card_oracle_id(c) for c in kept)
+
+
+# ---------------------------------------------------------------------------
+# Property 1: First print is unique and earliest
+# Validates: Requirements 2.1, 2.2, 2.3
+# ---------------------------------------------------------------------------
+
+from datetime import date as _date  # noqa: E402
+
+from scripts.card_extract import choose_first_prints  # noqa: E402
+
+first_print_row = st.fixed_dictionaries({
+    'oracle_id': st.sampled_from(['o1', 'o2', 'o3']),
+    'released_at': st.one_of(st.none(), st.dates(min_value=_date(1993, 1, 1), max_value=_date(2030, 1, 1))),
+    'reprint': st.one_of(st.none(), st.booleans()),
+    'promo': st.one_of(st.none(), st.booleans()),
+    'booster': st.one_of(st.none(), st.booleans()),
+    'set_type': st.sampled_from(['core', 'expansion', 'masters', 'commander', 'promo', None]),
+    'collector_number': st.one_of(st.none(), st.from_regex(r'[0-9]{1,3}[a-z★]?', fullmatch=True)),
+})
+
+
+@settings(max_examples=400, deadline=None)
+@given(raw=st.lists(first_print_row, max_size=20), shuffle=st.randoms())
+def test_property_1_first_print_is_unique_and_earliest(raw, shuffle):
+    rows = [{**r, 'id': f'id{i}'} for i, r in enumerate(raw)]
+    winners = choose_first_prints(rows)
+
+    by_oracle = {}
+    for r in rows:
+        by_oracle.setdefault(r['oracle_id'], []).append(r)
+    winners_per_oracle = {o: [r for r in rs if r['id'] in winners] for o, rs in by_oracle.items()}
+    assert all(len(w) == 1 for w in winners_per_oracle.values())
+    assert len(winners) == len(by_oracle)
+    for oracle, rs in by_oracle.items():
+        dated = [r['released_at'] for r in rs if r['released_at'] is not None]
+        if dated:
+            assert winners_per_oracle[oracle][0]['released_at'] == min(dated)
+
+    # The result does not depend on input order.
+    shuffled = list(rows)
+    shuffle.shuffle(shuffled)
+    assert choose_first_prints(shuffled) == winners
+
+    # Adding an older printing moves the flag to it (Requirement 2.3).
+    if rows:
+        oracle = rows[0]['oracle_id']
+        older = {**rows[0], 'id': 'older', 'released_at': _date(1990, 1, 1)}
+        assert 'older' in choose_first_prints(rows + [older])
+        assert len([r for r in rows + [older]
+                    if r['oracle_id'] == oracle and r['id'] in choose_first_prints(rows + [older])]) == 1

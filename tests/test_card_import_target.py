@@ -81,7 +81,7 @@ def test_unknown_target_is_refused():
 def test_default_phases_are_all_in_order():
     assert parse_phases(None) == ALL_PHASES
     assert parse_phases('all') == ALL_PHASES
-    assert ALL_PHASES == ('decktags', 'cards', 'tags', 'rulings', 'decks', 'elo')
+    assert ALL_PHASES == ('decktags', 'sets', 'cards', 'tags', 'rulings', 'decks', 'elo')
 
 
 def test_phase_list_is_parsed_and_normalised():
