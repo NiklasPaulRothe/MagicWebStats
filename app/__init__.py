@@ -27,6 +27,14 @@ def create_app(config_class=Config):
     limiter.init_app(app)
     csrf.init_app(app)
 
+    from app.i18n import babel, select_locale, js_catalog
+    from app.formatting import format_date, format_datetime
+    app.config.setdefault('BABEL_DEFAULT_LOCALE', 'en')
+    app.config.setdefault('BABEL_DEFAULT_TIMEZONE', 'UTC')
+    babel.init_app(app, locale_selector=select_locale)
+    app.add_template_filter(format_date, 'date_de')
+    app.add_template_filter(format_datetime, 'datetime_de')
+
     from app.main import bp as main_bp
     app.register_blueprint(main_bp)
 
@@ -58,6 +66,15 @@ def create_app(config_class=Config):
     # the MANAGE (maintainer+) and ADMIN (admin-only) groups without each view
     # passing flags in. See app/auth for the role hierarchy.
     from app.auth import is_admin, is_maintainer
+
+    @app.context_processor
+    def inject_i18n():
+        from flask_babel import get_locale
+        locale = get_locale()
+        return {
+            'html_lang': locale.language if locale else 'en',
+            'js_catalog': js_catalog,
+        }
 
     @app.context_processor
     def inject_role_helpers():

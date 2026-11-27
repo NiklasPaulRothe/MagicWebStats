@@ -57,7 +57,8 @@ S13 later                             (playtester, collaborators, trade lists)
 | Spec | Requirements | Design | Tasks | Built |
 |------|--------------|--------|-------|-------|
 | S1 `deckbuilder-card-data` | done | done | done | done on the local database (migration 001 and the new import applied, LOSS 0); production steps are in `scripts/migrations/deckbuilder/README.md` |
-| S2 to S13 | open | open | open | open |
+| S2 `english-and-translation` | drafted for review | drafted for review | drafted for review | open |
+| S3 to S13 | open | open | open | open |
 
 Next: S2 `english-and-translation` or S3 `deck-routes-by-id`.
 
