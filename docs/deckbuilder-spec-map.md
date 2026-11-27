@@ -57,14 +57,15 @@ S13 later                             (playtester, collaborators, trade lists)
 | Spec | Requirements | Design | Tasks | Built |
 |------|--------------|--------|-------|-------|
 | S1 `deckbuilder-card-data` | done | done | done | done on the local database (migration 001 and the new import applied, LOSS 0); production steps are in `scripts/migrations/deckbuilder/README.md` |
-| S2 `english-and-translation` | drafted for review | drafted for review | drafted for review | open |
+| S2 `english-and-translation` | done | done | done | done: English UI, Flask-Babel with English ids, D.M.YYYY dates, guard tests; no database change. Wording review list: `docs/translation-inventory.md` |
 | S3 to S13 | open | open | open | open |
 
-Next: S2 `english-and-translation` or S3 `deck-routes-by-id`.
+Next: S3 `deck-routes-by-id`.
 
 ## Work not tied to one spec
 
-- **Done on `main`:** login required on every route (commit `ab82765`).
+- **Done on `main`:** login required on every route (commit `ab82765`). Cherry-picked onto
+  `feature/deckbuilder-research` during S2 (the branch still had the three open routes).
 - **Handed to the owner (production):** schema changes, the nightly script
   changes in `scripts/fetch_card_data.py`, and any data migration.
 - **Migrations (branch rule):** every database change is a numbered, idempotent

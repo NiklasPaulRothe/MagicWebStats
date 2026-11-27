@@ -883,7 +883,7 @@ Recommendations are accepted except where noted.
 | K3 | Keep. Need. A **warning** ("this deck changed elsewhere, reload") when saving a stale view. Automatic merging comes later, together with collaborators (J4). |
 | K4 | Keep. Need. A deck loads **all cards at once**. Collections page on the server (H4). |
 | K5 | Keep. Need. |
-| K6 | Keep. **The UI language is English.** German may be added later, so texts must be kept in a form that can be translated (see open points). |
+| K6 | Keep. **The UI language is English.** German may be added later, so texts must be kept in a form that can be translated (see open points). **Delivered by S2:** every screen is English, all texts go through Flask-Babel (`docs/translation.md`), dates show as D.M.YYYY. |
 | K7 | Keep. **Tests are wanted**, for the data-safety rules and for the new features. This replaces the usual "no tests unless asked" default for this work. |
 | K8 | Keep. Need. |
 | K9 | Keep. Need. |
