@@ -57,44 +57,13 @@ def stream_jsonl_gz(source: str) -> Iterator[dict]:
             continue
 
 
-def card_type_line(card: dict) -> str:
-    """Return a non-null type_line for a card.
-
-    Most cards carry a top-level `type_line`, but reversible_card (and some
-    other multi-face layouts) have `type_line: null` at the top level, with the
-    real types living on each face. The `cards.type_line` column is NOT NULL, so
-    for those cards we synthesize a top-level value by joining the face type
-    lines with " // " (e.g. "Land // Land"), falling back to the first non-empty
-    face type, then to an empty string as a last resort.
-    """
-    tl = card.get('type_line')
-    if tl:
-        return tl
-    faces = card.get('card_faces') or []
-    face_types = [f.get('type_line') for f in faces if f.get('type_line')]
-    if face_types:
-        return ' // '.join(face_types)
-    return ''
-
-
-def card_oracle_id(card: dict) -> str | None:
-    """Return a card's oracle_id, falling back to a face for reversible cards.
-
-    Most cards carry a top-level `oracle_id`. Reversible cards
-    (layout == 'reversible_card', e.g. Secret Lair double-sided reprints and
-    some special-frame lands) have NO top-level `oracle_id` — it lives on each
-    `card_faces` entry instead (both faces share the same oracle_id). We take
-    the first face's oracle_id so these printings are ingested instead of
-    skipped. Returns None only when no oracle_id can be found anywhere.
-    """
-    oid = card.get('oracle_id')
-    if oid:
-        return oid
-    for face in card.get('card_faces') or []:
-        face_oid = face.get('oracle_id')
-        if face_oid:
-            return face_oid
-    return None
+# card_type_line / card_oracle_id live in card_extract (pure, tested) and are
+# re-exported here under their old names. The module is importable both when
+# this file runs as a script (scripts/ on sys.path) and as `scripts.fetch_card_data`.
+try:
+    from scripts.card_extract import card_oracle_id, card_type_line  # noqa: F401
+except ImportError:  # run as `python scripts/fetch_card_data.py`
+    from card_extract import card_oracle_id, card_type_line  # noqa: F401
 
 
 def card_price_eur(card: dict, foil: bool) -> str | None:
