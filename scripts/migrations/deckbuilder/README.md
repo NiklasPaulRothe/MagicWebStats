@@ -42,6 +42,17 @@ database **in number order**.
    `... snapshot --target prod --out backups/snapshots/prod_after_golive.json`
    `... compare backups/snapshots/prod_before_golive.json backups/snapshots/prod_after_golive.json`
    The LOSS and CHANGED lines should match the ones recorded below.
+5. **Before any production command below, point `DATABASE_URL` back to the production
+   database** (it currently points at the local database for testing). Check the
+   host with `python scripts/verify_card_data.py --target prod` first; it is read-only.
+6. **S1 only (migration 001):** after step 4, fill the new columns with the normal
+   nightly import. It needs no new options and defaults to production:
+   `python scripts/fetch_card_data.py`
+   (expect about 90 s for the card phase, one-off download of the bulk file).
+7. Check the result (read-only):
+   `python scripts/verify_card_data.py --target prod`
+   It must print `RESULT OK`. About 205 unresolved token links ("The Ring // The Ring Tempts You")
+   are expected.
 
 ## Migrations
 

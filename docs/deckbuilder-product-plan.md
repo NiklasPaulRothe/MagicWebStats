@@ -97,6 +97,11 @@ Most requirements depend on data the app does not store today.
 | A7 | Keep. Needed for hover previews. |
 | A8 | **Keep, in P2** (raised in priority). Rulings and oracle tags shown in the card popup. |
 
+**Delivered by S1 (`deckbuilder-card-data`, built and tested locally, not yet on production):**
+A1, A2, A3, A5, A6, A7 and the price columns of A4 (USD, USD foil, USD etched, EUR etched).
+Correction to A2: token cards are linked to the cards that create them in
+`card_token_links` (14.111 links, 205 unresolved "The Ring" emblem entries).
+
 Answers to the open questions for A:
 1. **Tokens have their own images and hover previews.** A2 must therefore
    store a token image per token (front and back face for double-faced tokens).

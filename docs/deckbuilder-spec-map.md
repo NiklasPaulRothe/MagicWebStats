@@ -52,6 +52,15 @@ S13 later                             (playtester, collaborators, trade lists)
 | S12 `sharing-comments-backup` | P6 | B5, B9, D12, I4, I5, J3, J5, H18 | Comments with badge, shared folders, card packages, backup and restore, collection visibility | L |
 | S13 later | P7 | E8, C13, C16, B10, H17, J4 | Playtester, collaborators, trade lists | n/a |
 
+## Status
+
+| Spec | Requirements | Design | Tasks | Built |
+|------|--------------|--------|-------|-------|
+| S1 `deckbuilder-card-data` | done | done | done | done on the local database (migration 001 and the new import applied, LOSS 0); production steps are in `scripts/migrations/deckbuilder/README.md` |
+| S2 to S13 | open | open | open | open |
+
+Next: S2 `english-and-translation` or S3 `deck-routes-by-id`.
+
 ## Work not tied to one spec
 
 - **Done on `main`:** login required on every route (commit `ab82765`).
