@@ -252,12 +252,73 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.cards (
     -- Daily Cardmarket (EUR) prices from Scryfall's `prices` object
     -- (price_eur = non-foil, price_eur_foil = foil). Either may be NULL.
     price_eur      NUMERIC(10, 2),
-    price_eur_foil NUMERIC(10, 2)
+    price_eur_foil NUMERIC(10, 2),
+    -- Deckbuilder card data (spec S1, migration deckbuilder/001). Filled by the
+    -- nightly import; NULL until then.
+    collector_number    TEXT,
+    lang                TEXT,
+    set_type            TEXT,
+    border_color        TEXT,
+    frame               TEXT,
+    security_stamp      TEXT,
+    promo               BOOLEAN,
+    full_art            BOOLEAN,
+    oversized           BOOLEAN,
+    reprint             BOOLEAN,
+    booster             BOOLEAN,
+    has_nonfoil         BOOLEAN,
+    has_foil            BOOLEAN,
+    has_etched          BOOLEAN,
+    is_universes_beyond BOOLEAN,
+    first_print         BOOLEAN,
+    game_changer        BOOLEAN,
+    edhrec_rank         INTEGER,
+    power               TEXT,
+    toughness           TEXT,
+    token_identity      TEXT,
+    price_eur_etched    NUMERIC(10, 2),
+    price_usd           NUMERIC(10, 2),
+    price_usd_foil      NUMERIC(10, 2),
+    price_usd_etched    NUMERIC(10, 2)
 );
 
 -- For an already-built database, add the price columns idempotently (no Alembic — ADR-001):
 ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS price_eur      NUMERIC(10, 2);
 ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS price_eur_foil NUMERIC(10, 2);
+
+-- Deckbuilder card data columns for an already-built database
+-- (same as scripts/migrations/deckbuilder/001_card_data_foundation.sql):
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS collector_number    TEXT;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS lang                TEXT;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS set_type            TEXT;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS border_color        TEXT;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS frame               TEXT;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS security_stamp      TEXT;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS promo               BOOLEAN;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS full_art            BOOLEAN;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS oversized           BOOLEAN;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS reprint             BOOLEAN;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS booster             BOOLEAN;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS has_nonfoil         BOOLEAN;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS has_foil            BOOLEAN;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS has_etched          BOOLEAN;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS is_universes_beyond BOOLEAN;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS first_print         BOOLEAN;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS game_changer        BOOLEAN;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS edhrec_rank         INTEGER;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS power               TEXT;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS toughness           TEXT;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS token_identity      TEXT;
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS price_eur_etched    NUMERIC(10, 2);
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS price_usd           NUMERIC(10, 2);
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS price_usd_foil      NUMERIC(10, 2);
+ALTER TABLE magic_stats_owner.cards ADD COLUMN IF NOT EXISTS price_usd_etched    NUMERIC(10, 2);
+
+CREATE INDEX IF NOT EXISTS idx_cards_first_print     ON magic_stats_owner.cards (oracle_id) WHERE first_print;
+CREATE INDEX IF NOT EXISTS idx_cards_ub              ON magic_stats_owner.cards (is_universes_beyond);
+CREATE INDEX IF NOT EXISTS idx_cards_set_type        ON magic_stats_owner.cards (set_type);
+CREATE INDEX IF NOT EXISTS idx_cards_set_collector   ON magic_stats_owner.cards (set_code, collector_number);
+CREATE INDEX IF NOT EXISTS idx_cards_token_identity  ON magic_stats_owner.cards (token_identity) WHERE token_identity IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_cards_oracle_id ON magic_stats_owner.cards (oracle_id);
 CREATE INDEX IF NOT EXISTS idx_cards_name ON magic_stats_owner.cards (name);
@@ -271,12 +332,20 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.card_faces (
     type_line   TEXT,
     oracle_text TEXT,
     image_uri   TEXT,
+    power       TEXT,
+    toughness   TEXT,
     UNIQUE (card_id, face_index)
 );
 
 -- Front-face image lookups (collection gallery + deck overview) filter by
 -- card_id; card_faces grows with the (large) cards table.
 CREATE INDEX IF NOT EXISTS idx_card_faces_card_id ON magic_stats_owner.card_faces (card_id);
+
+-- Deckbuilder (migration deckbuilder/001): per-face power/toughness and lookup by
+-- any face name.
+ALTER TABLE magic_stats_owner.card_faces ADD COLUMN IF NOT EXISTS power     TEXT;
+ALTER TABLE magic_stats_owner.card_faces ADD COLUMN IF NOT EXISTS toughness TEXT;
+CREATE INDEX IF NOT EXISTS idx_card_faces_name_lower ON magic_stats_owner.card_faces (lower(name));
 
 CREATE TABLE IF NOT EXISTS magic_stats_owner.card_colors (
     card_id TEXT NOT NULL REFERENCES magic_stats_owner.cards(id) ON DELETE CASCADE,
@@ -301,6 +370,52 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.card_legalities (
     format  TEXT NOT NULL,
     status  TEXT NOT NULL CHECK (status IN ('legal', 'not_legal', 'banned', 'restricted')),
     PRIMARY KEY (card_id, format)
+);
+
+-- Deckbuilder card data child tables (spec S1, migration deckbuilder/001).
+CREATE TABLE IF NOT EXISTS magic_stats_owner.card_promo_types (
+    card_id    TEXT NOT NULL REFERENCES magic_stats_owner.cards(id) ON DELETE CASCADE,
+    promo_type TEXT NOT NULL,
+    PRIMARY KEY (card_id, promo_type)
+);
+
+CREATE TABLE IF NOT EXISTS magic_stats_owner.card_frame_effects (
+    card_id      TEXT NOT NULL REFERENCES magic_stats_owner.cards(id) ON DELETE CASCADE,
+    frame_effect TEXT NOT NULL,
+    PRIMARY KEY (card_id, frame_effect)
+);
+
+CREATE TABLE IF NOT EXISTS magic_stats_owner.card_produced_mana (
+    card_id TEXT NOT NULL REFERENCES magic_stats_owner.cards(id) ON DELETE CASCADE,
+    color   VARCHAR(1) NOT NULL CHECK (color IN ('W', 'U', 'B', 'R', 'G', 'C')),
+    PRIMARY KEY (card_id, color)
+);
+
+-- Link from a card to the tokens/emblems it creates (Scryfall all_parts).
+-- token_card_id is the id Scryfall gives (no FK); resolved_token_card_id points
+-- at a stored token row, resolved after each import.
+CREATE TABLE IF NOT EXISTS magic_stats_owner.card_token_links (
+    source_card_id         TEXT NOT NULL REFERENCES magic_stats_owner.cards(id) ON DELETE CASCADE,
+    token_card_id          TEXT NOT NULL,
+    token_name             TEXT NOT NULL,
+    token_type_line        TEXT,
+    resolved_token_card_id TEXT REFERENCES magic_stats_owner.cards(id) ON DELETE SET NULL,
+    PRIMARY KEY (source_card_id, token_card_id)
+);
+CREATE INDEX IF NOT EXISTS idx_card_token_links_resolved ON magic_stats_owner.card_token_links (resolved_token_card_id);
+
+-- Scryfall set list (no FK from cards.set_code; missing sets are reported).
+CREATE TABLE IF NOT EXISTS magic_stats_owner.sets (
+    code            TEXT PRIMARY KEY,
+    scryfall_id     TEXT,
+    name            TEXT NOT NULL,
+    set_type        TEXT,
+    released_at     DATE,
+    parent_set_code TEXT,
+    card_count      INTEGER,
+    digital         BOOLEAN,
+    icon_svg_uri    TEXT,
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS magic_stats_owner.oracle_tags (

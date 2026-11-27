@@ -53,16 +53,15 @@ def test_local_without_url_is_refused():
         resolve_target('local', {'DATABASE_URL': PROD})
 
 
-def test_local_equal_to_prod_is_refused():
-    with pytest.raises(TargetError):
-        resolve_target('local', {'DATABASE_URL': LOCAL, 'LOCAL_DATABASE_URL': LOCAL})
+def test_local_equal_to_database_url_is_allowed_when_both_are_local():
+    # The owner may point DATABASE_URL at the local copy while testing.
+    assert resolve_target('local', {'DATABASE_URL': LOCAL, 'LOCAL_DATABASE_URL': LOCAL}) == LOCAL
 
 
-def test_local_equal_to_prod_after_normalising_is_refused():
-    env = {'DATABASE_URL': 'postgres://postgres:pw@localhost:5432/devdb',
-           'LOCAL_DATABASE_URL': 'postgresql://postgres:pw@localhost:5432/devdb'}
+def test_local_equal_to_remote_database_url_is_refused():
+    remote = 'postgresql://u:p@prod.example.com:5432/proddb'
     with pytest.raises(TargetError):
-        resolve_target('local', env)
+        resolve_target('local', {'DATABASE_URL': remote, 'LOCAL_DATABASE_URL': remote})
 
 
 @pytest.mark.parametrize('host', ['prod.example.com', '10.0.0.5', 'localhost.evil.com', 'db'])

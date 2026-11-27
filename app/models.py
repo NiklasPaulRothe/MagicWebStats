@@ -285,12 +285,54 @@ class Card(db.Model):
     price_eur: so.Mapped[Optional[float]] = so.mapped_column(sa.Numeric(10, 2))
     price_eur_foil: so.Mapped[Optional[float]] = so.mapped_column(sa.Numeric(10, 2))
 
+    # --- Deckbuilder card data (spec S1, migration deckbuilder/001) ---------
+    # Filled by the nightly import; NULL until a row has been imported since
+    # the migration.
+    collector_number: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    lang: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    set_type: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    border_color: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    frame: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    security_stamp: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    promo: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean)
+    full_art: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean)
+    oversized: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean)
+    # Scryfall's reprint flag: False for every printing of the original release.
+    reprint: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean)
+    booster: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean)
+    # Finishes as three flags (portable; SQLite in tests has no array type).
+    has_nonfoil: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean)
+    has_foil: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean)
+    has_etched: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean)
+    is_universes_beyond: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean)
+    # Exactly one printing per oracle_id is True (computed after each import).
+    first_print: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean)
+    game_changer: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean)
+    edhrec_rank: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer)
+    # Text, because of values like '*' and '1+*'.
+    power: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    toughness: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    # Set on token and emblem rows only: the "same token" key (name, colors,
+    # power/toughness, abilities), independent of printing and art.
+    token_identity: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    price_eur_etched: so.Mapped[Optional[float]] = so.mapped_column(sa.Numeric(10, 2))
+    # TCGplayer market prices (USD), stored only for the Value Vintage budget.
+    price_usd: so.Mapped[Optional[float]] = so.mapped_column(sa.Numeric(10, 2))
+    price_usd_foil: so.Mapped[Optional[float]] = so.mapped_column(sa.Numeric(10, 2))
+    price_usd_etched: so.Mapped[Optional[float]] = so.mapped_column(sa.Numeric(10, 2))
+
     # Relationships
     faces: so.Mapped[list['CardFace']] = so.relationship(back_populates='card', order_by='CardFace.face_index', cascade='all, delete-orphan')
     colors: so.Mapped[list['CardColor']] = so.relationship(back_populates='card', cascade='all, delete-orphan')
     color_identity: so.Mapped[list['CardColorIdentity']] = so.relationship(back_populates='card', cascade='all, delete-orphan')
     keywords: so.Mapped[list['CardKeyword']] = so.relationship(back_populates='card', cascade='all, delete-orphan')
     legalities: so.Mapped[list['CardLegality']] = so.relationship(back_populates='card', cascade='all, delete-orphan')
+    promo_types: so.Mapped[list['CardPromoType']] = so.relationship(back_populates='card', cascade='all, delete-orphan')
+    frame_effects: so.Mapped[list['CardFrameEffect']] = so.relationship(back_populates='card', cascade='all, delete-orphan')
+    produced_mana: so.Mapped[list['CardProducedMana']] = so.relationship(back_populates='card', cascade='all, delete-orphan')
+    token_links: so.Mapped[list['CardTokenLink']] = so.relationship(
+        back_populates='source_card', cascade='all, delete-orphan',
+        foreign_keys='CardTokenLink.source_card_id')
 
     @property
     def oracle_tags(self):
@@ -316,6 +358,8 @@ class CardFace(db.Model):
     type_line: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
     oracle_text: so.Mapped[Optional[str]] = so.mapped_column(sa.Text)
     image_uri: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    power: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    toughness: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
 
     # Relationship
     card: so.Mapped['Card'] = so.relationship(back_populates='faces')
@@ -380,6 +424,98 @@ class CardLegality(db.Model):
 
     # Relationship
     card: so.Mapped['Card'] = so.relationship(back_populates='legalities')
+
+
+class CardPromoType(db.Model):
+    __tablename__ = 'card_promo_types'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    card_id: so.Mapped[str] = so.mapped_column(
+        sa.String,
+        sa.ForeignKey(f'{DB_SCHEMA}.cards.id', ondelete='CASCADE'),
+        primary_key=True
+    )
+    promo_type: so.Mapped[str] = so.mapped_column(sa.String, primary_key=True)
+
+    card: so.Mapped['Card'] = so.relationship(back_populates='promo_types')
+
+
+class CardFrameEffect(db.Model):
+    __tablename__ = 'card_frame_effects'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    card_id: so.Mapped[str] = so.mapped_column(
+        sa.String,
+        sa.ForeignKey(f'{DB_SCHEMA}.cards.id', ondelete='CASCADE'),
+        primary_key=True
+    )
+    frame_effect: so.Mapped[str] = so.mapped_column(sa.String, primary_key=True)
+
+    card: so.Mapped['Card'] = so.relationship(back_populates='frame_effects')
+
+
+class CardProducedMana(db.Model):
+    """Mana colors a printing can produce (W, U, B, R, G, C)."""
+    __tablename__ = 'card_produced_mana'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    card_id: so.Mapped[str] = so.mapped_column(
+        sa.String,
+        sa.ForeignKey(f'{DB_SCHEMA}.cards.id', ondelete='CASCADE'),
+        primary_key=True
+    )
+    color: so.Mapped[str] = so.mapped_column(sa.String(1), primary_key=True)
+
+    card: so.Mapped['Card'] = so.relationship(back_populates='produced_mana')
+
+
+class CardTokenLink(db.Model):
+    """A card creates a token or emblem (from Scryfall all_parts).
+
+    `token_card_id` is the id Scryfall gives; that exact token printing may not
+    be stored, so it has no foreign key. `resolved_token_card_id` points at a
+    stored token row (same id, else same name and type line) and is NULL when
+    none was found.
+    """
+    __tablename__ = 'card_token_links'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    source_card_id: so.Mapped[str] = so.mapped_column(
+        sa.String,
+        sa.ForeignKey(f'{DB_SCHEMA}.cards.id', ondelete='CASCADE'),
+        primary_key=True
+    )
+    token_card_id: so.Mapped[str] = so.mapped_column(sa.String, primary_key=True)
+    token_name: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    token_type_line: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    resolved_token_card_id: so.Mapped[Optional[str]] = so.mapped_column(
+        sa.String,
+        sa.ForeignKey(f'{DB_SCHEMA}.cards.id', ondelete='SET NULL'),
+        index=True,
+    )
+
+    source_card: so.Mapped['Card'] = so.relationship(
+        back_populates='token_links', foreign_keys=[source_card_id])
+    resolved_token: so.Mapped[Optional['Card']] = so.relationship(
+        foreign_keys=[resolved_token_card_id])
+
+
+class CardSet(db.Model):
+    """A Magic set from Scryfall's set list (table `sets`)."""
+    __tablename__ = 'sets'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    code: so.Mapped[str] = so.mapped_column(sa.String, primary_key=True)
+    scryfall_id: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    name: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    set_type: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    released_at: so.Mapped[Optional[datetime]] = so.mapped_column(sa.Date)
+    parent_set_code: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    card_count: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer)
+    digital: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean)
+    icon_svg_uri: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    updated_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now())
 
 
 class OracleTag(db.Model):

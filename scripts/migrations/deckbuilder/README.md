@@ -47,7 +47,11 @@ database **in number order**.
 
 | No. | File | Spec | Kind | Data-loss check (local) |
 |-----|------|------|------|-------------------------|
-| none yet | | | | |
+| 001 | `001_card_data_foundation.sql` | S1 deckbuilder-card-data | Additive: 27 columns (`cards` 25, `card_faces` 2), 5 tables (`card_promo_types`, `card_frame_effects`, `card_produced_mana`, `card_token_links`, `sets`), 7 indexes. Filled by the next card import. | Applied 27.11.2026: LOSS 0, CHANGED 0, ADDED 32. Second apply: LOSS 0, CHANGED 0, ADDED 0 (idempotent) |
+
+Apply one migration locally with the check around it:
+`python scripts/migrations/deckbuilder/apply_local.py 001_card_data_foundation.sql`
+(snapshot, apply, snapshot, compare, apply again, compare; local database only).
 
 ## Log
 
@@ -59,5 +63,10 @@ database **in number order**.
 | 24.11.2026 | `check_data_loss.py compare` production vs local after restore: 24 tables, 3.346.499 rows | LOSS 0, CHANGED 0, ADDED 0 |
 | 26.11.2026 | S1 task 1.3 baseline: unchanged card phase on local, `--target local --phases cards --bulk-file backups/bulk/all_cards_20261126.jsonl.gz` (bulk file 389,2 MB, downloaded in 40 s) | **63,8 s** for 105.004 cards. Performance target for S1: at most 1,8 × 63,8 s ≈ 115 s |
 | 26.11.2026 | Data-loss check around the baseline run | LOSS 0, CHANGED 0, ADDED 4 (cards +1, card_faces +1, card_keywords +8, card_legalities +23) |
+
+| 27.11.2026 | Migration 001 applied to the local database (`apply_local.py`) | LOSS 0, CHANGED 0, ADDED 32; re-run changed nothing |
+| 27.11.2026 | `scripts/schema.sql` built into a throwaway local database twice (then dropped) | no errors; 5 new tables, 39 columns on `cards`, same as local after 001 |
+| 27.11.2026 | ORM check on the local database (read-only): new models and columns load | OK; new columns NULL until the next import |
+| 27.11.2026 | The owner pointed `DATABASE_URL` at the local database for testing. The local guards now refuse only non-local hosts, not equal URLs | — |
 
 Note on the check: CHANGED is only reported for columns of tables whose row count did not change. In the baseline run the `cards` table gained one row, so updated prices on existing cards were not listed as CHANGED. LOSS detection (fewer rows, fewer non-NULL values, missing tables or columns) is not affected.

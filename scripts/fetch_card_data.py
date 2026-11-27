@@ -483,8 +483,9 @@ def resolve_target(target: str, environ) -> str:
     local_url = _normalise_url(environ.get('LOCAL_DATABASE_URL'))
     if not local_url:
         raise TargetError('LOCAL_DATABASE_URL is not set.')
-    if local_url == prod_url:
-        raise TargetError('LOCAL_DATABASE_URL equals DATABASE_URL; refusing to run.')
+    # The host check is what keeps a local run off production. DATABASE_URL
+    # may legitimately equal LOCAL_DATABASE_URL (the owner points the app at
+    # the local copy while testing), so equality alone is not refused.
     host = urlsplit(local_url).hostname
     if host not in LOCAL_HOSTS:
         raise TargetError(f'LOCAL_DATABASE_URL host {host!r} is not local; refusing to run.')

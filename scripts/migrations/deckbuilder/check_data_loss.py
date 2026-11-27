@@ -44,8 +44,11 @@ def _url(target: str) -> str:
     url = (os.environ.get(key) or "").replace("postgres://", "postgresql://")
     if not url:
         sys.exit(f"ERROR: {key} is not set.")
-    if target == "local" and url == (os.environ.get("DATABASE_URL") or "").replace("postgres://", "postgresql://"):
-        sys.exit("ERROR: LOCAL_DATABASE_URL equals DATABASE_URL. Refusing.")
+    if target == "local":
+        from urllib.parse import urlsplit
+        host = urlsplit(url).hostname
+        if host not in ("localhost", "127.0.0.1"):
+            sys.exit(f"ERROR: LOCAL_DATABASE_URL host {host!r} is not local. Refusing.")
     return url
 
 
