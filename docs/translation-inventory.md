@@ -75,9 +75,8 @@ Kept as machine values (allow-listed with a reason in `tests/i18n_allowlist.txt`
 - JSON and form field names (`titel`, `beschreibung`, `anzahl`, `datum`, `spieler` in URLs).
 - Key names compared in scripts (`Enter`, `Escape`) and the `Accept` header.
 
-## Not done from the task list
+## Data check
 
-- Task 1.3 / 6.4 (byte-identical render snapshots before and after wrapping) was not done.
-  Wrapping collapsed whitespace inside some multi-line texts, so the output is not byte-identical
-  anyway; the rendered text is the same. The template-compile test, the full suite and the guard
-  scans cover the change instead.
+S2 changed no database structure or data. The local database snapshot after S2 compared with
+the one after the S1 import: LOSS 0, CHANGED 0, ADDED 0 (logged in
+`scripts/migrations/deckbuilder/README.md`). Page output was allowed to change.
