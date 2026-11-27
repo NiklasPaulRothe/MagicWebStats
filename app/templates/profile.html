@@ -724,7 +724,7 @@
         const cu = readJSON('color-usage-data') || {};
         const colorCanvas = document.getElementById('colorChart');
         const colorKeys = ['white', 'blue', 'black', 'red', 'green'];
-        const colorLabels = { white: 'White', blue: 'Blue', black: 'Black', red: 'Red', green: 'Green' };
+        const colorLabels = { white: t('White'), blue: t('Blue'), black: t('Black'), red: t('Red'), green: t('Green') };
         const colorHex = { white: '#f9faf4', blue: '#0e68ab', black: '#160b00', red: '#d3202a', green: '#00733e' };
         const colorValues = colorKeys.map(k => Number(cu[k]) || 0);
         if (colorCanvas && colorValues.some(v => v > 0)) {

@@ -60,6 +60,11 @@ def test_no_bare_template_text():
     assert not problems, 'Template text outside _():\n' + '\n'.join(problems)
 
 
+def test_no_bare_js_text():
+    problems = _unallowed(i18n_scan.find_bare_js_text(), 'js')
+    assert not problems, "Script text outside t(...):\n" + '\n'.join(problems)
+
+
 def test_js_message_ids_are_declared():
     """Every t('...') literal in scripts and templates must be listed in JS_MESSAGES."""
     from app.i18n import JS_MESSAGES
@@ -69,6 +74,8 @@ def test_js_message_ids_are_declared():
         if path.name == 'i18n.js':
             continue
         for m in pattern.finditer(path.read_text(encoding='utf-8', errors='replace')):
-            used.add(m.group(2).replace("\\'", "'").replace('\\"', '"'))
+            literal = m.group(2).replace("\\'", "'").replace('\\"', '"')
+            literal = re.sub(r'\\u([0-9a-fA-F]{4})', lambda u: chr(int(u.group(1), 16)), literal)
+            used.add(literal)
     missing = sorted(used - set(JS_MESSAGES))
     assert not missing, f'add to JS_MESSAGES in app/i18n.py: {missing}'

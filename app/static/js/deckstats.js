@@ -45,7 +45,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('min-spiele-filter').value = '';
         document.querySelectorAll('#spieler-filter-dropdown input[type="checkbox"]').forEach(cb => cb.checked = true);
         const toggleBtn = document.querySelector('#spieler-filter-dropdown .filter-toggle-all');
-        if (toggleBtn) toggleBtn.textContent = 'Deselect All';
+        if (toggleBtn) toggleBtn.textContent = t('Deselect All');
         currentSort = { idx: null, asc: true, type: null };
         currentPage = 1;
         renderFilteredAndSortedTable();
@@ -136,7 +136,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const toggleBtn = document.createElement('button');
         toggleBtn.type = 'button';
         toggleBtn.className = 'filter-toggle-all';
-        toggleBtn.textContent = 'Deselect All';
+        toggleBtn.textContent = t('Deselect All');
         dropdown.appendChild(toggleBtn);
 
         const separator = document.createElement('hr');
@@ -162,7 +162,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const checkboxes = dropdown.querySelectorAll('input[type="checkbox"]');
             const allChecked = Array.from(checkboxes).every(cb => cb.checked);
             checkboxes.forEach(cb => cb.checked = !allChecked);
-            toggleBtn.textContent = allChecked ? 'Select All' : 'Deselect All';
+            toggleBtn.textContent = allChecked ? t('Select All') : t('Deselect All');
             currentPage = 1;
             renderFilteredAndSortedTable();
         });
@@ -174,9 +174,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 const checkboxes = dropdown.querySelectorAll('input[type="checkbox"]');
                 const allChecked = Array.from(checkboxes).every(cb => cb.checked);
                 if (allChecked) {
-                    toggleBtn.textContent = 'Deselect All';
+                    toggleBtn.textContent = t('Deselect All');
                 } else {
-                    toggleBtn.textContent = 'Select All';
+                    toggleBtn.textContent = t('Select All');
                 }
                 currentPage = 1;
                 renderFilteredAndSortedTable();
@@ -268,7 +268,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const note = document.getElementById('deck-count-note');
         if (note) {
             note.textContent = total > pageSize
-                ? `Showing ${shown} of ${total} decks (page ${currentPage} of ${totalPages})`
+                ? t('Showing %(shown)s of %(total)s decks (page %(page)s of %(pages)s)', {shown: shown, total: total, page: currentPage, pages: totalPages})
                 : `${total} deck${total === 1 ? '' : 's'}`;
         }
     }

@@ -5,13 +5,13 @@
 
 {# Human-readable titles for each collection status (marker tooltip). #}
 {% set cc_titles = {
-    'in_deck_ok': 'In deck — a real copy is allocated',
-    'in_deck_faulty': 'In deck — not enough matching copies in your collection',
-    'proxy': 'Proxy',
-    'available': 'Available — you own a free matching copy',
-    'owned_no_copy': 'Owned, but every matching copy is used in a deck',
-    'owned_other': 'Owned in a different printing',
-    'not_owned': 'Not owned',
+    'in_deck_ok': _('In deck — a real copy is allocated'),
+    'in_deck_faulty': _('In deck — not enough matching copies in your collection'),
+    'proxy': _('Proxy'),
+    'available': _('Available — you own a free matching copy'),
+    'owned_no_copy': _('Owned, but every matching copy is used in a deck'),
+    'owned_other': _('Owned in a different printing'),
+    'not_owned': _('Not owned'),
 } %}
 
 {% macro collection_marker(card, is_owner, cc_titles) %}

@@ -305,7 +305,7 @@
                     <td class="dd-toggle-col">
                         {% if has_detail %}
                         <button type="button" class="dd-detail-toggle" aria-expanded="false"
-                                aria-controls="dd-detail-{{ loop.index }}" title="{{ _('Show personal details') }}">
+                                aria-controls="dd-detail-{{ loop.index }}" data-date="{{ game.datum|date_de }}" title="{{ _('Show personal details') }}">
                             <span class="sr-only">{{ _('Show personal details for %(date)s', date=game.datum|date_de) }}</span>
                             <span class="dd-detail-toggle__chev" aria-hidden="true"></span>
                         </button>

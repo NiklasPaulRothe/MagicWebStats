@@ -98,13 +98,13 @@
         'cc-owned_no_copy', 'cc-owned_other', 'cc-not_owned'
     ];
     var STATUS_TITLES = {
-        in_deck_ok: 'In deck — a real copy is allocated',
-        in_deck_faulty: 'In deck — not enough matching copies in your collection',
-        proxy: 'Proxy',
-        available: 'Available — you own a free matching copy',
-        owned_no_copy: 'Owned, but every matching copy is used in a deck',
-        owned_other: 'Owned in a different printing',
-        not_owned: 'Not owned'
+        in_deck_ok: t('In deck — a real copy is allocated'),
+        in_deck_faulty: t('In deck — not enough matching copies in your collection'),
+        proxy: t('Proxy'),
+        available: t('Available — you own a free matching copy'),
+        owned_no_copy: t('Owned, but every matching copy is used in a deck'),
+        owned_other: t('Owned in a different printing'),
+        not_owned: t('Not owned')
     };
 
     // Update a single marker's status class / title / data-* in place.

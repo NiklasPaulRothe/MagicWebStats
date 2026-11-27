@@ -95,10 +95,10 @@
             block.appendChild(h);
 
             if (face.type_line) {
-                var t = document.createElement('div');
-                t.className = 'card-face-type';
-                t.textContent = face.type_line;
-                block.appendChild(t);
+                var typeEl = document.createElement('div');
+                typeEl.className = 'card-face-type';
+                typeEl.textContent = face.type_line;
+                block.appendChild(typeEl);
             }
 
             var body = document.createElement('div');
@@ -117,7 +117,7 @@
         if (!decks || decks.length === 0) {
             var none = document.createElement('p');
             none.className = 'cc-modal-decks-empty';
-            none.textContent = 'This card is not in any of your decks.';
+            none.textContent = t('This card is not in any of your decks.');
             decksBody.appendChild(none);
             return;
         }
@@ -142,7 +142,7 @@
             meta.textContent = setText;
             if (!d.same_printing) {
                 meta.classList.add('is-other-printing');
-                meta.title = 'This deck uses a different printing';
+                meta.title = t('This deck uses a different printing');
             }
             li.appendChild(meta);
 
@@ -248,12 +248,12 @@
             })
             .then(function (data) {
                 if (!data || !data.ok) {
-                    throw new Error('Card not found');
+                    throw new Error(t('Card not found'));
                 }
                 populate(data);
             })
             .catch(function (err) {
-                titleEl.textContent = 'Could not load card';
+                titleEl.textContent = t('Could not load card');
                 clearText(textEl);
                 var p = document.createElement('p');
                 p.textContent = String(err.message || err);
@@ -267,7 +267,7 @@
         if (!printings || printings.length === 0) {
             var none = document.createElement('p');
             none.className = 'card-printing-empty';
-            none.textContent = 'No printings available.';
+            none.textContent = t('No printings available.');
             printingList.appendChild(none);
             return;
         }
@@ -306,7 +306,7 @@
         clearText(printingList);
         var loading = document.createElement('p');
         loading.className = 'card-printing-empty';
-        loading.textContent = 'Loading printings\u2026';
+        loading.textContent = t('Loading printings\u2026');
         printingList.appendChild(loading);
 
         var url = deckBase() + encodeURIComponent(deckId) + '/card/' +
@@ -317,7 +317,7 @@
                 return resp.json();
             })
             .then(function (data) {
-                if (!data || !data.ok) { throw new Error('Could not load printings'); }
+                if (!data || !data.ok) { throw new Error(t('Could not load printings')); }
                 renderPrintings(data.printings);
             })
             .catch(function (err) {
@@ -349,7 +349,7 @@
                 return resp.json();
             })
             .then(function (data) {
-                if (!data || !data.ok) { throw new Error('Could not change printing'); }
+                if (!data || !data.ok) { throw new Error(t('Could not change printing')); }
                 // Update the originating stack card image + id to the new
                 // printing, re-point state, then return to the card view.
                 if (data.image && currentTriggerBtn) {

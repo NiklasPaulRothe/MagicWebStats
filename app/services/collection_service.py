@@ -43,6 +43,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.models import Card, PlayerCollectionCard
+from app.i18n import _, _l
 
 # CSV header names (exact, as exported).
 COL_QUANTITY = "Quantity"
@@ -257,14 +258,14 @@ def parse_collection_csv(stream: TextIO) -> tuple[list[CollapsedEntry], ImportRe
         missing = MANABOX_REQUIRED_COLUMNS - header
         if missing:
             raise ValueError(
-                "ManaBox CSV is missing required column(s): " + ", ".join(sorted(missing))
+                _("ManaBox CSV is missing required column(s): %(columns)s", columns=", ".join(sorted(missing)))
             )
         return collapse_rows(_manabox_to_standard(row) for row in reader)
 
     missing = REQUIRED_COLUMNS - header
     if missing:
         raise ValueError(
-            "CSV is missing required column(s): " + ", ".join(sorted(missing))
+            _("CSV is missing required column(s): %(columns)s", columns=", ".join(sorted(missing)))
         )
     return collapse_rows(reader)
 
@@ -455,17 +456,17 @@ def add_single_card(
     ValueError for an invalid count/finish/language/condition.
     """
     if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_SINGLE_ADD_COUNT:
-        raise ValueError(f"Amount must be a whole number between 1 and {MAX_SINGLE_ADD_COUNT}.")
+        raise ValueError(_("Amount must be a whole number between 1 and %(max)s.", max=MAX_SINGLE_ADD_COUNT))
     if finish not in FINISH_CHOICES:
-        raise ValueError("Unknown finish.")
+        raise ValueError(_("Unknown finish."))
     if language not in {code for code, _label in LANGUAGE_CHOICES}:
-        raise ValueError("Unknown language.")
+        raise ValueError(_("Unknown language."))
     if condition not in CONDITION_CHOICES:
-        raise ValueError("Unknown condition.")
+        raise ValueError(_("Unknown condition."))
 
     card = db.session.get(Card, card_id) if card_id else None
     if card is None:
-        raise LookupError("Card not found.")
+        raise LookupError(_("Card not found."))
 
     existing = db.session.scalar(
         sa.select(PlayerCollectionCard).where(
@@ -513,10 +514,10 @@ def remove_collection_entry(player_id: int, entry_id: int, amount: str) -> int:
     belongs to another player, and ValueError for an unknown amount.
     """
     if amount not in (REMOVE_ONE, REMOVE_ALL):
-        raise ValueError("Amount must be 'one' or 'all'.")
+        raise ValueError(_("Amount must be 'one' or 'all'."))
     entry = db.session.get(PlayerCollectionCard, entry_id)
     if entry is None:
-        raise LookupError("Collection entry not found.")
+        raise LookupError(_("Collection entry not found."))
     if entry.player_id != player_id:
         raise PermissionError("Not your collection entry.")
 
@@ -993,13 +994,13 @@ def get_collection_statuses(player_id: int) -> dict[tuple, str]:
 # a card appears in (e.g. the collection-page card popup). Mirrors the status
 # vocabulary used on the deck overview.
 DECK_STATUS_LABELS = {
-    DECK_STATUS_IN_DECK_OK: "In deck (physical)",
-    DECK_STATUS_IN_DECK_FAULTY: "In deck (copy missing)",
-    DECK_STATUS_PROXY: "Proxy",
-    DECK_STATUS_AVAILABLE: "Available",
-    DECK_STATUS_OWNED_NO_COPY: "No free copy",
-    DECK_STATUS_OWNED_OTHER: "Owned (other printing)",
-    DECK_STATUS_NOT_OWNED: "Not owned",
+    DECK_STATUS_IN_DECK_OK: _l("In deck (physical)"),
+    DECK_STATUS_IN_DECK_FAULTY: _l("In deck (copy missing)"),
+    DECK_STATUS_PROXY: _l("Proxy"),
+    DECK_STATUS_AVAILABLE: _l("Available"),
+    DECK_STATUS_OWNED_NO_COPY: _l("No free copy"),
+    DECK_STATUS_OWNED_OTHER: _l("Owned (other printing)"),
+    DECK_STATUS_NOT_OWNED: _l("Not owned"),
 }
 
 
@@ -1079,7 +1080,7 @@ def get_decks_containing_card(player_id: int, oracle_id: str) -> list[dict]:
             "count": count or 1,
             "physical_status": phys_status,
             "status": status,
-            "status_label": DECK_STATUS_LABELS.get(status, status),
+            "status_label": str(DECK_STATUS_LABELS.get(status, status)),
             "finish": finish,
             "language": language,
             "same_printing": False,  # caller fills this against the clicked card

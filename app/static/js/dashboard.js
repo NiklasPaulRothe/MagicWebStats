@@ -24,7 +24,7 @@
                 legend: { display: false },
                 title: { 
                     display: true, 
-                    text: 'Likelihood of Appearance (%)',
+                    text: t('Likelihood of Appearance (%)'),
                     color: '#f4c430',
                     font: { size: 16, weight: 'bold' }
                 },
@@ -57,7 +57,7 @@
         data: {
             labels: labels,
             datasets: [{
-                label: 'Average per Table',
+                label: t('Average per Table'),
                 data: colorUsage.map(c => c.average),
                 backgroundColor: '#f4c430',
                 borderColor: '#f4c430',
@@ -73,7 +73,7 @@
                 legend: { display: false },
                 title: { 
                     display: true, 
-                    text: 'Average Decks per Table',
+                    text: t('Average Decks per Table'),
                     color: '#f4c430',
                     font: { size: 16, weight: 'bold' }
                 },
@@ -106,7 +106,7 @@
         data: {
             labels: labels,
             datasets: [{
-                label: 'Deck Usage (%)',
+                label: t('Deck Usage (%)'),
                 data: colorUsage.map(c => c.deck_percentage),
                 backgroundColor: '#f4c430'
             }]
@@ -119,7 +119,7 @@
                 legend: { display: false },
                 title: { 
                     display: true, 
-                    text: 'Decks Using Color (%)',
+                    text: t('Decks Using Color (%)'),
                     color: '#f4c430',
                     font: { size: 16, weight: 'bold' }
                 },
@@ -155,7 +155,7 @@
         data: {
             labels: turnData.map(d => d.turn),
             datasets: [{
-                label: 'Games per Turn Count',
+                label: t('Games per Turn Count'),
                 data: turnData.map(d => d.count),
                 backgroundColor: '#f4c430',
                 borderColor: '#f4c430',
@@ -173,7 +173,7 @@
                 legend: { display: false },
                 title: { 
                     display: true, 
-                    text: 'Games by Turn Count',
+                    text: t('Games by Turn Count'),
                     color: '#f4c430',
                     font: { size: 14, weight: 'bold' },
                     padding: {
@@ -193,7 +193,7 @@
                 x: { 
                     title: { 
                         display: true, 
-                        text: 'Turn Count',
+                        text: t('Turn Count'),
                         color: '#f4c430',
                         font: { size: 12 }
                     },
@@ -204,7 +204,7 @@
                     beginAtZero: true,
                     title: { 
                         display: true, 
-                        text: 'Number of Games',
+                        text: t('Number of Games'),
                         color: '#f4c430',
                         font: { size: 12 }
                     },
@@ -229,7 +229,7 @@
         data: {
             labels: koturnData.map(d => d.turn),
             datasets: [{
-                label: 'Turn of First Ko',
+                label: t('Turn of First Ko'),
                 data: koturnData.map(d => d.count),
                 backgroundColor: '#f4c430',
                 borderColor: '#f4c430',
@@ -247,7 +247,7 @@
                 legend: { display: false },
                 title: { 
                     display: true, 
-                    text: 'Turn of First KO',
+                    text: t('Turn of First KO'),
                     color: '#f4c430',
                     font: { size: 14, weight: 'bold' },
                     padding: {
@@ -267,7 +267,7 @@
                 x: { 
                     title: { 
                         display: true, 
-                        text: 'KO Turn Count',
+                        text: t('KO Turn Count'),
                         color: '#f4c430',
                         font: { size: 12 }
                     },
@@ -278,7 +278,7 @@
                     beginAtZero: true,
                     title: { 
                         display: true, 
-                        text: 'Number of Games',
+                        text: t('Number of Games'),
                         color: '#f4c430',
                         font: { size: 12 }
                     },
@@ -384,7 +384,7 @@
                 },
                 title: {
                     display: true,
-                    text: 'Final Blow Distribution',
+                    text: t('Final Blow Distribution'),
                     color: '#f4c430',
                     font: { 
                         weight: 'bold', 
@@ -489,7 +489,7 @@
                 },
                 title: {
                     display: true,
-                    text: 'First KO Distribution',
+                    text: t('First KO Distribution'),
                     color: '#f4c430',
                     font: { 
                         weight: 'bold', 

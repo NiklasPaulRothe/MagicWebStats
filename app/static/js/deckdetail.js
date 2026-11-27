@@ -41,9 +41,10 @@
             const open = btn.getAttribute('aria-expanded') !== 'true';
             row.hidden = !open;
             btn.setAttribute('aria-expanded', String(open));
-            btn.title = open ? 'Hide personal details' : 'Show personal details';
+            btn.title = open ? t('Hide personal details') : t('Show personal details');
             const label = btn.querySelector('.sr-only');
-            if (label) label.textContent = label.textContent.replace(open ? /^Show/ : /^Hide/, open ? 'Hide' : 'Show');
+            if (label) label.textContent = t(open ? 'Hide personal details for %(date)s' : 'Show personal details for %(date)s',
+                {date: btn.getAttribute('data-date') || ''});
         });
     });
 
@@ -98,7 +99,7 @@
 
     function updatePerf(data) {
         if (data.empty) {
-            if (perfInfo) perfInfo.textContent = data.message || 'No data';
+            if (perfInfo) perfInfo.textContent = data.message || t('No data');
             return;
         }
         if (perfInfo) perfInfo.textContent = '';
@@ -122,7 +123,7 @@
 
     function updateAvg(data) {
         if (data.empty) {
-            if (avgInfo) avgInfo.textContent = data.message || 'No data';
+            if (avgInfo) avgInfo.textContent = data.message || t('No data');
             return;
         }
         if (avgInfo) avgInfo.textContent = `(${data.games_count} games)`;
@@ -141,7 +142,7 @@
             apply(await resp.json());
         } catch (e) {
             console.error(`Failed to load ${kind}:`, e);
-            if (infoEl) infoEl.textContent = 'Error';
+            if (infoEl) infoEl.textContent = t('Error');
         }
     }
 
@@ -249,7 +250,7 @@
         })
             .then(async (r) => {
                 const data = await r.json().catch(() => ({}));
-                if (!r.ok || !data.ok) throw new Error(data.message || 'Update failed');
+                if (!r.ok || !data.ok) throw new Error(data.message || t('Update failed'));
                 const accepted = data.achieved ?? desired;
                 checks.forEach((c, idx) => { c.checked = idx < accepted; });
             })

@@ -261,7 +261,7 @@
             reloadBtn.disabled = true;
             var prev = reloadBtn.textContent;
             reloadBtn.textContent = 'Reloading…';
-            if (note) { note.textContent = 'Fetching the latest card list from the deck link…'; }
+            if (note) { note.textContent = t('Fetching the latest card list from the deck link…'); }
             var meta = document.querySelector('meta[name="csrf-token"]');
             fetch('/decks/' + encodeURIComponent(deckId) + '/reload', {
                 method: 'POST',
@@ -278,9 +278,9 @@
                 var ctype = resp.headers.get('content-type') || '';
                 if (ctype.indexOf('application/json') === -1) {
                     if (resp.status === 401 || resp.status === 403) {
-                        throw new Error('Your session expired or you are not allowed to reload this deck. Reload the page and sign in again.');
+                        throw new Error(t('Your session expired or you are not allowed to reload this deck. Reload the page and sign in again.'));
                     }
-                    throw new Error('The server returned an unexpected response (HTTP ' + resp.status + '). The deck was not reloaded.');
+                    throw new Error(t('The server returned an unexpected response (HTTP %(status)s). The deck was not reloaded.', {status: resp.status}));
                 }
                 return resp.json().then(function (data) {
                     if (!resp.ok || !data.ok) {

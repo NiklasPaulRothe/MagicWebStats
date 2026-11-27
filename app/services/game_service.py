@@ -14,6 +14,7 @@ from sqlalchemy import literal
 from app import db
 from app.models import Deck, Game, Participant, Player
 from app.services.audit import write_audit_log
+from app.i18n import _
 
 
 @dataclass
@@ -61,7 +62,7 @@ def resolve_player_id(name: str) -> int:
         sa.select(Player.id).where(Player.name == name)
     )
     if player_id is None:
-        raise ValueError(f"Player '{name}' not found")
+        raise ValueError(_("Player '%(name)s' not found", name=name))
     return player_id
 
 
@@ -94,8 +95,8 @@ def resolve_deck_id(deck_display_name: str, owner_name: str) -> int:
     ).all()
     if not candidates:
         raise ValueError(
-            f"Deck not found for display name '{deck_display_name}' "
-            f"with owner '{owner_name}'"
+            _("Deck not found for display name '%(deck)s' with owner '%(owner)s'",
+              deck=deck_display_name, owner=owner_name)
         )
     # The forms submit "Name (Commander)". Prefer that exact match; otherwise
     # take the LONGEST contained name, so a deck whose name is part of another

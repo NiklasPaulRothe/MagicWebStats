@@ -205,7 +205,7 @@
     function submitFolder() {
         var name = (nameInput && nameInput.value || '').trim();
         if (!name) {
-            showDialogError('Please enter a folder name.');
+            showDialogError(t('Please enter a folder name.'));
             return;
         }
         var url = main.getAttribute('data-create-folder-url') || '/decks/folders';
@@ -216,7 +216,7 @@
                 window.location.reload();
             })
             .catch(function (err) {
-                showDialogError(err.message || 'Could not create folder.');
+                showDialogError(err.message || t('Could not create folder.'));
             });
     }
 
@@ -288,7 +288,7 @@
             icon.textContent = tile.classList.contains('folder-up') ? '\u21A9' : '\uD83D\uDCC1';
             var label = document.createElement('span');
             label.className = 'item-menu-label';
-            label.textContent = tile.getAttribute('data-folder-name') || 'Folder';
+            label.textContent = tile.getAttribute('data-folder-name') || t('Folder');
             btn.appendChild(icon);
             btn.appendChild(label);
             targetsBox.appendChild(btn);
@@ -297,7 +297,7 @@
         if (!count) {
             var none = document.createElement('p');
             none.className = 'item-menu-empty';
-            none.textContent = 'No other folders on this page.';
+            none.textContent = t('No other folders on this page.');
             targetsBox.appendChild(none);
         }
     }

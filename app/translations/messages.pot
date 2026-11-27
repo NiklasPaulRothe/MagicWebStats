@@ -1,0 +1,2826 @@
+# Translations template for PROJECT.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the PROJECT project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PROJECT VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-11-27 21:37+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: app/i18n.py:37
+msgid "Could not load data."
+msgstr ""
+
+#: app/collection/routes.py:244 app/decks/routes.py:399
+#: app/decks/routes.py:1017 app/decks/routes.py:1124 app/decks/routes.py:1183
+#: app/decks/routes.py:1416 app/decks/routes.py:1449 app/i18n.py:38
+msgid "Not allowed."
+msgstr ""
+
+#: app/i18n.py:39
+msgid "Saving failed."
+msgstr ""
+
+#: app/i18n.py:40
+msgid "Error while saving."
+msgstr ""
+
+#: app/i18n.py:41
+msgid "Deleting failed."
+msgstr ""
+
+#: app/i18n.py:42
+msgid "Error while deleting."
+msgstr ""
+
+#: app/i18n.py:43
+msgid "Delete this achievement?"
+msgstr ""
+
+#: app/i18n.py:44 app/templates/decks/show.html:209
+msgid "No achievements yet."
+msgstr ""
+
+#: app/i18n.py:45 app/templates/decks/show.html:191
+msgid "Delete achievement"
+msgstr ""
+
+#: app/i18n.py:46 app/templates/decks/show.html:199
+msgid "achieved"
+msgstr ""
+
+#: app/i18n.py:47 app/templates/decks/show.html:199
+msgid "open"
+msgstr ""
+
+#: app/i18n.py:48
+msgid "This card is not in any of your decks."
+msgstr ""
+
+#: app/i18n.py:49
+msgid "This deck uses a different printing"
+msgstr ""
+
+#: app/i18n.py:50
+msgid "Card not found"
+msgstr ""
+
+#: app/i18n.py:51
+msgid "Could not load card"
+msgstr ""
+
+#: app/i18n.py:52
+msgid "No printings available."
+msgstr ""
+
+#: app/i18n.py:53
+msgid "Loading printings…"
+msgstr ""
+
+#: app/i18n.py:54
+msgid "Could not load printings"
+msgstr ""
+
+#: app/i18n.py:55
+msgid "Could not change printing"
+msgstr ""
+
+#: app/i18n.py:56
+msgid "Please enter a card name."
+msgstr ""
+
+#: app/i18n.py:57
+msgid "Could not load printings."
+msgstr ""
+
+#: app/i18n.py:58
+#, python-format
+msgid "Choose the printing of %(name)s (%(count)s)"
+msgstr ""
+
+#: app/i18n.py:59 app/services/collection_service.py:459
+#, python-format
+msgid "Amount must be a whole number between 1 and %(max)s."
+msgstr ""
+
+#: app/collection/routes.py:206 app/i18n.py:60
+msgid "The card could not be added."
+msgstr ""
+
+#: app/i18n.py:61
+#, python-format
+msgid "Replace your whole collection (%(total)s cards) with this file?"
+msgstr ""
+
+#: app/i18n.py:62
+msgid "Choose \"Add to collection\" to keep your current cards."
+msgstr ""
+
+#: app/i18n.py:63 app/templates/decks/_stack_board.html:8
+msgid "In deck — a real copy is allocated"
+msgstr ""
+
+#: app/i18n.py:64 app/templates/decks/_stack_board.html:9
+msgid "In deck — not enough matching copies in your collection"
+msgstr ""
+
+#: app/decks/routes.py:621 app/i18n.py:65
+#: app/services/collection_service.py:999
+#: app/templates/decks/_stack_board.html:10
+#: app/templates/decks/overview.html:318
+msgid "Proxy"
+msgstr ""
+
+#: app/i18n.py:66 app/templates/decks/_stack_board.html:11
+msgid "Available — you own a free matching copy"
+msgstr ""
+
+#: app/i18n.py:67 app/templates/decks/_stack_board.html:12
+msgid "Owned, but every matching copy is used in a deck"
+msgstr ""
+
+#: app/i18n.py:68 app/templates/decks/_stack_board.html:13
+msgid "Owned in a different printing"
+msgstr ""
+
+#: app/decks/routes.py:625 app/i18n.py:69
+#: app/services/collection_service.py:1003
+#: app/templates/decks/_stack_board.html:14
+msgid "Not owned"
+msgstr ""
+
+#: app/i18n.py:70
+#, python-format
+msgid "Remove whole stack (×%(count)s)"
+msgstr ""
+
+#: app/i18n.py:71 app/templates/collection/collection.html:375
+msgid "Remove whole stack"
+msgstr ""
+
+#: app/i18n.py:72
+#, python-format
+msgid "Remove all %(count)s copies of this stack from your collection?"
+msgstr ""
+
+#: app/i18n.py:73
+#, python-format
+msgid "Unexpected server response (HTTP %(status)s)."
+msgstr ""
+
+#: app/i18n.py:74
+msgid "Likelihood of Appearance (%)"
+msgstr ""
+
+#: app/i18n.py:75
+msgid "Average per Table"
+msgstr ""
+
+#: app/i18n.py:76
+msgid "Average Decks per Table"
+msgstr ""
+
+#: app/i18n.py:77
+msgid "Deck Usage (%)"
+msgstr ""
+
+#: app/i18n.py:78
+msgid "Decks Using Color (%)"
+msgstr ""
+
+#: app/i18n.py:79
+msgid "Games per Turn Count"
+msgstr ""
+
+#: app/i18n.py:80
+msgid "Games by Turn Count"
+msgstr ""
+
+#: app/i18n.py:81
+msgid "Turn Count"
+msgstr ""
+
+#: app/i18n.py:82
+msgid "Number of Games"
+msgstr ""
+
+#: app/i18n.py:83
+msgid "Turn of First Ko"
+msgstr ""
+
+#: app/i18n.py:84
+msgid "Turn of First KO"
+msgstr ""
+
+#: app/i18n.py:85
+msgid "KO Turn Count"
+msgstr ""
+
+#: app/i18n.py:86
+msgid "Final Blow Distribution"
+msgstr ""
+
+#: app/i18n.py:87
+msgid "First KO Distribution"
+msgstr ""
+
+#: app/i18n.py:88
+msgid "Please enter a folder name."
+msgstr ""
+
+#: app/i18n.py:89
+msgid "Could not create folder."
+msgstr ""
+
+#: app/i18n.py:90
+msgid "Folder"
+msgstr ""
+
+#: app/i18n.py:91
+msgid "No other folders on this page."
+msgstr ""
+
+#: app/i18n.py:92
+msgid "Hide personal details"
+msgstr ""
+
+#: app/i18n.py:93 app/templates/decks/show.html:308
+msgid "Show personal details"
+msgstr ""
+
+#: app/i18n.py:94
+#, python-format
+msgid "Hide personal details for %(date)s"
+msgstr ""
+
+#: app/i18n.py:95 app/templates/decks/show.html:309
+#, python-format
+msgid "Show personal details for %(date)s"
+msgstr ""
+
+#: app/i18n.py:96
+msgid "No data"
+msgstr ""
+
+#: app/i18n.py:97
+msgid "Error"
+msgstr ""
+
+#: app/i18n.py:98
+msgid "Update failed"
+msgstr ""
+
+#: app/i18n.py:99
+msgid "Deselect All"
+msgstr ""
+
+#: app/i18n.py:100
+msgid "Select All"
+msgstr ""
+
+#: app/i18n.py:101
+#, python-format
+msgid "Showing %(shown)s of %(total)s decks (page %(page)s of %(pages)s)"
+msgstr ""
+
+#: app/i18n.py:102
+msgid "— no decks —"
+msgstr ""
+
+#: app/i18n.py:103
+msgid "No archived decks"
+msgstr ""
+
+#: app/i18n.py:104
+msgid "No active decks"
+msgstr ""
+
+#: app/i18n.py:105
+#, python-format
+msgid "%(num)s archived deck"
+msgstr ""
+
+#: app/i18n.py:106
+#, python-format
+msgid "%(num)s archived decks"
+msgstr ""
+
+#: app/i18n.py:107
+#, python-format
+msgid "%(num)s active deck"
+msgstr ""
+
+#: app/i18n.py:108
+#, python-format
+msgid "%(num)s active decks"
+msgstr ""
+
+#: app/i18n.py:109 app/templates/index.html:207 app/templates/profile.html:536
+#: app/templates/profile.html:546 app/templates/profile.html:618
+#, python-format
+msgid "%(num)s game"
+msgid_plural "%(num)s games"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/i18n.py:110
+#, python-format
+msgid "%(num)s games"
+msgstr ""
+
+#: app/i18n.py:111
+#, python-format
+msgid "%(num)s win"
+msgstr ""
+
+#: app/i18n.py:112
+#, python-format
+msgid "%(num)s wins"
+msgstr ""
+
+#: app/i18n.py:113
+#, python-format
+msgid "%(rate)s% winrate"
+msgstr ""
+
+#: app/i18n.py:114
+#, python-format
+msgid "last game %(date)s"
+msgstr ""
+
+#: app/i18n.py:115 app/templates/decks/overview.html:20
+#: app/templates/decks/overview.html:75
+msgid "Edit deck"
+msgstr ""
+
+#: app/i18n.py:116
+#, python-format
+msgid "Edit %(name)s"
+msgstr ""
+
+#: app/i18n.py:117
+#, python-format
+msgid "%(share)s of games"
+msgstr ""
+
+#: app/i18n.py:118
+#, python-format
+msgid "Last played %(date)s"
+msgstr ""
+
+#: app/i18n.py:119
+msgid "Not played yet"
+msgstr ""
+
+#: app/i18n.py:120
+msgid "No decks match your search."
+msgstr ""
+
+#: app/i18n.py:121
+msgid "No archived decks."
+msgstr ""
+
+#: app/i18n.py:122
+msgid "No active decks yet."
+msgstr ""
+
+#: app/api/routes.py:87 app/api/routes.py:91 app/api/routes.py:124
+msgid "Name is required"
+msgstr ""
+
+#: app/api/routes.py:96
+msgid "A player with this name already exists."
+msgstr ""
+
+#: app/api/routes.py:113
+msgid "Request body is required"
+msgstr ""
+
+#: app/api/routes.py:126
+msgid "Commander is required"
+msgstr ""
+
+#: app/api/routes.py:128
+msgid "Player is required"
+msgstr ""
+
+#: app/api/routes.py:130
+msgid "Color Identity is required"
+msgstr ""
+
+#: app/api/routes.py:135 app/decks/forms.py:29 app/stats/forms.py:37
+msgid "A deck with this name already exists."
+msgstr ""
+
+#: app/api/routes.py:140
+msgid "The commander does not exist in the database."
+msgstr ""
+
+#: app/api/routes.py:145
+msgid "Player does not exist."
+msgstr ""
+
+#: app/api/routes.py:150
+msgid "Color identity does not exist."
+msgstr ""
+
+#: app/api/routes.py:192 app/api/routes.py:312 app/decks/routes.py:129
+msgid "Deck not found"
+msgstr ""
+
+#: app/api/routes.py:215 app/api/routes.py:340
+msgid "No games found for this filter"
+msgstr ""
+
+#: app/auth/routes.py:30
+msgid "Invalid username or password"
+msgstr ""
+
+#: app/auth/routes.py:33
+msgid "Account is not activated"
+msgstr ""
+
+#: app/auth/routes.py:60
+msgid "Congratulations, you are now a registered user!"
+msgstr ""
+
+#: app/auth/routes.py:113
+#, python-format
+msgid "Unknown role: %(role)r."
+msgstr ""
+
+#: app/auth/routes.py:118
+#, python-format
+msgid "%(username)s is already %(role)s."
+msgstr ""
+
+#: app/auth/routes.py:127
+msgid "Cannot remove the last admin — promote another admin first."
+msgstr ""
+
+#: app/auth/routes.py:136
+#, python-format
+msgid "%(username)s is now %(role)s."
+msgstr ""
+
+#: app/auth/routes.py:163
+msgid "Invalid player selection."
+msgstr ""
+
+#: app/auth/routes.py:168
+msgid "That player does not exist."
+msgstr ""
+
+#: app/auth/routes.py:180
+#, python-format
+msgid ""
+"Player \"%(player)s\" is already linked to %(username)s. Unassign it "
+"there first."
+msgstr ""
+
+#: app/auth/routes.py:188
+msgid "No change to the linked player."
+msgstr ""
+
+#: app/auth/routes.py:193 app/templates/auth/manage_roles.html:58
+msgid "(none)"
+msgstr ""
+
+#: app/auth/routes.py:203
+#, python-format
+msgid "%(username)s is now linked to %(player)s."
+msgstr ""
+
+#: app/collection/routes.py:82
+msgid "Unknown import mode."
+msgstr ""
+
+#: app/collection/routes.py:86
+msgid ""
+"Your account is not linked to a player, so a collection cannot be "
+"imported."
+msgstr ""
+
+#: app/collection/routes.py:92
+msgid "Please choose a CSV file to import."
+msgstr ""
+
+#: app/collection/routes.py:96
+msgid "The collection import expects a .csv file."
+msgstr ""
+
+#: app/collection/routes.py:101
+msgid "That file is too large (limit 10 MB)."
+msgstr ""
+
+#: app/collection/routes.py:108
+msgid "The file could not be read as UTF-8 text."
+msgstr ""
+
+#: app/collection/routes.py:123
+msgid "The collection import failed. No changes were saved."
+msgstr ""
+
+#: app/collection/routes.py:128
+#, python-format
+msgid "Added %(n)s card entry (%(total)s cards total)."
+msgid_plural "Added %(n)s card entries (%(total)s cards total)."
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/collection/routes.py:134
+#, python-format
+msgid "Imported %(n)s card entry (%(total)s cards total)."
+msgid_plural "Imported %(n)s card entries (%(total)s cards total)."
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/collection/routes.py:147
+#, python-format
+msgid "(+%(n)s more)"
+msgstr ""
+
+#: app/collection/routes.py:151
+#, python-format
+msgid ""
+"%(n)s entry could not be matched to a known printing and was skipped: "
+"%(preview)s%(more)s."
+msgid_plural ""
+"%(n)s entries could not be matched to a known printing and were skipped: "
+"%(preview)s%(more)s."
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/collection/routes.py:172
+msgid "Card name is required."
+msgstr ""
+
+#: app/collection/routes.py:175
+#, python-format
+msgid "No card named \"%(name)s\" was found."
+msgstr ""
+
+#: app/collection/routes.py:185 app/collection/routes.py:230
+#: app/collection/routes.py:301 app/decks/routes.py:1374
+msgid "No player linked to this account."
+msgstr ""
+
+#: app/collection/routes.py:210
+#, python-format
+msgid "Added %(added)s× %(name)s (%(set)s, %(finish)s, %(language)s)."
+msgstr ""
+
+#: app/collection/routes.py:214
+#, python-format
+msgid ""
+"Added %(added)s× %(name)s (%(set)s, %(finish)s, %(language)s) — you now "
+"have %(total)s."
+msgstr ""
+
+#: app/collection/routes.py:251
+msgid "The card could not be removed."
+msgstr ""
+
+#: app/collection/routes.py:254
+#, python-format
+msgid "Removed 1× %(label)s — %(remaining)s left."
+msgstr ""
+
+#: app/collection/routes.py:256
+#, python-format
+msgid "Removed %(label)s from your collection."
+msgstr ""
+
+#: app/collection/routes.py:305 app/decks/routes.py:917 app/decks/routes.py:970
+#: app/services/collection_service.py:469
+msgid "Card not found."
+msgstr ""
+
+#: app/decks/forms.py:16 app/stats/forms.py:15 app/stats/forms.py:25
+#: app/templates/cards/show.html:17 app/templates/cards/show.html:40
+#: app/templates/decks.html:34 app/templates/decks/archive.html:11
+#: app/templates/stats/GameAdd.html:245 app/templates/stats/GameAdd.html:261
+msgid "Name"
+msgstr ""
+
+#: app/decks/forms.py:17
+msgid "Link"
+msgstr ""
+
+#: app/decks/forms.py:18
+msgid "Version Change Comment"
+msgstr ""
+
+#: app/decks/forms.py:19
+msgid "Change Deck"
+msgstr ""
+
+#: app/decks/forms.py:20
+msgid "Archive"
+msgstr ""
+
+#: app/decks/forms.py:21
+msgid "Deck Changed"
+msgstr ""
+
+#: app/decks/forms.py:22
+msgid "Deck Patched"
+msgstr ""
+
+#: app/decks/forms.py:23
+msgid "Deck Reworked"
+msgstr ""
+
+#: app/decks/routes.py:50
+msgid "You are not allowed to edit this deck."
+msgstr ""
+
+#: app/decks/routes.py:72
+#, python-format
+msgid "Deck \"%(name)s\" was archived."
+msgstr ""
+
+#: app/decks/routes.py:82 app/decks/routes.py:90 app/decks/routes.py:98
+#, python-format
+msgid "Deck version updated to %(version)s."
+msgstr ""
+
+#: app/decks/routes.py:110
+msgid "Cards for this deck could not be loaded correctly."
+msgstr ""
+
+#: app/decks/routes.py:149
+msgid "Could not update the image."
+msgstr ""
+
+#: app/decks/routes.py:154
+msgid "Commander image updated."
+msgstr ""
+
+#: app/decks/routes.py:231
+msgid "An error occurred while loading the game history."
+msgstr ""
+
+#: app/decks/routes.py:427
+msgid "Deck name and title are required."
+msgstr ""
+
+#: app/decks/routes.py:492
+#, python-format
+msgid "\"%(name)s\" is active again."
+msgstr ""
+
+#: app/decks/routes.py:619 app/templates/decks/overview.html:317
+msgid "In deck"
+msgstr ""
+
+#: app/decks/routes.py:620
+msgid "In deck (not enough copies)"
+msgstr ""
+
+#: app/decks/routes.py:622 app/services/collection_service.py:1000
+msgid "Available"
+msgstr ""
+
+#: app/decks/routes.py:623
+msgid "Owned (no free copy)"
+msgstr ""
+
+#: app/decks/routes.py:624 app/services/collection_service.py:1002
+msgid "Owned (other printing)"
+msgstr ""
+
+#: app/decks/routes.py:1022
+msgid "printing_id is required."
+msgstr ""
+
+#: app/decks/routes.py:1032
+msgid "Card is not in this deck."
+msgstr ""
+
+#: app/decks/routes.py:1037 app/decks/routes.py:1110
+msgid "Chosen printing not found."
+msgstr ""
+
+#: app/decks/routes.py:1045 app/decks/routes.py:1113
+msgid "Printing does not match the card."
+msgstr ""
+
+#: app/decks/routes.py:1095
+msgid "Invalid status."
+msgstr ""
+
+#: app/decks/routes.py:1126
+msgid "Not found."
+msgstr ""
+
+#: app/decks/routes.py:1188 app/templates/decks/overview.html:107
+msgid "This deck has no source link to reload from."
+msgstr ""
+
+#: app/decks/routes.py:1216
+#, python-format
+msgid "Unsupported deck source: %(source)s."
+msgstr ""
+
+#: app/decks/routes.py:1223
+msgid "Could not load the deck from its link. Nothing was changed."
+msgstr ""
+
+#: app/decks/routes.py:1381
+msgid "Folder name is required."
+msgstr ""
+
+#: app/decks/routes.py:1383
+msgid "Folder name is too long."
+msgstr ""
+
+#: app/decks/routes.py:1388
+msgid "Parent folder not found."
+msgstr ""
+
+#: app/decks/routes.py:1414
+msgid "Deck not found."
+msgstr ""
+
+#: app/decks/routes.py:1424 app/decks/routes.py:1461
+msgid "Target folder not found."
+msgstr ""
+
+#: app/decks/routes.py:1447
+msgid "Folder not found."
+msgstr ""
+
+#: app/decks/routes.py:1456
+msgid "Invalid target folder."
+msgstr ""
+
+#: app/decks/routes.py:1458
+msgid "A folder cannot be moved into itself."
+msgstr ""
+
+#: app/decks/routes.py:1467
+msgid "A folder cannot be moved into its own subfolder."
+msgstr ""
+
+#: app/services/collection_service.py:261
+#, python-format
+msgid "ManaBox CSV is missing required column(s): %(columns)s"
+msgstr ""
+
+#: app/services/collection_service.py:268
+#, python-format
+msgid "CSV is missing required column(s): %(columns)s"
+msgstr ""
+
+#: app/services/collection_service.py:461
+msgid "Unknown finish."
+msgstr ""
+
+#: app/services/collection_service.py:463
+msgid "Unknown language."
+msgstr ""
+
+#: app/services/collection_service.py:465
+msgid "Unknown condition."
+msgstr ""
+
+#: app/services/collection_service.py:517
+msgid "Amount must be 'one' or 'all'."
+msgstr ""
+
+#: app/services/collection_service.py:520
+msgid "Collection entry not found."
+msgstr ""
+
+#: app/services/collection_service.py:997
+msgid "In deck (physical)"
+msgstr ""
+
+#: app/services/collection_service.py:998
+msgid "In deck (copy missing)"
+msgstr ""
+
+#: app/services/collection_service.py:1001
+msgid "No free copy"
+msgstr ""
+
+#: app/services/game_service.py:65
+#, python-format
+msgid "Player '%(name)s' not found"
+msgstr ""
+
+#: app/services/game_service.py:98
+#, python-format
+msgid "Deck not found for display name '%(deck)s' with owner '%(owner)s'"
+msgstr ""
+
+#: app/stats/forms.py:16 app/templates/stats/GameAdd.html:243
+#: app/templates/stats/PlayerAdd.html:4 app/templates/stats/game_hub.html:11
+msgid "Add Player"
+msgstr ""
+
+#: app/stats/forms.py:22
+msgid "A user with this name already exists."
+msgstr ""
+
+#: app/stats/forms.py:26 app/templates/cards/show.html:18
+#: app/templates/decks/archive.html:12 app/templates/decks/show.html:110
+#: app/templates/decks/show.html:114 app/templates/index.html:251
+#: app/templates/stats/GameAdd.html:265
+#: app/templates/stats/color_identity_detail.html:57
+#: app/templates/stats/deckstats.html:50
+msgid "Commander"
+msgstr ""
+
+#: app/stats/forms.py:27 app/stats/forms.py:46 app/templates/cards/show.html:19
+#: app/templates/stats/GameAdd.html:273
+#: app/templates/stats/color_identity_detail.html:58
+#: app/templates/stats/deckstats.html:41 app/templates/stats/game_edit.html:17
+#: app/templates/stats/playerstats.html:30
+msgid "Player"
+msgstr ""
+
+#: app/stats/forms.py:28 app/templates/stats/GameAdd.html:277
+msgid "Color Identity"
+msgstr ""
+
+#: app/stats/forms.py:29 app/stats/forms.py:77 app/stats/forms.py:140
+msgid "Cedh"
+msgstr ""
+
+#: app/stats/forms.py:30
+msgid "Partner"
+msgstr ""
+
+#: app/stats/forms.py:31 app/templates/stats/DeckAdd.html:99
+#: app/templates/stats/GameAdd.html:259 app/templates/stats/game_hub.html:12
+msgid "Add Deck"
+msgstr ""
+
+#: app/stats/forms.py:42
+msgid "The commander does not exist."
+msgstr ""
+
+#: app/stats/forms.py:47 app/stats/forms.py:101
+#: app/templates/stats/color_identity_detail.html:56
+#: app/templates/stats/deckstats.html:39
+msgid "Deck"
+msgstr ""
+
+#: app/stats/forms.py:48 app/stats/forms.py:100
+msgid "Seat"
+msgstr ""
+
+#: app/stats/forms.py:49 app/stats/forms.py:102
+msgid "Borrowed"
+msgstr ""
+
+#: app/stats/forms.py:50 app/stats/forms.py:103
+msgid "Borrowed from"
+msgstr ""
+
+#: app/stats/forms.py:51 app/stats/forms.py:104
+msgid "Early Fast Mana"
+msgstr ""
+
+#: app/stats/forms.py:52 app/stats/forms.py:105
+msgid "Removal Played"
+msgstr ""
+
+#: app/stats/forms.py:53 app/stats/forms.py:106
+msgid "Targeted by Removal"
+msgstr ""
+
+#: app/stats/forms.py:54 app/stats/forms.py:107
+msgid "Protection Played"
+msgstr ""
+
+#: app/stats/forms.py:58 app/stats/forms.py:135
+#: app/templates/decks/show.html:273 app/templates/index.html:282
+#: app/templates/stats/game_hub.html:29
+msgid "Winner"
+msgstr ""
+
+#: app/stats/forms.py:59
+msgid "Seats not tracked"
+msgstr ""
+
+#: app/stats/forms.py:60 app/stats/forms.py:136
+#: app/templates/decks/show.html:274
+msgid "Turns"
+msgstr ""
+
+#: app/stats/forms.py:61 app/stats/forms.py:137
+msgid "Final Blow"
+msgstr ""
+
+#: app/stats/forms.py:62 app/stats/forms.py:138
+msgid "First KO in Turn"
+msgstr ""
+
+#: app/stats/forms.py:63 app/stats/forms.py:139
+msgid "First KO by"
+msgstr ""
+
+#: app/stats/forms.py:64 app/stats/forms.py:115
+msgid "Mulligan"
+msgstr ""
+
+#: app/stats/forms.py:65 app/stats/forms.py:116
+msgid "Lands found"
+msgstr ""
+
+#: app/stats/forms.py:66
+msgid "Total Lands"
+msgstr ""
+
+#: app/stats/forms.py:67 app/stats/forms.py:124
+#: app/templates/decks/version_history.html:32
+msgid "Comment"
+msgstr ""
+
+#: app/stats/forms.py:68 app/stats/forms.py:134
+#: app/templates/decks/show.html:269
+#: app/templates/decks/version_history.html:28
+#: app/templates/stats/game_hub.html:27
+msgid "Date"
+msgstr ""
+
+#: app/stats/forms.py:69 app/stats/forms.py:117
+msgid "Enough Mana"
+msgstr ""
+
+#: app/stats/forms.py:70 app/stats/forms.py:118
+msgid "Enough Options"
+msgstr ""
+
+#: app/stats/forms.py:71 app/stats/forms.py:119
+msgid "Deck Plan Executed"
+msgstr ""
+
+#: app/stats/forms.py:72 app/stats/forms.py:120
+msgid "Unanswered Threats"
+msgstr ""
+
+#: app/stats/forms.py:73 app/stats/forms.py:121
+msgid "Lockout/Loss Without Answer"
+msgstr ""
+
+#: app/stats/forms.py:74 app/stats/forms.py:122
+msgid "Self-Made Win"
+msgstr ""
+
+#: app/stats/forms.py:75 app/stats/forms.py:123
+msgid "Fun Moments"
+msgstr ""
+
+#: app/stats/forms.py:76
+msgid "Planechase"
+msgstr ""
+
+#: app/stats/forms.py:83
+msgid "Submit"
+msgstr ""
+
+#: app/stats/forms.py:86 app/templates/stats/GameAdd.html:84
+msgid "Add another player"
+msgstr ""
+
+#: app/stats/forms.py:89
+msgid "Remove last player"
+msgstr ""
+
+#: app/stats/forms.py:143
+msgid "Save Changes"
+msgstr ""
+
+#: app/stats/routes.py:133
+msgid "Game deleted successfully!"
+msgstr ""
+
+#: app/stats/routes.py:277
+msgid "Game updated successfully!"
+msgstr ""
+
+#: app/stats/routes.py:283
+#, python-format
+msgid "Player or deck not found: %(error)s Nothing was saved."
+msgstr ""
+
+#: app/stats/routes.py:287 app/stats/routes.py:574
+msgid "An error occurred."
+msgstr ""
+
+#: app/stats/routes.py:390
+msgid "Player added!"
+msgstr ""
+
+#: app/stats/routes.py:439
+msgid "Deck added!"
+msgstr ""
+
+#: app/stats/routes.py:564
+msgid "Game added successfully!"
+msgstr ""
+
+#: app/stats/routes.py:570
+msgid "Player or deck not found."
+msgstr ""
+
+#: app/templates/base.html:7
+msgid "Magic: The Gathering Stats"
+msgstr ""
+
+#: app/templates/base.html:16
+msgid "Skip to content"
+msgstr ""
+
+#: app/templates/base.html:26
+msgid "Open navigation menu"
+msgstr ""
+
+#: app/templates/base.html:30 app/templates/base.html:37
+msgid "MTG Stats"
+msgstr ""
+
+#: app/templates/base.html:34
+msgid "Main navigation"
+msgstr ""
+
+#: app/templates/base.html:40
+msgid "Collapse navigation"
+msgstr ""
+
+#: app/templates/base.html:48
+msgid "Main"
+msgstr ""
+
+#: app/templates/base.html:54
+msgid "Playgroup"
+msgstr ""
+
+#: app/templates/base.html:61 app/templates/decks.html:24
+#: app/templates/index.html:48 app/templates/stats/GameAdd.html:19
+#: app/templates/stats/game_edit.html:11
+msgid "Players"
+msgstr ""
+
+#: app/templates/base.html:68 app/templates/stats/deckstats.html:51
+msgid "Colors"
+msgstr ""
+
+#: app/templates/base.html:75 app/templates/decks/show.html:26
+#: app/templates/stats/color_identity_detail.html:44
+#: app/templates/stats/game_hub.html:28
+msgid "Decks"
+msgstr ""
+
+#: app/templates/base.html:84 app/templates/decks.html:24
+msgid "Yours"
+msgstr ""
+
+#: app/templates/base.html:90
+msgid "Profile"
+msgstr ""
+
+#: app/templates/base.html:97 app/templates/decks.html:25
+msgid "My Deck Stats"
+msgstr ""
+
+#: app/templates/base.html:104 app/templates/decks/my_decks.html:12
+msgid "My Decks"
+msgstr ""
+
+#: app/templates/base.html:111
+msgid "Collection"
+msgstr ""
+
+#: app/templates/base.html:121
+msgid "Manage"
+msgstr ""
+
+#: app/templates/base.html:127 app/templates/decks/archive.html:14
+#: app/templates/decks/show.html:121 app/templates/decks/show.html:254
+#: app/templates/index.html:252 app/templates/profile.html:401
+#: app/templates/profile.html:445
+#: app/templates/stats/color_identity_detail.html:59
+#: app/templates/stats/colorstats.html:19 app/templates/stats/deckstats.html:52
+#: app/templates/stats/playerstats.html:31
+msgid "Games"
+msgstr ""
+
+#: app/templates/base.html:134 app/templates/stats/GameAdd.html:9
+#: app/templates/stats/game_hub.html:13
+msgid "Add Game"
+msgstr ""
+
+#: app/templates/base.html:144
+msgid "Admin"
+msgstr ""
+
+#: app/templates/base.html:150
+msgid "Roles"
+msgstr ""
+
+#: app/templates/base.html:157 app/templates/stats/audit_log.html:6
+#: app/templates/stats/game_hub.html:15
+msgid "Audit Log"
+msgstr ""
+
+#: app/templates/base.html:163
+msgid "Recalc Elo"
+msgstr ""
+
+#: app/templates/base.html:175
+msgid "Log in"
+msgstr ""
+
+#: app/templates/base.html:183
+msgid "Log out"
+msgstr ""
+
+#: app/templates/base.html:191
+msgid "Close navigation menu"
+msgstr ""
+
+#: app/templates/base.html:211
+msgid "Magic: The Gathering Stats. All rights reserved."
+msgstr ""
+
+#: app/templates/decks.html:25
+#, python-format
+msgid "%(name)s's Deck Stats"
+msgstr ""
+
+#: app/templates/decks.html:26
+msgid "Loading&#8230;"
+msgstr ""
+
+#: app/templates/decks.html:30
+msgid "Sort by"
+msgstr ""
+
+#: app/templates/decks.html:32
+msgid "Most games"
+msgstr ""
+
+#: app/templates/decks.html:33 app/templates/decks/show.html:135
+msgid "Last played"
+msgstr ""
+
+#: app/templates/decks.html:35 app/templates/decks/show.html:125
+#: app/templates/decks/show.html:255 app/templates/index.html:254
+#: app/templates/profile.html:409 app/templates/profile.html:448
+#: app/templates/stats/colorstats.html:21 app/templates/stats/deckstats.html:55
+#: app/templates/stats/playerstats.html:33
+msgid "Winrate"
+msgstr ""
+
+#: app/templates/decks.html:36 app/templates/decks/show.html:147
+msgid "Avg win turn"
+msgstr ""
+
+#: app/templates/decks.html:38
+msgid "Search decks"
+msgstr ""
+
+#: app/templates/decks.html:40
+msgid "Search deck, commander or tag&#8230;"
+msgstr ""
+
+#: app/templates/decks.html:42
+msgid "Deck status"
+msgstr ""
+
+#: app/templates/decks.html:44
+msgid "Active"
+msgstr ""
+
+#: app/templates/decks.html:46
+msgid "Archived"
+msgstr ""
+
+#: app/templates/index.html:14
+msgid "Everything tracked in cEDH games"
+msgstr ""
+
+#: app/templates/index.html:14
+msgid "Everything the pod has tracked (casual, no cEDH)"
+msgstr ""
+
+#: app/templates/index.html:15
+msgid "&middot; all-time unless noted"
+msgstr ""
+
+#: app/templates/index.html:20
+msgid "Dashboard data set"
+msgstr ""
+
+#: app/templates/index.html:23
+msgid "Casual"
+msgstr ""
+
+#: app/templates/index.html:25 app/templates/stats/GameAdd.html:282
+msgid "cEDH"
+msgstr ""
+
+#: app/templates/index.html:32
+msgid "Games logged"
+msgstr ""
+
+#: app/templates/index.html:36
+msgid "This month"
+msgstr ""
+
+#: app/templates/index.html:40
+msgid "This year"
+msgstr ""
+
+#: app/templates/decks/show.html:146 app/templates/index.html:44
+msgid "Avg pod"
+msgstr ""
+
+#: app/templates/index.html:52
+msgid "Active decks"
+msgstr ""
+
+#: app/templates/index.html:60
+msgid "Game length (turns)"
+msgstr ""
+
+#: app/templates/index.html:61 app/templates/index.html:117
+#, python-format
+msgid "median %(median)s"
+msgstr ""
+
+#: app/templates/index.html:61 app/templates/index.html:117
+#, python-format
+msgid "avg %(avg)s"
+msgstr ""
+
+#: app/templates/index.html:73
+msgid "Distribution of game length in turns, count on the y-axis"
+msgstr ""
+
+#: app/templates/index.html:90
+msgid "No game-length data yet."
+msgstr ""
+
+#: app/templates/index.html:95
+msgid "How games end (final blow)"
+msgstr ""
+
+#: app/templates/index.html:106
+msgid "No finisher data recorded yet."
+msgstr ""
+
+#: app/templates/index.html:115
+msgid "First kill (turn)"
+msgstr ""
+
+#: app/templates/index.html:118
+#, python-format
+msgid "fastest T%(turn)s"
+msgstr ""
+
+#: app/templates/index.html:131
+msgid "Distribution of the first-kill turn, count on the y-axis"
+msgstr ""
+
+#: app/templates/index.html:148
+msgid "No first-kill data yet."
+msgstr ""
+
+#: app/templates/index.html:153
+msgid "Color at the table"
+msgstr ""
+
+#: app/templates/index.html:157
+#, python-format
+msgid "Appears in %% of games"
+msgstr ""
+
+#: app/templates/index.html:158
+msgid "Avg decks / table"
+msgstr ""
+
+#: app/templates/index.html:183
+msgid "Pod size split"
+msgstr ""
+
+#: app/templates/decks/show.html:252 app/templates/index.html:187
+#, python-format
+msgid "%(num)s players"
+msgstr ""
+
+#: app/templates/index.html:194
+msgid "No pod data yet."
+msgstr ""
+
+#: app/templates/index.html:201
+msgid "Turn-order win bias"
+msgstr ""
+
+#: app/templates/index.html:205 app/templates/index.html:210
+#, python-format
+msgid "win %% by seat"
+msgstr ""
+
+#: app/templates/index.html:205
+#, python-format
+msgid "%(size)s-player pods"
+msgstr ""
+
+#: app/templates/index.html:206
+#, python-format
+msgid "fair line = %(fair)s%%"
+msgstr ""
+
+#: app/templates/index.html:226
+#, python-format
+msgid "seat %(seat)s: %(winrate)s%% over %(games)s games"
+msgstr ""
+
+#: app/templates/index.html:237
+msgid "No fully-seated pods tracked yet."
+msgstr ""
+
+#: app/templates/index.html:243
+msgid "Commander winrate"
+msgstr ""
+
+#: app/templates/index.html:244
+msgid ""
+"cEDH games &middot; commanders with at least 4 games &middot; partner "
+"pairs count as one commander"
+msgstr ""
+
+#: app/templates/decks/archive.html:15 app/templates/decks/show.html:145
+#: app/templates/index.html:253 app/templates/profile.html:405
+#: app/templates/profile.html:446
+#: app/templates/stats/color_identity_detail.html:60
+#: app/templates/stats/colorstats.html:20 app/templates/stats/deckstats.html:53
+#: app/templates/stats/playerstats.html:32
+msgid "Wins"
+msgstr ""
+
+#: app/templates/index.html:271
+msgid "No commander has 4 or more cEDH games yet."
+msgstr ""
+
+#: app/templates/index.html:276 app/templates/stats/playerstats.html:38
+#: app/templates/stats/playerstats.html:39
+msgid "Removal"
+msgstr ""
+
+#: app/templates/index.html:276
+msgid "(avg per game)"
+msgstr ""
+
+#: app/templates/index.html:277
+#, python-format
+msgid "based on %(num)s game with removal data"
+msgid_plural "based on %(num)s games with removal data"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/templates/index.html:281
+msgid "All"
+msgstr ""
+
+#: app/templates/index.html:285
+msgid "Removal played"
+msgstr ""
+
+#: app/templates/index.html:290
+msgid "Targeted by removal"
+msgstr ""
+
+#: app/templates/profile.html:356
+#, python-format
+msgid "Account: %(name)s"
+msgstr ""
+
+#: app/templates/profile.html:359
+#, python-format
+msgid "Member since %(date)s"
+msgstr ""
+
+#: app/templates/profile.html:398
+msgid "Headline statistics"
+msgstr ""
+
+#: app/templates/profile.html:412
+#, python-format
+msgid "Seat %(seat)s"
+msgstr ""
+
+#: app/templates/profile.html:412
+msgid "Not enough Data"
+msgstr ""
+
+#: app/templates/profile.html:413
+msgid "Best Seat"
+msgstr ""
+
+#: app/templates/profile.html:421
+msgid "Favorite color"
+msgstr ""
+
+#: app/templates/profile.html:425
+msgid "Elo (Ø)"
+msgstr ""
+
+#: app/templates/profile.html:429
+msgid ""
+"No games yet &ndash; the statistics appear here once games have been "
+"recorded."
+msgstr ""
+
+#: app/templates/profile.html:438
+msgid "Head to head"
+msgstr ""
+
+#: app/templates/profile.html:439
+msgid "Head-to-Head"
+msgstr ""
+
+#: app/templates/profile.html:444
+msgid "Opponent"
+msgstr ""
+
+#: app/templates/profile.html:447
+msgid "Losses"
+msgstr ""
+
+#: app/templates/profile.html:464
+msgid "No opponents with at least 10 shared games yet."
+msgstr ""
+
+#: app/templates/profile.html:470 app/templates/profile.html:471
+msgid "Recent games"
+msgstr ""
+
+#: app/templates/profile.html:477
+msgid "Unknown deck"
+msgstr ""
+
+#: app/templates/profile.html:478
+msgid "Win"
+msgstr ""
+
+#: app/templates/profile.html:478
+msgid "Loss"
+msgstr ""
+
+#: app/templates/profile.html:480
+#, python-format
+msgid "Pod %(size)s"
+msgstr ""
+
+#: app/templates/profile.html:480 app/templates/profile.html:505
+#: app/templates/profile.html:509
+#, python-format
+msgid "%(num)s turn"
+msgid_plural "%(num)s turns"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/templates/profile.html:486
+msgid "No games recorded yet."
+msgstr ""
+
+#: app/templates/profile.html:491
+msgid "Finishers"
+msgstr ""
+
+#: app/templates/profile.html:492
+msgid "Finisher"
+msgstr ""
+
+#: app/templates/profile.html:496
+msgid "Most common finisher"
+msgstr ""
+
+#: app/templates/profile.html:500
+msgid "2nd most common finisher"
+msgstr ""
+
+#: app/templates/profile.html:504
+msgid "Fastest win"
+msgstr ""
+
+#: app/templates/profile.html:508
+msgid "Slowest win"
+msgstr ""
+
+#: app/templates/profile.html:512
+msgid "Avg. turns per win"
+msgstr ""
+
+#: app/templates/profile.html:516
+msgid "No finisher data available yet."
+msgstr ""
+
+#: app/templates/profile.html:522 app/templates/profile.html:523
+msgid "Deck highlights"
+msgstr ""
+
+#: app/templates/profile.html:531
+msgid "Signature Deck"
+msgstr ""
+
+#: app/templates/profile.html:536 app/templates/profile.html:546
+#, python-format
+msgid "%(rate)s%% winrate"
+msgstr ""
+
+#: app/templates/profile.html:541
+msgid "Best Performer"
+msgstr ""
+
+#: app/templates/profile.html:551
+msgid "Highest Rated"
+msgstr ""
+
+#: app/templates/profile.html:556
+#, python-format
+msgid "Elo %(elo)s"
+msgstr ""
+
+#: app/templates/profile.html:561
+msgid "No decks with enough games yet."
+msgstr ""
+
+#: app/templates/profile.html:566 app/templates/profile.html:567
+msgid "Interaction"
+msgstr ""
+
+#: app/templates/profile.html:575
+msgid "Removal played (avg.)"
+msgstr ""
+
+#: app/templates/profile.html:581
+msgid "Targeted by removal (avg.)"
+msgstr ""
+
+#: app/templates/profile.html:587
+msgid "Removal played (avg. in wins)"
+msgstr ""
+
+#: app/templates/profile.html:593
+msgid "Targeted by removal (avg. in wins)"
+msgstr ""
+
+#: app/templates/profile.html:599
+msgid "No interaction data available yet."
+msgstr ""
+
+#: app/templates/profile.html:613 app/templates/profile.html:614
+msgid "Winrate by seat"
+msgstr ""
+
+#: app/templates/profile.html:617
+msgid "casual games with a seat"
+msgstr ""
+
+#: app/templates/profile.html:632
+#, python-format
+msgid "Seat %(seat)s: %(wins)s / %(games)s games"
+msgstr ""
+
+#: app/templates/profile.html:640
+#, python-format
+msgid "%(num)s g."
+msgstr ""
+
+#: app/templates/profile.html:644
+msgid "No games with a recorded seat yet."
+msgstr ""
+
+#: app/templates/profile.html:649 app/templates/profile.html:650
+msgid "Color usage"
+msgstr ""
+
+#: app/templates/profile.html:658
+msgid "Avg. number of colors"
+msgstr ""
+
+#: app/templates/profile.html:663
+msgid "No color usage data available yet."
+msgstr ""
+
+#: app/templates/profile.html:670
+msgid "View deck overview &rarr;"
+msgstr ""
+
+#: app/templates/auth/login.html:4
+msgid "Sign In"
+msgstr ""
+
+#: app/templates/auth/login.html:24
+msgid "New User?"
+msgstr ""
+
+#: app/templates/auth/login.html:24
+msgid "Click to Register!"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:4
+msgid "Role management"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:8
+msgid "Assign each account a role. Roles are hierarchical:"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:9
+#: app/templates/auth/manage_roles.html:15
+msgid "admin"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:9
+msgid "can do everything a"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:9
+#: app/templates/auth/manage_roles.html:14
+msgid "maintainer"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:10
+msgid "can, and a maintainer can do everything a"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:10
+#: app/templates/auth/manage_roles.html:13
+msgid "user"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:10
+msgid "can."
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:13
+msgid "— view stats, manage own decks and collection."
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:14
+msgid "— user, plus add players / decks / games and moderate archives."
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:15
+msgid "— maintainer, plus audit log, Elo recalculation and this role manager."
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:22
+#: app/templates/stats/audit_log.html:14
+msgid "User"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:23
+msgid "Email"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:24
+msgid "Current role"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:25
+msgid "Change role"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:26
+msgid "Linked player"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:27
+msgid "Change player"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:33
+msgid "(you)"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:41
+#, python-format
+msgid "Role for %(name)s"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:47
+#: app/templates/auth/manage_roles.html:63
+#: app/templates/decks/overview.html:340 app/templates/decks/show.html:241
+msgid "Save"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:56
+#, python-format
+msgid "Player for %(name)s"
+msgstr ""
+
+#: app/templates/auth/manage_roles.html:71
+msgid "No user accounts found."
+msgstr ""
+
+#: app/templates/auth/register.html:4
+msgid "Register"
+msgstr ""
+
+#: app/templates/cards/show.html:10
+msgid "Card metadata"
+msgstr ""
+
+#: app/templates/cards/show.html:13
+#, python-format
+msgid "Number of decks: %(count)s"
+msgstr ""
+
+#: app/templates/cards/show.html:34
+msgid "Filter by Name"
+msgstr ""
+
+#: app/templates/cards/show.html:35
+msgid "Minimum count"
+msgstr ""
+
+#: app/templates/cards/show.html:36
+msgid "Apply Filters"
+msgstr ""
+
+#: app/templates/cards/show.html:41 app/templates/decks/show.html:232
+msgid "Count"
+msgstr ""
+
+#: app/templates/collection/collection.html:23
+msgid "My Collection"
+msgstr ""
+
+#: app/templates/collection/collection.html:25
+#: app/templates/decks/overview.html:25
+#, python-format
+msgid "%(num)s card"
+msgid_plural "%(num)s cards"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/templates/collection/collection.html:27
+msgid "total"
+msgstr ""
+
+#: app/templates/collection/collection.html:34
+msgid ""
+"Your account isn't linked to a player yet, so there's no collection to "
+"show. Link a player to your account to import a collection."
+msgstr ""
+
+#: app/templates/collection/collection.html:43
+msgid "Import CSV"
+msgstr ""
+
+#: app/templates/collection/collection.html:53
+msgid "Supported files"
+msgstr ""
+
+#: app/templates/collection/collection.html:55
+msgid "Archidekt collection export (CSV)"
+msgstr ""
+
+#: app/templates/collection/collection.html:56
+msgid "ManaBox single folder export (CSV)"
+msgstr ""
+
+#: app/templates/collection/collection.html:61
+msgid "File"
+msgstr ""
+
+#: app/templates/collection/collection.html:66
+msgid "Import mode"
+msgstr ""
+
+#: app/templates/collection/collection.html:70
+msgid "Replace collection"
+msgstr ""
+
+#: app/templates/collection/collection.html:71
+msgid "The file becomes your whole collection. Cards not in the file are removed."
+msgstr ""
+
+#: app/templates/collection/collection.html:77
+#: app/templates/collection/collection.html:447
+msgid "Add to collection"
+msgstr ""
+
+#: app/templates/collection/collection.html:78
+msgid ""
+"Adds the file&#39;s cards to what you already have. Matching cards "
+"increase their count."
+msgstr ""
+
+#: app/templates/collection/collection.html:84
+msgid ""
+"Cards whose exact printing isn&#39;t in the database yet are skipped and "
+"listed after the import."
+msgstr ""
+
+#: app/templates/collection/collection.html:88
+msgid "Import"
+msgstr ""
+
+#: app/templates/collection/collection.html:95
+msgid "+ Add card"
+msgstr ""
+
+#: app/templates/collection/collection.html:100
+msgid "Sort"
+msgstr ""
+
+#: app/templates/collection/collection.html:102
+msgid "Alphabetic"
+msgstr ""
+
+#: app/templates/collection/collection.html:103
+msgid "Price"
+msgstr ""
+
+#: app/templates/collection/collection.html:104
+msgid "Edition"
+msgstr ""
+
+#: app/templates/collection/collection.html:105
+#: app/templates/stats/audit_log.html:16
+msgid "Type"
+msgstr ""
+
+#: app/templates/collection/collection.html:106
+msgid "Availability"
+msgstr ""
+
+#: app/templates/collection/collection.html:109
+msgid "Toggle sort direction"
+msgstr ""
+
+#: app/templates/collection/collection.html:110
+msgid "Ascending"
+msgstr ""
+
+#: app/templates/collection/collection.html:112
+msgid "Search"
+msgstr ""
+
+#: app/templates/collection/collection.html:114
+#: app/templates/collection/collection.html:405
+msgid "Card name"
+msgstr ""
+
+#: app/templates/collection/collection.html:116
+#: app/templates/stats/deckstats.html:21
+msgid "Show"
+msgstr ""
+
+#: app/templates/collection/collection.html:129
+msgid "Collection pages (top)"
+msgstr ""
+
+#: app/templates/collection/collection.html:130
+#: app/templates/collection/collection.html:187
+msgid "&lsaquo; Previous"
+msgstr ""
+
+#: app/templates/collection/collection.html:132
+#: app/templates/collection/collection.html:189
+msgid "Next &rsaquo;"
+msgstr ""
+
+#: app/templates/collection/collection.html:185
+msgid "No cards match your search."
+msgstr ""
+
+#: app/templates/collection/collection.html:186
+msgid "Collection pages (bottom)"
+msgstr ""
+
+#: app/templates/collection/collection.html:193
+msgid "Your collection is empty. Use \"Import CSV\" above to get started."
+msgstr ""
+
+#: app/templates/collection/collection.html:339
+#: app/templates/collection/collection.html:395
+#: app/templates/decks/overview.html:74 app/templates/decks/overview.html:152
+msgid "Close"
+msgstr ""
+
+#: app/templates/collection/collection.html:345
+msgid "Different printing"
+msgstr ""
+
+#: app/templates/collection/collection.html:349
+msgid "Previous printing"
+msgstr ""
+
+#: app/templates/collection/collection.html:352
+msgid "Next printing"
+msgstr ""
+
+#: app/templates/collection/collection.html:361
+#: app/templates/decks/overview.html:164
+msgid "In your decks"
+msgstr ""
+
+#: app/templates/collection/collection.html:368
+msgid "Remove from collection"
+msgstr ""
+
+#: app/templates/collection/collection.html:371
+msgid ""
+"Copies of this stack are marked as in a deck. After removing, that deck "
+"may show the card as missing a copy."
+msgstr ""
+
+#: app/templates/collection/collection.html:374
+msgid "Remove 1 card"
+msgstr ""
+
+#: app/templates/collection/collection.html:396
+msgid "Add card"
+msgstr ""
+
+#: app/templates/collection/collection.html:397
+msgid "Steps"
+msgstr ""
+
+#: app/templates/collection/collection.html:398
+msgid "Card"
+msgstr ""
+
+#: app/templates/collection/collection.html:399
+msgid "Printing"
+msgstr ""
+
+#: app/templates/collection/collection.html:400
+#: app/templates/stats/audit_log.html:17
+msgid "Details"
+msgstr ""
+
+#: app/templates/collection/collection.html:406
+msgid "Start typing a card name&hellip;"
+msgstr ""
+
+#: app/templates/collection/collection.html:409
+msgid "Next"
+msgstr ""
+
+#: app/templates/collection/collection.html:415
+msgid "Choose the printing"
+msgstr ""
+
+#: app/templates/collection/collection.html:416
+msgid "Printings"
+msgstr ""
+
+#: app/templates/collection/collection.html:419
+#: app/templates/collection/collection.html:446 app/templates/errors/404.html:5
+#: app/templates/errors/500.html:6
+msgid "Back"
+msgstr ""
+
+#: app/templates/collection/collection.html:433
+msgid "Amount"
+msgstr ""
+
+#: app/templates/collection/collection.html:435
+#: app/templates/decks/overview.html:322
+msgid "Finish"
+msgstr ""
+
+#: app/templates/collection/collection.html:439
+#: app/templates/decks/overview.html:330
+msgid "Language"
+msgstr ""
+
+#: app/templates/decks/_stack_board.html:32
+#, python-format
+msgid "Collection: %(status)s"
+msgstr ""
+
+#: app/templates/decks/_stack_board.html:55
+#, python-format
+msgid "View %(name)s (x%(count)s)"
+msgstr ""
+
+#: app/templates/decks/_stack_board.html:55
+#, python-format
+msgid "View %(name)s"
+msgstr ""
+
+#: app/templates/decks/archive.html:5
+#, python-format
+msgid "%(name)s's archive"
+msgstr ""
+
+#: app/templates/decks/archive.html:7
+msgid "Archive is empty"
+msgstr ""
+
+#: app/templates/decks/archive.html:13
+msgid "Color"
+msgstr ""
+
+#: app/templates/decks/archive.html:16
+#, python-format
+msgid "Winrate (in %%)"
+msgstr ""
+
+#: app/templates/decks/archive.html:18
+msgid "Reactivate"
+msgstr ""
+
+#: app/templates/decks/choose_image.html:11
+#, python-format
+msgid "Choose an image for %(name)s"
+msgstr ""
+
+#: app/templates/decks/choose_image.html:19
+msgid "Commander Image Option"
+msgstr ""
+
+#: app/templates/decks/edit.html:8 app/templates/decks/overview.html:76
+#, python-format
+msgid "Version %(version)s"
+msgstr ""
+
+#: app/templates/decks/edit.html:29
+msgid "Deck Actions"
+msgstr ""
+
+#: app/templates/decks/edit.html:41
+msgid "Version Update"
+msgstr ""
+
+#: app/templates/decks/edit.html:45
+msgid "Version update explained:"
+msgstr ""
+
+#: app/templates/decks/edit.html:46
+msgid "Deck Reworked:"
+msgstr ""
+
+#: app/templates/decks/edit.html:46
+msgid ""
+"Raises the major version (X.0.0). Meant for conceptual reworks of the "
+"deck or power-level changes."
+msgstr ""
+
+#: app/templates/decks/edit.html:47
+msgid "Deck Patched:"
+msgstr ""
+
+#: app/templates/decks/edit.html:47
+msgid ""
+"Raises the patch version (X.Y.0). Meant for adjustments that fix problems"
+" of the deck or noticeable changes that do not change the deck "
+"conceptually."
+msgstr ""
+
+#: app/templates/decks/edit.html:48
+msgid "Deck Changed:"
+msgstr ""
+
+#: app/templates/decks/edit.html:48
+msgid ""
+"Raises the change version (X.Y.Z). Meant for single swapped cards, for "
+"example from new sets."
+msgstr ""
+
+#: app/templates/decks/edit.html:58
+msgid "Version Change Comment (optional)"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:14
+msgid "Folder path"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:17
+msgid "All Decks"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:27 app/templates/decks/my_decks.html:56
+#, python-format
+msgid "%(num)s deck"
+msgid_plural "%(num)s decks"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/templates/decks/my_decks.html:28
+#, python-format
+msgid "%(num)s folder"
+msgid_plural "%(num)s folders"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/templates/decks/my_decks.html:35
+msgid "Folders"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:45
+msgid "Up one level"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:61
+#, python-format
+msgid "Actions for folder %(name)s"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:68 app/templates/decks/my_decks.html:149
+msgid "New folder"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:85 app/templates/stats/colorstats.html:18
+msgid "Color identity"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:118
+#, python-format
+msgid "Actions for %(name)s"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:124
+msgid ""
+"This folder has no decks yet. Drag a deck here, or use a deck&#39;s "
+"&#8942; menu to move it."
+msgstr ""
+
+#: app/templates/decks/my_decks.html:124
+msgid "You don't have any decks yet."
+msgstr ""
+
+#: app/templates/decks/my_decks.html:132
+msgid "Actions"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:135 app/templates/decks/my_decks.html:140
+msgid "Move to"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:150
+msgid "Folder name"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:154 app/templates/decks/overview.html:339
+#: app/templates/decks/show.html:240 app/templates/stats/GameAdd.html:250
+#: app/templates/stats/GameAdd.html:286
+msgid "Cancel"
+msgstr ""
+
+#: app/templates/decks/my_decks.html:155
+msgid "Create"
+msgstr ""
+
+#: app/templates/decks/overview.html:30
+msgid "Group cards by"
+msgstr ""
+
+#: app/templates/decks/overview.html:32
+msgid "By type"
+msgstr ""
+
+#: app/templates/decks/overview.html:34
+msgid "By category"
+msgstr ""
+
+#: app/templates/decks/overview.html:37
+msgid "By collection"
+msgstr ""
+
+#: app/templates/decks/overview.html:61
+msgid "This deck has no cards to display yet."
+msgstr ""
+
+#: app/templates/decks/overview.html:100
+msgid "Reload from link"
+msgstr ""
+
+#: app/templates/decks/overview.html:102
+msgid "Reload deck from link"
+msgstr ""
+
+#: app/templates/decks/overview.html:104
+msgid ""
+"Re-imports the card list from the deck's Archidekt/Moxfield link (the "
+"same as the nightly refresh). Your in-deck / proxy marks are kept where "
+"the card is still in the list."
+msgstr ""
+
+#: app/templates/decks/overview.html:113
+msgid "Version update"
+msgstr ""
+
+#: app/templates/decks/overview.html:125
+msgid "Reworked"
+msgstr ""
+
+#: app/templates/decks/overview.html:125
+msgid "bumps the major version (concept / power-level change),"
+msgstr ""
+
+#: app/templates/decks/overview.html:125
+msgid "Patched"
+msgstr ""
+
+#: app/templates/decks/overview.html:125
+msgid "the patch version (notable fixes), and"
+msgstr ""
+
+#: app/templates/decks/overview.html:126
+msgid "Changed"
+msgstr ""
+
+#: app/templates/decks/overview.html:126
+msgid "the change version (single-card swaps)."
+msgstr ""
+
+#: app/templates/decks/overview.html:133
+msgid "Danger zone"
+msgstr ""
+
+#: app/templates/decks/overview.html:137
+msgid "Archiving removes the deck from your active list."
+msgstr ""
+
+#: app/templates/decks/overview.html:157
+msgid "Change printing"
+msgstr ""
+
+#: app/templates/decks/overview.html:175
+msgid "Back to card"
+msgstr ""
+
+#: app/templates/decks/overview.html:176
+msgid "Choose a printing"
+msgstr ""
+
+#: app/templates/decks/overview.html:312
+msgid "Edit collection status"
+msgstr ""
+
+#: app/templates/decks/overview.html:314
+msgid "Status"
+msgstr ""
+
+#: app/templates/decks/overview.html:316
+msgid "Unset"
+msgstr ""
+
+#: app/templates/decks/show.html:25
+msgid "Breadcrumb"
+msgstr ""
+
+#: app/templates/decks/show.html:33
+#, python-format
+msgid "updated %(date)s"
+msgstr ""
+
+#: app/templates/decks/show.html:36
+msgid "Decklist"
+msgstr ""
+
+#: app/templates/decks/show.html:37
+msgid "Versions"
+msgstr ""
+
+#: app/templates/decks/show.html:38 app/templates/decks/show.html:182
+#: app/templates/decks/show.html:183
+msgid "Achievements"
+msgstr ""
+
+#: app/templates/decks/show.html:45
+msgid "Private stats"
+msgstr ""
+
+#: app/templates/decks/show.html:46
+msgid "only visible to you"
+msgstr ""
+
+#: app/templates/decks/show.html:51
+msgid "Private stats range"
+msgstr ""
+
+#: app/templates/decks/show.html:52 app/templates/decks/show.html:154
+msgid "All games"
+msgstr ""
+
+#: app/templates/decks/show.html:53 app/templates/decks/show.html:155
+msgid "Since rework"
+msgstr ""
+
+#: app/templates/decks/show.html:54 app/templates/decks/show.html:156
+msgid "Since patch"
+msgstr ""
+
+#: app/templates/decks/show.html:61
+msgid "Game performance"
+msgstr ""
+
+#: app/templates/decks/show.html:63 app/templates/decks/show.html:324
+msgid "Enough mana"
+msgstr ""
+
+#: app/templates/decks/show.html:64 app/templates/decks/show.html:325
+msgid "Enough gas"
+msgstr ""
+
+#: app/templates/decks/show.html:65 app/templates/decks/show.html:326
+msgid "Deck plan"
+msgstr ""
+
+#: app/templates/decks/show.html:66 app/templates/decks/show.html:327
+msgid "Unanswered threats"
+msgstr ""
+
+#: app/templates/decks/show.html:69
+msgid "Mulligans and land drops"
+msgstr ""
+
+#: app/templates/decks/show.html:71 app/templates/decks/show.html:321
+msgid "Mulligans"
+msgstr ""
+
+#: app/templates/decks/show.html:72 app/templates/decks/show.html:322
+msgid "Landdrops"
+msgstr ""
+
+#: app/templates/decks/show.html:73
+msgid "All landdrops"
+msgstr ""
+
+#: app/templates/decks/show.html:74 app/templates/decks/show.html:323
+msgid "Lands"
+msgstr ""
+
+#: app/templates/decks/show.html:77
+msgid "Win and loss"
+msgstr ""
+
+#: app/templates/decks/show.html:79 app/templates/decks/show.html:329
+msgid "Lockout loss without answer"
+msgstr ""
+
+#: app/templates/decks/show.html:80 app/templates/decks/show.html:330
+msgid "Self-made win"
+msgstr ""
+
+#: app/templates/decks/show.html:83
+msgid "Fun"
+msgstr ""
+
+#: app/templates/decks/show.html:85 app/templates/decks/show.html:328
+msgid "Fun moments"
+msgstr ""
+
+#: app/templates/decks/show.html:90 app/templates/decks/show.html:91
+msgid "Recent comments"
+msgstr ""
+
+#: app/templates/decks/show.html:95
+#, python-format
+msgid "%(date)s (Game #%(id)s)"
+msgstr ""
+
+#: app/templates/decks/show.html:107
+msgid "Deck overview"
+msgstr ""
+
+#: app/templates/decks/show.html:109
+msgid "Change image"
+msgstr ""
+
+#: app/templates/decks/show.html:129 app/templates/stats/deckstats.html:56
+msgid "Elo"
+msgstr ""
+
+#: app/templates/decks/show.html:148
+msgid "Median"
+msgstr ""
+
+#: app/templates/decks/show.html:149 app/templates/decks/show.html:153
+msgid "Range"
+msgstr ""
+
+#: app/templates/decks/show.html:162
+msgid "Pilots"
+msgstr ""
+
+#: app/templates/decks/show.html:171
+msgid "Deck tags"
+msgstr ""
+
+#: app/templates/decks/show.html:172
+msgid "Tags"
+msgstr ""
+
+#: app/templates/decks/show.html:213
+msgid "Add achievement"
+msgstr ""
+
+#: app/templates/decks/show.html:221
+msgid "New achievement"
+msgstr ""
+
+#: app/templates/decks/show.html:224
+msgid "Title"
+msgstr ""
+
+#: app/templates/decks/show.html:225
+msgid "z. B. First Blood"
+msgstr ""
+
+#: app/templates/decks/show.html:228
+msgid "Description"
+msgstr ""
+
+#: app/templates/decks/show.html:229
+msgid "Short description..."
+msgstr ""
+
+#: app/templates/decks/show.html:248 app/templates/decks/show.html:249
+msgid "Performance by pod size"
+msgstr ""
+
+#: app/templates/decks/show.html:256
+msgid "Avg T"
+msgstr ""
+
+#: app/templates/decks/show.html:258
+msgid "median turn"
+msgstr ""
+
+#: app/templates/decks/show.html:263 app/templates/decks/show.html:264
+msgid "Game history"
+msgstr ""
+
+#: app/templates/decks/show.html:270
+msgid "Result"
+msgstr ""
+
+#: app/templates/decks/show.html:271
+msgid "Pilot"
+msgstr ""
+
+#: app/templates/decks/show.html:272
+msgid "Opponents"
+msgstr ""
+
+#: app/templates/decks/show.html:275
+msgid "Final blow"
+msgstr ""
+
+#: app/templates/decks/show.html:276
+msgid "Personal details"
+msgstr ""
+
+#: app/templates/decks/show.html:296
+msgid "&nbsp;·"
+msgstr ""
+
+#: app/templates/decks/show.html:334
+msgid "Comments"
+msgstr ""
+
+#: app/templates/decks/show.html:344
+msgid "No games yet."
+msgstr ""
+
+#: app/templates/decks/show.html:350
+msgid "Game history pages"
+msgstr ""
+
+#: app/templates/decks/show.html:351
+msgid "‹ Previous games"
+msgstr ""
+
+#: app/templates/decks/show.html:353
+msgid "Next games ›"
+msgstr ""
+
+#: app/templates/decks/version_history.html:13
+msgid "Version History"
+msgstr ""
+
+#: app/templates/decks/version_history.html:19
+msgid "← Back to Deck"
+msgstr ""
+
+#: app/templates/decks/version_history.html:29
+msgid "Change Type"
+msgstr ""
+
+#: app/templates/decks/version_history.html:30
+msgid "Previous Version"
+msgstr ""
+
+#: app/templates/decks/version_history.html:31
+msgid "New Version"
+msgstr ""
+
+#: app/templates/decks/version_history.html:41
+msgid "Rework"
+msgstr ""
+
+#: app/templates/decks/version_history.html:43
+msgid "Patch"
+msgstr ""
+
+#: app/templates/decks/version_history.html:45
+msgid "Change"
+msgstr ""
+
+#: app/templates/decks/version_history.html:56
+msgid "No comment"
+msgstr ""
+
+#: app/templates/decks/version_history.html:65
+msgid "No version history available yet."
+msgstr ""
+
+#: app/templates/decks/version_history.html:66
+msgid "Version changes will appear here once you update the deck."
+msgstr ""
+
+#: app/templates/errors/404.html:4
+msgid "File Not Found"
+msgstr ""
+
+#: app/templates/errors/500.html:4
+msgid "An unexpected error has occurred"
+msgstr ""
+
+#: app/templates/errors/500.html:5
+msgid "The administrator has been notified. Sorry for the inconvenience!"
+msgstr ""
+
+#: app/templates/stats/DeckAdd.html:138
+msgid "— select —"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:21
+msgid "+ New Player"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:22
+msgid "+ New Deck"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:59 app/templates/stats/game_edit.html:51
+msgid "Sol Ring or similar in turn 1-2"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:79
+msgid "Remove"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:94 app/templates/stats/game_edit.html:82
+msgid "Game Info"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:115
+msgid "Check if seat order is unknown"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:137 app/templates/stats/game_edit.html:120
+msgid "Win condition or combo used"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:155 app/templates/stats/game_edit.html:138
+msgid "Means of first KO (combo, attack, etc.)"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:166 app/templates/stats/game_edit.html:149
+msgid "My Game"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:173 app/templates/stats/game_edit.html:156
+msgid "Number of mulligans (0–7)"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:181 app/templates/stats/game_edit.html:164
+msgid "Land drops taken this game"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:251 app/templates/stats/GameAdd.html:287
+#: app/templates/stats/game_hub.html:9
+msgid "Add"
+msgstr ""
+
+#: app/templates/stats/GameAdd.html:269
+msgid "Partner (optional)"
+msgstr ""
+
+#: app/templates/stats/audit_log.html:13
+msgid "Timestamp"
+msgstr ""
+
+#: app/templates/stats/audit_log.html:15
+msgid "Action"
+msgstr ""
+
+#: app/templates/stats/audit_log.html:36 app/templates/stats/game_hub.html:69
+msgid "&laquo; Prev"
+msgstr ""
+
+#: app/templates/stats/audit_log.html:38 app/templates/stats/game_hub.html:71
+#, python-format
+msgid "Page %(page)s of %(pages)s"
+msgstr ""
+
+#: app/templates/stats/audit_log.html:40 app/templates/stats/game_hub.html:73
+msgid "Next &raquo;"
+msgstr ""
+
+#: app/templates/stats/audit_log.html:46
+msgid "No log entries yet."
+msgstr ""
+
+#: app/templates/stats/color_identity_detail.html:11
+msgid "&larr; Back to Color Stats"
+msgstr ""
+
+#: app/templates/stats/color_identity_detail.html:25
+msgid "Active Decks"
+msgstr ""
+
+#: app/templates/stats/color_identity_detail.html:29
+msgid "Archived Decks"
+msgstr ""
+
+#: app/templates/stats/color_identity_detail.html:33
+#, python-format
+msgid "Winrate (%(wins)s/%(games)s)"
+msgstr ""
+
+#: app/templates/stats/color_identity_detail.html:37
+msgid "Share of Games"
+msgstr ""
+
+#: app/templates/stats/color_identity_detail.html:48
+msgid "Show archived decks"
+msgstr ""
+
+#: app/templates/stats/color_identity_detail.html:61
+#, python-format
+msgid "Winrate %%"
+msgstr ""
+
+#: app/templates/stats/color_identity_detail.html:69
+msgid "archived"
+msgstr ""
+
+#: app/templates/stats/color_identity_detail.html:79
+msgid "No decks in this color identity."
+msgstr ""
+
+#: app/templates/stats/color_identity_detail.html:85
+msgid "No archived decks to show."
+msgstr ""
+
+#: app/templates/stats/colorstats.html:9
+msgid "Color statistics"
+msgstr ""
+
+#: app/templates/stats/colorstats.html:10
+msgid "Performance by color identity across the playgroup"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:10
+msgid "Deck statistics"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:11
+msgid "Performance per deck across the playgroup"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:16
+#: app/templates/stats/playerstats.html:20
+msgid "Min games"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:18
+#: app/templates/stats/playerstats.html:22
+msgid "Apply"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:19
+#: app/templates/stats/playerstats.html:23
+msgid "Reset"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:22
+msgid "Rows to show"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:29
+msgid "Deck table pages (top)"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:30 app/templates/stats/deckstats.html:70
+msgid "‹ Prev"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:32 app/templates/stats/deckstats.html:72
+msgid "Next ›"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:43 app/templates/stats/deckstats.html:44
+msgid "Filter players"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:54
+msgid "Avg win"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:54
+msgid "turn"
+msgstr ""
+
+#: app/templates/stats/deckstats.html:69
+msgid "Deck table pages (bottom)"
+msgstr ""
+
+#: app/templates/stats/game_edit.html:6
+msgid "Edit Game"
+msgstr ""
+
+#: app/templates/stats/game_hub.html:6
+msgid "Game Management"
+msgstr ""
+
+#: app/templates/stats/game_hub.html:21
+msgid "My Games"
+msgstr ""
+
+#: app/templates/stats/game_hub.html:30
+msgid "First Player"
+msgstr ""
+
+#: app/templates/stats/game_hub.html:31 app/templates/stats/game_hub.html:51
+msgid "Edit"
+msgstr ""
+
+#: app/templates/stats/game_hub.html:32 app/templates/stats/game_hub.html:58
+msgid "Delete"
+msgstr ""
+
+#: app/templates/stats/game_hub.html:79
+msgid "No games added yet."
+msgstr ""
+
+#: app/templates/stats/playerstats.html:9
+msgid "Player statistics"
+msgstr ""
+
+#: app/templates/stats/playerstats.html:10
+msgid "Game performance across the playgroup"
+msgstr ""
+
+#: app/templates/stats/playerstats.html:16
+msgid "Filter by year"
+msgstr ""
+
+#: app/templates/stats/playerstats.html:17
+msgid "Overall"
+msgstr ""
+
+#: app/templates/stats/playerstats.html:34
+#: app/templates/stats/playerstats.html:35
+msgid "First"
+msgstr ""
+
+#: app/templates/stats/playerstats.html:36
+msgid "Fast"
+msgstr ""
+
+#: app/templates/stats/playerstats.html:36
+msgid "mana"
+msgstr ""
+
+#: app/templates/stats/playerstats.html:37
+msgid "Fast mana"
+msgstr ""
+
+#: app/templates/stats/playerstats.html:38
+msgid "played"
+msgstr ""
+
+#: app/templates/stats/playerstats.html:39
+msgid "targeted"
+msgstr ""
+

@@ -4,6 +4,8 @@ Used by `tests/test_i18n_guard.py` and runnable as a script:
 
     python scripts/i18n_scan.py            # German hits
     python scripts/i18n_scan.py --dates    # date-format hits
+    python scripts/i18n_scan.py --bare     # template text outside _()
+    python scripts/i18n_scan.py --js       # script text outside t()
 
 Comments and docstrings are skipped. The scan is line based and approximate on
 purpose; `tests/i18n_allowlist.txt` lists the lines that are allowed.
@@ -138,6 +140,56 @@ def find_bare_template_text(root: Path = APP):
     return sorted(hits)
 
 
+# Key names and HTTP header names compared in code, not shown to users.
+_JS_NON_TEXT = {'Enter', 'Escape', 'Accept', 'Spacebar', 'Tab', 'Backspace'}
+_JS_LITERAL = re.compile(r"""(['"`])((?:(?!\1)[^\\\n]|\\.)*)\1""")
+
+
+def find_bare_js_text(root: Path = APP):
+    """JavaScript string literals that look like English UI text but are not inside t(...).
+
+    Approximate: a literal counts when it has two words, or is one capitalised
+    word. Literals in console calls and lines with only selectors are skipped.
+    Covers ``app/static/js/*.js`` and inline ``<script>`` blocks in templates.
+    """
+    sources = []
+    for path in sorted((root / 'static' / 'js').glob('*.js')):
+        if path.name != 'i18n.js':
+            sources.append((path.relative_to(ROOT).as_posix(), code_lines(path).items()))
+    for path in sorted((root / 'templates').rglob('*.html')):
+        text = path.read_text(encoding='utf-8', errors='replace')
+        lines = []
+        for m in re.finditer(r'<script\b([^>]*)>(.*?)</script>', text, re.S):
+            if 'application/json' in m.group(1):
+                continue
+            base = text.count('\n', 0, m.start(2))
+            body = _BLOCK_COMMENT.sub(_blank_keep_lines, m.group(2))
+            for i, line in enumerate(body.splitlines()):
+                lines.append((base + i + 1, _LINE_COMMENT.sub('', line)))
+        sources.append((path.relative_to(ROOT).as_posix(), lines))
+
+    hits = []
+    for rel, numbered in sources:
+        for no, line in numbered:
+            if 'console.' in line:
+                continue
+            for m in _JS_LITERAL.finditer(line):
+                s = m.group(2)
+                before = line[:m.start()]
+                call = max((x.start() for x in re.finditer(r'\bt\(', before)), default=-1)
+                if call >= 0 and before[call:].count('(') > before[call:].count(')'):
+                    continue  # an argument of t(...)
+                if '{{' in s or s in _JS_NON_TEXT or s.startswith(('#', '.')) or 'sans-serif' in s:
+                    continue
+                plain = re.sub(r'<[^>]*>', ' ', re.sub(r'\$\{[^}]*\}', ' ', s))
+                if not (re.search(r'[A-Za-z]{2,}\s+[A-Za-z]{2,}', plain) or re.match(r'^\s*[A-Z][a-z]+[.!?]?\s*$', plain)):
+                    continue
+                if not re.search(r'[A-Z]', s) and re.match(r'^[\w\-\s.#\[\]=:"\'>]*$', s):
+                    continue
+                hits.append((rel, no, s))
+    return hits
+
+
 def find_date_formats(root: Path = APP):
     hits = []
     for path in iter_files(root):
@@ -152,6 +204,8 @@ def main(argv: list[str]) -> int:
         hits = find_date_formats()
     elif '--bare' in argv:
         hits = find_bare_template_text()
+    elif '--js' in argv:
+        hits = find_bare_js_text()
     else:
         hits = find_german()
     out = open(argv[argv.index('--out') + 1], 'w', encoding='utf-8') if '--out' in argv else sys.stdout

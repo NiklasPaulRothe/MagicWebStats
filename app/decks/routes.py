@@ -20,7 +20,7 @@ from app.services.deck_service import (
 )
 from app.services.elo_service import recalculate_all_elo, DECK_OWNER_OVERRIDE_PLAYER_ID
 from app.services.stats_service import compute_participant_averages, compute_deck_performance
-from app.i18n import _
+from app.i18n import _, N_
 from app.formatting import format_date
 
 # --- CSRF Audit (Requirement 16.1) ---
@@ -616,13 +616,13 @@ def _classify_type(type_line):
 # full overview and the collection-board fragment endpoint so both render the
 # same grouping.
 _COLLECTION_LABELS = {
-    'in_deck_ok': 'In deck',
-    'in_deck_faulty': 'In deck (not enough copies)',
-    'proxy': 'Proxy',
-    'available': 'Available',
-    'owned_no_copy': 'Owned (no free copy)',
-    'owned_other': 'Owned (other printing)',
-    'not_owned': 'Not owned',
+    'in_deck_ok': N_('In deck'),
+    'in_deck_faulty': N_('In deck (not enough copies)'),
+    'proxy': N_('Proxy'),
+    'available': N_('Available'),
+    'owned_no_copy': N_('Owned (no free copy)'),
+    'owned_other': N_('Owned (other printing)'),
+    'not_owned': N_('Not owned'),
 }
 _COLLECTION_ORDER = [
     'in_deck_ok', 'in_deck_faulty', 'available', 'owned_no_copy',
@@ -702,7 +702,7 @@ def build_collection_card_groups(deck, viewer_player_id):
             continue
         cards = sorted(cards, key=lambda c: c['name'].lower())
         groups.append({
-            'label': _COLLECTION_LABELS[key],
+            'label': _(_COLLECTION_LABELS[key]),
             'status': key,
             'cards': cards,
             'card_count': sum(c['count'] for c in cards),

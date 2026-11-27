@@ -316,7 +316,7 @@
         var asc = dirBtn.getAttribute('data-dir') === 'asc';
         dirBtn.setAttribute('data-dir', asc ? 'desc' : 'asc');
         dirBtn.innerHTML = asc ? '&#9660;' : '&#9650;';
-        dirBtn.title = asc ? 'Descending' : 'Ascending';
+        dirBtn.title = asc ? t('Descending') : t('Ascending');
         sortCards();
     });
     if (searchInput) {

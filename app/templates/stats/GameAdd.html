@@ -337,7 +337,7 @@
             ensureData();
             const name = playerNameInput.value.trim();
             if (!name) {
-                playerError.textContent = 'Name is required';
+                playerError.textContent = t('Name is required');
                 return;
             }
             playerError.textContent = '';
@@ -349,7 +349,7 @@
                 });
                 const data = await resp.json();
                 if (!resp.ok) {
-                    playerError.textContent = data.error || 'Error adding player';
+                    playerError.textContent = data.error || t('Error adding player');
                     return;
                 }
                 // Add to the shared players array (mutate in place so GameAdd.js sees it too)
@@ -361,7 +361,7 @@
 
                 playerModal.style.display = 'none';
             } catch (err) {
-                playerError.textContent = 'Network error';
+                playerError.textContent = t('Network error');
             }
         });
 
@@ -451,7 +451,7 @@
             const cedh = document.getElementById('new-deck-cedh').checked;
 
             if (!name || !commander || !player || !colorIdentity) {
-                deckError.textContent = 'Name, Commander, Player, and Color Identity are required';
+                deckError.textContent = t('Name, Commander, Player, and Color Identity are required');
                 return;
             }
             deckError.textContent = '';
@@ -464,7 +464,7 @@
                 });
                 const respData = await resp.json();
                 if (!resp.ok) {
-                    deckError.textContent = respData.error || 'Error adding deck';
+                    deckError.textContent = respData.error || t('Error adding deck');
                     return;
                 }
 
@@ -476,7 +476,7 @@
 
                 deckModal.style.display = 'none';
             } catch (err) {
-                deckError.textContent = 'Network error';
+                deckError.textContent = t('Network error');
             }
         });
 

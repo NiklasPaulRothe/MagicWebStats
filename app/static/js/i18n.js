@@ -12,4 +12,10 @@
       return params && Object.prototype.hasOwnProperty.call(params, key) ? params[key] : '';
     });
   };
+
+  /* "2024-03-05" (ISO) -> "5.3.2024", the site-wide display format. Other values pass through. */
+  window.formatDate = function (iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    return m ? (+m[3]) + '.' + (+m[2]) + '.' + m[1] : (iso || '');
+  };
 })();

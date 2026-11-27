@@ -105,10 +105,10 @@
         }
         if (faces.length === 1) {
             if (faces[0].type_line && faces[0].type_line !== fallbackType) {
-                var t = document.createElement('div');
-                t.className = 'cc-face-type';
-                t.textContent = faces[0].type_line;
-                textEl.appendChild(t);
+                var typeEl = document.createElement('div');
+                typeEl.className = 'cc-face-type';
+                typeEl.textContent = faces[0].type_line;
+                textEl.appendChild(typeEl);
             }
             renderOracleText(textEl, faces[0].oracle_text);
             return;
@@ -125,8 +125,8 @@
 
             if (face.type_line) {
                 var ft = document.createElement('div');
-                ft.className = 'cc-face-type';
-                ft.textContent = face.type_line;
+                ftypeEl.className = 'cc-face-type';
+                ftypeEl.textContent = face.type_line;
                 block.appendChild(ft);
             }
 
@@ -174,7 +174,7 @@
         if (!decks || decks.length === 0) {
             var none = document.createElement('p');
             none.className = 'cc-modal-decks-empty';
-            none.textContent = 'This card is not in any of your decks.';
+            none.textContent = t('This card is not in any of your decks.');
             decksBody.appendChild(none);
             return;
         }
@@ -201,7 +201,7 @@
             meta.textContent = setText;
             if (!d.same_printing) {
                 meta.classList.add('is-other-printing');
-                meta.title = 'This deck uses a different printing';
+                meta.title = t('This deck uses a different printing');
             }
             li.appendChild(meta);
 
@@ -258,8 +258,8 @@
             [stack.setLabel, stack.finish, stack.condition, stack.language].filter(Boolean).join(' \u00b7 ');
         removeWarnEl.hidden = !stack.claimed;
         removeAllBtn.textContent = stack.count > 1
-            ? 'Remove whole stack (\u00d7' + stack.count + ')'
-            : 'Remove whole stack';
+            ? t('Remove whole stack (\u00d7%(count)s)', {count: stack.count})
+            : t('Remove whole stack');
         // With a single copy both actions do the same; keep just one button.
         removeOneBtn.hidden = stack.count <= 1;
         removeOneBtn.disabled = false;
@@ -269,7 +269,7 @@
     function removeCopies(amount) {
         if (!stack || !stack.entryId) { return; }
         if (amount === 'all' && stack.count > 1 &&
-            !window.confirm('Remove all ' + stack.count + ' copies of this stack from your collection?')) {
+            !window.confirm(t('Remove all %(count)s copies of this stack from your collection?', {count: stack.count}))) {
             return;
         }
         removeOneBtn.disabled = true;
@@ -317,7 +317,7 @@
             .then(function (resp) {
                 var ctype = resp.headers.get('content-type') || '';
                 if (ctype.indexOf('application/json') === -1) {
-                    throw new Error('Unexpected server response (HTTP ' + resp.status + ').');
+                    throw new Error(t('Unexpected server response (HTTP %(status)s).', {status: resp.status}));
                 }
                 return resp.json().then(function (data) {
                     if (!resp.ok || !data.ok) {
@@ -328,7 +328,7 @@
             })
             .then(populate)
             .catch(function (err) {
-                titleEl.textContent = 'Could not load card';
+                titleEl.textContent = t('Could not load card');
                 typeEl.textContent = '';
                 clearEl(decksBody);
                 var p = document.createElement('p');
