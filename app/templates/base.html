@@ -76,6 +76,22 @@
                     </ul>
                 </div>
 
+                {# ── TOOLS (logged-in users; the tools themselves enforce login) ── #}
+                {% if not current_user.is_anonymous %}
+                <div class="nav-group">
+                    <span class="nav-group__label">Tools</span>
+                    <ul class="nav-list">
+                        <li>
+                            <a class="nav-link {% if request.endpoint == 'tools.pod_builder' %}is-active{% endif %}"
+                               href="{{ url_for('tools.pod_builder') }}"
+                               {% if request.endpoint == 'tools.pod_builder' %}aria-current="page"{% endif %}>
+                                <span class="nav-link__text">Pod Builder</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+                {% endif %}
+
                 {# ── YOURS (authenticated only) ───────────────────────── #}
                 {% if not current_user.is_anonymous %}
                 <div class="nav-group">
