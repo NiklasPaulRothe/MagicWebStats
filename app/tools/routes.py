@@ -31,7 +31,8 @@ def pod_data():
 @bp.route('/pods/suggest', methods=['POST'])
 @login_required
 def pod_suggest():
-    """Body: {"players": [id, ...], "fixed": {"<player id>": deck_id}, "top_n": 3}."""
+    """Body: {"players": [id, ...], "fixed": {"<player id>": deck_id}, "top_n": 3,
+    "preference": "low" | "balanced" | "high"}."""
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return jsonify(error='Invalid request.'), 400
@@ -42,11 +43,14 @@ def pod_suggest():
             raise ValueError
         fixed = {int(k): int(v) for k, v in raw_fixed.items()}
         top_n = int(body.get('top_n', 3))
+        preference = body.get('preference') or 'balanced'
+        if not isinstance(preference, str):
+            raise ValueError
     except (TypeError, ValueError):
         return jsonify(error='Invalid request.'), 400
 
     try:
-        pods = suggest_pods(player_ids, fixed, top_n)
+        pods = suggest_pods(player_ids, fixed, top_n, preference)
     except PodBalancerError as exc:
         return jsonify(error=str(exc)), 400
     return jsonify(pods=pods)

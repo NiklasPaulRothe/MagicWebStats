@@ -16,6 +16,8 @@ from app.models import Deck, Player
 from app.services.pod_balancer import (
     MAX_PLAYERS,
     MIN_PLAYERS,
+    PREF_BALANCED,
+    PREFERENCES,
     DeckOption,
     PodBalancerError,
     balance_pod,
@@ -85,7 +87,10 @@ def get_pod_builder_data() -> dict:
 
 
 def suggest_pods(
-    player_ids: list[int], fixed: dict[int, int], top_n: int
+    player_ids: list[int],
+    fixed: dict[int, int],
+    top_n: int,
+    preference: str = PREF_BALANCED,
 ) -> list[dict]:
     """Suggest up to ``top_n`` balanced pods.
 
@@ -93,10 +98,15 @@ def suggest_pods(
     or borrowed). Every other player may bring any eligible deck from their own
     pool, except decks fixed for someone else.
 
+    ``preference`` is ``"low"``, ``"balanced"`` or ``"high"``: within the
+    ``MAX_SPREAD`` limit, favour weaker, the closest, or stronger pods.
+
     Raises ``PodBalancerError`` for invalid input.
     """
     if not 1 <= top_n <= MAX_PODS:
         raise PodBalancerError(f"Number of pods must be 1 to {MAX_PODS}.")
+    if preference not in PREFERENCES:
+        raise PodBalancerError("Unknown power preference.")
     if len(set(player_ids)) != len(player_ids):
         raise PodBalancerError("Each player may only be listed once.")
     if not MIN_PLAYERS <= len(player_ids) <= MAX_PLAYERS:
@@ -140,7 +150,9 @@ def suggest_pods(
             )
         by_player[str(pid)] = [option(d) for d in pool]
 
-    pods = balance_pod(by_player, top_n=top_n, target_spread=MAX_SPREAD)
+    pods = balance_pod(
+        by_player, top_n=top_n, target_spread=MAX_SPREAD, preference=preference
+    )
     owners = {d.id: d.player_id for d in decks.values()}
     names = {p.id: p.name for p in players.values()}
 

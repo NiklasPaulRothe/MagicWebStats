@@ -20,6 +20,17 @@
             <div class="pb-seats" id="pb-seats"></div>
             <button type="button" class="pb-add" id="pb-add"></button>
             <div class="pb-warn" id="pb-warn" role="status" hidden></div>
+            <div class="pb-pref">
+                <span class="pb-pref__label" id="pb-pref-label">Power</span>
+                <div class="pb-seg" id="pb-pref" role="group" aria-labelledby="pb-pref-label">
+                    <button type="button" class="pb-seg__btn" data-pref="low" aria-pressed="false"
+                            title="Within the spread limit, prefer weaker decks">Lower</button>
+                    <button type="button" class="pb-seg__btn is-active" data-pref="balanced" aria-pressed="true"
+                            title="Pods as close in Elo as possible">Balanced</button>
+                    <button type="button" class="pb-seg__btn" data-pref="high" aria-pressed="false"
+                            title="Within the spread limit, prefer stronger decks">Higher</button>
+                </div>
+            </div>
             <div class="pb-actions">
                 <button type="button" class="pb-btn pb-btn--primary" id="pb-create" disabled>Create pods</button>
                 <label class="pb-select pb-select--count">

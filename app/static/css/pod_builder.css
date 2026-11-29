@@ -159,6 +159,47 @@
 }
 .pb-warn small { display: block; color: var(--color-faint); margin-top: 2px; }
 
+/* Power preference: three-way segmented switch. */
+.pb-pref {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+}
+.pb-pref__label {
+    color: var(--color-faint);
+    font-size: var(--fs-xs);
+    letter-spacing: var(--letter-tracked);
+    text-transform: uppercase;
+}
+.pb-seg {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 3px;
+    background: var(--color-surface-2);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+}
+.pb-seg__btn {
+    background: transparent;
+    color: var(--color-muted);
+    border: 0;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font: inherit;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+}
+.pb-seg__btn:hover:not(.is-active) { color: var(--color-text-strong); }
+.pb-seg__btn.is-active {
+    background: var(--color-accent-tint);
+    color: var(--color-accent);
+    font-weight: var(--fw-semibold);
+    box-shadow: inset 0 0 0 1px var(--accent-border-strong);
+}
+.pb-seg__btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
 .pb-actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
 .pb-btn {
     background: var(--color-surface-2);
@@ -215,6 +256,7 @@
     color: var(--color-win);
 }
 .pb-pod.is-out .pb-pill { background: #2d1a17; color: var(--color-loss); }
+.pb-pod__mean { color: var(--color-faint); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 
 .pb-pod__body { position: relative; }
 /* Grid lines and the spread band live in a layer aligned to the track column. */

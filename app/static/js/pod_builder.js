@@ -19,6 +19,7 @@
     var seats = [];            // player id or null, one per dropdown
     var fixed = {};            // player id -> deck id
     var lastPods = [];
+    var preference = 'balanced';   // 'low' | 'balanced' | 'high'
 
     var $ = function (id) { return document.getElementById(id); };
 
@@ -198,7 +199,23 @@
         box.hidden = !msg;
     }
 
-    $('pb-create').onclick = function () {
+    /* Power preference: changing it re-runs the search when pods are shown. */
+    Array.prototype.forEach.call(document.querySelectorAll('#pb-pref .pb-seg__btn'), function (b) {
+        b.onclick = function () {
+            if (b.dataset.pref === preference) return;
+            preference = b.dataset.pref;
+            document.querySelectorAll('#pb-pref .pb-seg__btn').forEach(function (o) {
+                var on = o === b;
+                o.classList.toggle('is-active', on);
+                o.setAttribute('aria-pressed', String(on));
+            });
+            if (lastPods.length && !$('pb-create').disabled) createPods();
+        };
+    });
+
+    $('pb-create').onclick = function () { createPods(); };
+
+    function createPods() {
         showError('');
         var btn = $('pb-create');
         btn.disabled = true;
@@ -209,7 +226,11 @@
                 'Content-Type': 'application/json',
                 'X-CSRFToken': csrfToken()
             },
-            body: JSON.stringify({ players: seats, fixed: fixed, top_n: Number($('pb-count').value) || 3 })
+            body: JSON.stringify({
+                players: seats, fixed: fixed,
+                top_n: Number($('pb-count').value) || 3,
+                preference: preference
+            })
         })
             .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
             .then(function (res) {
@@ -219,7 +240,7 @@
             })
             .catch(function () { showError('Could not reach the server.'); })
             .then(function () { btn.disabled = !seats.every(function (s) { return s != null; }); });
-    };
+    }
 
     /* ── Results: one shared Elo scale ───────────────────────────────────── */
     function scale(pods) {
@@ -256,7 +277,8 @@
             var pill = 'Spread ' + pod.spread + (pod.out_of_range ? ' · out of range' : '');
             wrap.append(el('div', { className: 'pb-pod__head' },
                 el('span', { className: 'pb-pod__title', textContent: 'Pod ' + (n + 1) }),
-                el('span', { className: 'pb-pill', textContent: pill })));
+                el('span', { className: 'pb-pill', textContent: pill }),
+                el('span', { className: 'pb-pod__mean', textContent: 'mean ' + pod.mean })));
 
             var body = el('div', { className: 'pb-pod__body' });
             var layer = el('div', { className: 'pb-pod__layer', 'aria-hidden': 'true' });

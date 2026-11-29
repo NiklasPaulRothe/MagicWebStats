@@ -20,12 +20,18 @@ Several pods are suggested at once, under two rules:
 Among all sets that satisfy the rules, the best set is the one with, in this
 order: the requested number of pods, the most pods inside ``target_spread``
 (so out-of-range pods only appear when no valid set has more in-range ones),
-the smallest total spread. This is an exact search, not a greedy pick.
+the smallest total cost. This is an exact search, not a greedy pick.
+
+Power preference
+----------------
+The cost of an in-range pod is its spread ("balanced", the default). With
+"high" or "low" it is ``POWER_SPREAD_WEIGHT * spread - mean`` (or ``+ mean``),
+so stronger (weaker) pods win while a large spread still counts against them.
+The preference never lets an out-of-range pod replace an in-range one.
 """
 
 from __future__ import annotations
 
-import bisect
 import heapq
 import itertools
 import math
@@ -35,7 +41,16 @@ from dataclasses import dataclass
 MIN_PLAYERS = 3
 MAX_PLAYERS = 5
 
-# The search looks at the best WINDOW pods (by spread). It widens the window
+PREF_BALANCED = "balanced"
+PREF_HIGH = "high"
+PREF_LOW = "low"
+PREFERENCES = (PREF_LOW, PREF_BALANCED, PREF_HIGH)
+# With a power preference, 1 Elo of spread costs this much mean Elo: at 0.5 a
+# pod 10 Elo stronger (or weaker) on average wins only if its spread is less
+# than 20 larger.
+POWER_SPREAD_WEIGHT = 0.5
+
+# The search looks at the best WINDOW pods (by rank). It widens the window
 # when that cannot give the requested number of pods or in-range pods.
 _WINDOW = 5000
 _MAX_WINDOW = 80000
@@ -77,17 +92,32 @@ def _score(decks: tuple[DeckOption, ...]) -> tuple[float, float]:
     return max(ratings) - min(ratings), math.sqrt(variance)
 
 
+def _pod_cost(decks: tuple[DeckOption, ...], spread: float, preference: str) -> float:
+    """Cost of an in-range pod under ``preference`` (lower is better)."""
+    if preference == PREF_BALANCED:
+        return spread
+    mean = sum(d.rating for d in decks) / len(decks)
+    power = mean if preference == PREF_HIGH else -mean
+    return POWER_SPREAD_WEIGHT * spread - power
+
+
 def _best_set(cands, k, in_range, exempt, max_deck_uses, need):
     """Exact search for the best ``k`` compatible candidates.
 
-    ``cands`` is sorted by (spread, stdev, ids); the first ``in_range`` of them
-    are inside the target spread. Returns ``(indices, complete)`` where
+    ``cands`` is sorted by (out_of_range, cost, stdev, ids), so the first
+    ``in_range`` of them are inside the target spread. A set's score is
+    (pods in range, -total cost). Returns ``(indices, complete)`` where
     ``complete`` is False only if the node budget ran out. ``indices`` is None
     when no valid set of size ``k`` exists (or none was found in budget).
     """
-    spreads = [c[0][0] for c in cands]
-    ids = [c[0][2] for c in cands]
+    costs = [c[0][1] for c in cands]
+    ids = [c[0][3] for c in cands]
     n = len(cands)
+    # Smallest cost from i onward: a lower bound for any remaining pick. Costs
+    # restart at the in-range/out-of-range boundary, hence a running minimum.
+    suffix_min = costs[:] + [math.inf]
+    for i in range(n - 2, -1, -1):
+        suffix_min[i] = min(costs[i], suffix_min[i + 1])
     uses: Counter[int] = Counter()
     chosen: list[int] = []
     best: list = [None, None]  # [score, indices]
@@ -110,8 +140,9 @@ def _best_set(cands, k, in_range, exempt, max_deck_uses, need):
                 best[0], best[1] = score, list(chosen)
             return
         for i in range(start, n - r + 1):
-            # Bounds only get worse as i grows, so the first failure ends it.
-            ub = (inr + min(r, max(0, in_range - i)), -(cost + r * spreads[i]))
+            # Both parts of the bound only get worse as i grows, so the first
+            # failure ends the loop.
+            ub = (inr + min(r, max(0, in_range - i)), -(cost + r * suffix_min[i]))
             if best[0] is not None and ub <= best[0]:
                 break
             nodes[0] += 1
@@ -121,7 +152,7 @@ def _best_set(cands, k, in_range, exempt, max_deck_uses, need):
                 continue
             chosen.append(i)
             uses.update(d for d in ids[i] if d not in exempt)
-            rec(i + 1, inr + (1 if i < in_range else 0), cost + spreads[i])
+            rec(i + 1, inr + (1 if i < in_range else 0), cost + costs[i])
             uses.subtract(d for d in ids[i] if d not in exempt)
             chosen.pop()
 
@@ -135,6 +166,7 @@ def balance_pod(
     max_deck_uses: int = 2,
     min_seat_diff: int = 2,
     target_spread: float | None = None,
+    preference: str = PREF_BALANCED,
 ) -> list[Pod]:
     """Return up to ``top_n`` balanced pods, best first.
 
@@ -144,7 +176,12 @@ def balance_pod(
     The returned pods obey the two rules in the module docstring and form the
     best valid set: ``top_n`` pods if any valid set that large exists, with as
     many pods as possible within ``target_spread`` (``None`` means no target),
-    and the smallest total spread. The result is sorted by spread.
+    and the smallest total cost. The result is sorted best first.
+
+    ``preference`` sets the cost of an in-range pod (see ``_pod_cost``):
+    ``"balanced"`` uses the spread, ``"high"`` / ``"low"`` favour a higher /
+    lower mean rating with the spread as a lighter penalty. Out-of-range pods
+    always cost their spread, so they stay as close as possible.
 
     A player with only one eligible deck cannot rotate, so that player is
     exempt from ``max_deck_uses`` and does not count as a seat that can differ.
@@ -160,6 +197,10 @@ def balance_pod(
         )
     if top_n < 1:
         raise PodBalancerError("top_n must be at least 1.")
+    if preference not in PREFERENCES:
+        raise PodBalancerError(
+            "preference must be one of: " + ", ".join(PREFERENCES)
+        )
     if not MIN_PLAYERS <= len(decks_by_player) <= MAX_PLAYERS:
         raise PodBalancerError(
             f"A pod needs {MIN_PLAYERS} to {MAX_PLAYERS} players, "
@@ -182,17 +223,19 @@ def balance_pod(
 
     def keyed(combo):
         spread, stdev = _score(combo)
-        return (spread, stdev, tuple(d.deck_id for d in combo)), combo, stdev
+        out = target_spread is not None and spread > target_spread
+        cost = spread if out else _pod_cost(combo, spread, preference)
+        # In-range pods first, each group ordered by cost. For "balanced" this
+        # is the same order as sorting by spread alone.
+        key = (out, cost, stdev, tuple(d.deck_id for d in combo))
+        return key, combo, stdev, spread
 
     def best_pods(limit: int):
         window = heapq.nsmallest(
             limit, (keyed(c) for c in itertools.product(*pools)),
             key=lambda item: item[0],
         )
-        in_range = (
-            len(window) if target_spread is None
-            else bisect.bisect_right([w[0][0] for w in window], target_spread)
-        )
+        in_range = sum(1 for w in window if not w[0][0])
         for k in range(min(top_n, len(window)), 0, -1):
             picked, complete = _best_set(
                 window, k, in_range, exempt, max_deck_uses, need
@@ -204,10 +247,10 @@ def balance_pod(
     limit = _WINDOW
     while True:
         _, _, chosen, _ = best_pods(limit)
-        # Candidates outside the window have a larger spread than any inside
-        # it. If the window holds an out-of-range pod, nothing outside it is in
-        # range, so the in-range count is already optimal. Only the tie-break
-        # on total spread is limited to the window. Widen when the rules left
+        # Candidates outside the window rank behind every candidate inside it.
+        # If the window holds an out-of-range pod, every in-range pod is in the
+        # window, so the in-range count is already optimal. Only the tie-break
+        # on total cost is limited to the window. Widen when the rules left
         # too few pods.
         if len(chosen) >= top_n or limit >= total or limit >= _MAX_WINDOW:
             break
@@ -215,6 +258,6 @@ def balance_pod(
 
     chosen.sort(key=lambda item: item[0])
     return [
-        Pod(tuple(zip(players, combo)), key[0], stdev)
-        for key, combo, stdev in chosen
+        Pod(tuple(zip(players, combo)), spread, stdev)
+        for _, combo, stdev, spread in chosen
     ]
