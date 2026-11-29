@@ -18,12 +18,13 @@ def card_meta():
     cards = get_card_usage_counts()
 
     # Deck list for the sidebar: active decks with a loaded decklist
-    # (Archidekt- or Moxfield-sourced)
+    # (Archidekt-, Moxfield- or ManaBox-sourced)
     rows = (
         db.session.query(Deck.name, Deck.commander, Player.name)
         .join(Player, Player.id == Deck.player_id)
         .filter(and_(
-            or_(Deck.decksite.contains('archidekt'), Deck.decksite.contains('moxfield')),
+            or_(Deck.decksite.contains('archidekt'), Deck.decksite.contains('moxfield'),
+                Deck.decksite.contains('manabox')),
             Deck.active == True,  # noqa: E712
         ))
         .all()

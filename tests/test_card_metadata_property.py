@@ -36,6 +36,8 @@ decksite_strategy = st.one_of(
     st.just('archidekt'),
     st.just('https://archidekt.com/decks/12345'),
     st.just('moxfield'),
+    st.just('manabox'),
+    st.just('https://example.com/decks/1'),
     st.just(''),
 )
 
@@ -114,21 +116,22 @@ def reference_card_usage_counts(session):
     Reproduces the exact behavior of the original code:
     1. Get distinct names from DeckComponent where card_id is not None
     2. Get all DeckComponent entries where card_id is not None
-    3. Get active deck IDs where decksite contains 'archidekt'
+    3. Get active deck IDs whose decksite is a supported source (Archidekt,
+       Moxfield or ManaBox)
     4. For each name, loop all entries summing count for those in active decks
     5. Only include entries where count > 0
     """
-    from sqlalchemy import and_
-
     names = session.query(DeckComponent.name).filter(
         DeckComponent.card_id.isnot(None)
     ).distinct().all()
 
     entries = DeckComponent.query.filter(DeckComponent.card_id.isnot(None)).all()
 
-    decks = Deck.query.filter(
-        and_(Deck.decksite.contains('archidekt'), Deck.active == True)  # noqa: E712
-    ).all()
+    sources = ('archidekt', 'moxfield', 'manabox')
+    decks = [
+        deck for deck in Deck.query.filter(Deck.active == True).all()  # noqa: E712
+        if deck.decksite and any(s in deck.decksite for s in sources)
+    ]
     active_decks = [deck.id for deck in decks]
 
     cards = []
