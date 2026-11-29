@@ -772,7 +772,8 @@ def get_deck_highlights(player_id: int, min_games_best: int = 5) -> dict:
         ``min_games_best`` games (ties broken by more games, then deck name).
         This threshold avoids rewarding a 100%-on-one-game deck (Req 5.2).
 
-    Both highlights are drawn from the player's non-cEDH games (Req 5.4). The
+    Both highlights are drawn from the player's non-cEDH games (Req 5.4) and
+    only consider active decks; archived decks are excluded. The
     aggregation is a single grouped query joined to ``Deck`` (no N+1), mirroring
     the pattern used by ``get_head_to_head``.
 
@@ -807,6 +808,7 @@ def get_deck_highlights(player_id: int, min_games_best: int = 5) -> dict:
         .join(Deck, Deck.id == Participant.deck_id)
         .where(Participant.player_id == player_id)
         .where(Game.cedh != True)  # noqa: E712
+        .where(Deck.active == True)  # noqa: E712  archived decks are excluded
         .group_by(Deck.id, Deck.name, Deck.commander)
     )
     rows = db.session.execute(stmt).all()
