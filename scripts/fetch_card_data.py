@@ -395,7 +395,7 @@ def calculate_elo_ratings(conn=None):
 
 
 def reload_all_decks():
-    """Re-import every deck's cards from its source site (Archidekt/Moxfield).
+    """Re-import every deck's cards from its source site (Archidekt/Moxfield/ManaBox).
 
     Reuses the application's import functions so the nightly run applies the
     same logic as a manual import: all cards are stored with an in_deck flag
@@ -411,6 +411,7 @@ def reload_all_decks():
     from app.models import Deck
     from app.third_party_data.deckbuilder import (
         load_cards_from_archidekt,
+        load_cards_from_manabox,
         load_cards_from_moxfield,
     )
 
@@ -428,6 +429,10 @@ def reload_all_decks():
                     time.sleep(1)
                 elif 'moxfield' in deck.decksite:
                     load_cards_from_moxfield(deck.archidekt_id.strip(), deck.id)
+                    reloaded += 1
+                    time.sleep(1)
+                elif 'manabox' in deck.decksite:
+                    load_cards_from_manabox(deck.archidekt_id.strip(), deck.id)
                     reloaded += 1
                     time.sleep(1)
             except Exception as e:

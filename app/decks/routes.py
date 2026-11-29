@@ -1182,7 +1182,7 @@ def collection_board_fragment(deck_id):
 @login_required
 def reload_deck(deck_id):
     from app.third_party_data.deckbuilder import (
-        load_cards_from_archidekt, load_cards_from_moxfield,
+        load_cards_from_archidekt, load_cards_from_manabox, load_cards_from_moxfield,
     )
 
     deck = db.get_or_404(models.Deck, deck_id)
@@ -1217,6 +1217,8 @@ def reload_deck(deck_id):
             load_cards_from_archidekt(deck.archidekt_id.strip(), deck.id)
         elif 'moxfield' in deck.decksite:
             load_cards_from_moxfield(deck.archidekt_id.strip(), deck.id)
+        elif 'manabox' in deck.decksite:
+            load_cards_from_manabox(deck.archidekt_id.strip(), deck.id)
         else:
             return jsonify({
                 'ok': False,

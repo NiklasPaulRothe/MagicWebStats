@@ -396,7 +396,7 @@ def compute_deck_performance(
 
 
 def get_card_usage_counts() -> list[dict[str, object]]:
-    """Compute card usage counts across active Archidekt- and Moxfield-sourced decks.
+    """Compute card usage counts across active Archidekt-, Moxfield- and ManaBox-sourced decks.
 
     Uses a single GROUP BY query instead of the O(n*m) nested Python loop
     in the original implementation.
@@ -410,6 +410,7 @@ def get_card_usage_counts() -> list[dict[str, object]]:
             sa.or_(
                 Deck.decksite.contains('archidekt'),
                 Deck.decksite.contains('moxfield'),
+                Deck.decksite.contains('manabox'),
             ),
             Deck.active == True,  # noqa: E712
         )
