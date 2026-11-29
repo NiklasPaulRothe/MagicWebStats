@@ -127,7 +127,8 @@ a.mds-card__commander:hover { color: var(--color-text-strong); text-decoration: 
     grid-area: stats;
     margin: 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* 5 facts per card; wraps to a second row only when the card is narrow. */
+    grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
     gap: var(--space-3);
 }
 .mds-card__stats > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

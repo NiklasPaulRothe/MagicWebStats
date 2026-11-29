@@ -137,6 +137,7 @@
                 <div><dt>Games</dt><dd>${d.games ?? 0}</dd></div>
                 <div><dt>Wins</dt><dd>${d.wins ?? 0}</dd></div>
                 <div><dt>Winrate</dt><dd>${fmtPct(d.winrate_pct)}</dd></div>
+                <div><dt>Elo</dt><dd>${d.elo == null ? dash : d.elo}</dd></div>
                 <div><dt>Avg win T.</dt><dd>${fmtNum(avgTurn(d))}</dd></div>
             </dl>
             <div class="mds-card__share">

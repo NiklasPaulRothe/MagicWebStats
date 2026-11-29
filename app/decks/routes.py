@@ -19,7 +19,11 @@ from app.services.deck_service import (
     build_game_history,
 )
 from app.services.elo_service import recalculate_all_elo, DECK_OWNER_OVERRIDE_PLAYER_ID
-from app.services.stats_service import compute_participant_averages, compute_deck_performance
+from app.services.stats_service import (
+    compute_participant_averages,
+    compute_deck_performance,
+    compute_deck_removal_stats,
+)
 
 # --- CSRF Audit (Requirement 16.1) ---
 # All POST endpoints in this module are protected by Flask-WTF CSRFProtect (init'd in app/__init__.py).
@@ -270,6 +274,10 @@ def deck_show(deckname):
         sa.select(models.Achievement).where(models.Achievement.deck_id == deck.id)
     ).all()
 
+    # Removal averages over the games where removal was tracked. `participants`
+    # already holds every pilot's row for a shared (precon) deck.
+    removal_stats = compute_deck_removal_stats(participants)
+
     # === Participant field averages (strictly for Player 1 and User ID 1) ===
     show_private_avgs = (deck.player_id == 1 and getattr(current_user, "id", None) == 1)
     participant_avgs = {}
@@ -342,6 +350,7 @@ def deck_show(deckname):
         is_owner=is_owner,
         is_shared_deck=is_shared_deck,
         pilot_summary=pilot_summary,
+        removal_stats=removal_stats,
         achievements=achievements,
         show_private_avgs=show_private_avgs,
         participant_avgs=participant_avgs,

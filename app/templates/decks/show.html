@@ -147,6 +147,15 @@
             <div><dt>Avg win turn</dt><dd data-perf="avg_turns">{{ deck_stats.avg_turns }}</dd></div>
             <div><dt>Median</dt><dd data-perf="median_turns">{{ deck_stats.median_turns }}</dd></div>
             <div><dt>Range</dt><dd data-perf="range">{{ deck_stats.min_turns }} – {{ deck_stats.max_turns }}</dd></div>
+            {# Averages over the games where removal was entered; not affected by the range chips. #}
+            <div title="Average over the {{ removal_stats.played.n }} game{{ '' if removal_stats.played.n == 1 else 's' }} where removal played was tracked">
+                <dt>Removal played</dt>
+                <dd>{% if removal_stats.played.avg is not none %}{{ removal_stats.played.avg }} <small class="dd-kpi__sub">{{ removal_stats.played.n }} {{ 'game' if removal_stats.played.n == 1 else 'games' }}</small>{% else %}–{% endif %}</dd>
+            </div>
+            <div title="Average over the {{ removal_stats.targeted.n }} game{{ '' if removal_stats.targeted.n == 1 else 's' }} where removal targeted at the deck was tracked">
+                <dt>Targeted by removal</dt>
+                <dd>{% if removal_stats.targeted.avg is not none %}{{ removal_stats.targeted.avg }} <small class="dd-kpi__sub">{{ removal_stats.targeted.n }} {{ 'game' if removal_stats.targeted.n == 1 else 'games' }}</small>{% else %}–{% endif %}</dd>
+            </div>
         </dl>
 
         {% if has_filters %}
