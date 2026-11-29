@@ -52,6 +52,7 @@
         name:          [(d) => (d.name || '').toLowerCase(), 'asc'],
         winrate:       [(d) => d.winrate_pct, 'desc'],
         avg_win_turns: [avgTurn, 'asc'],
+        elo:           [(d) => d.elo, 'desc'],   // unrated (null) decks sort last
     };
 
     function sortDecks(list, key) {
@@ -124,9 +125,18 @@
                       </form>`;
         }
 
+        const elo = d.elo == null
+            ? `<span class="mds-elo mds-elo--unrated" title="Unrated: fewer than 5 counted games">
+                   <span class="mds-elo__label">Elo</span><span class="mds-elo__value">${dash}</span></span>`
+            : `<span class="mds-elo" title="Current deck Elo">
+                   <span class="mds-elo__label">Elo</span><span class="mds-elo__value">${esc(d.elo)}</span></span>`;
+
         return `
         <article class="mds-card${view === 'archived' ? ' mds-card--archived' : ''}">
-            <img class="mds-card__art" src="${esc(d.image_uri || DEFAULT_IMG)}" alt="" loading="lazy">
+            <div class="mds-card__side">
+                ${elo}
+                <img class="mds-card__art" src="${esc(d.image_uri || DEFAULT_IMG)}" alt="" loading="lazy">
+            </div>
             <div class="mds-card__head">
                 <h2 class="mds-card__name"><a class="mds-card__link" href="${url}">${esc(d.name)}</a></h2>
                 ${commander}
@@ -137,7 +147,6 @@
                 <div><dt>Games</dt><dd>${d.games ?? 0}</dd></div>
                 <div><dt>Wins</dt><dd>${d.wins ?? 0}</dd></div>
                 <div><dt>Winrate</dt><dd>${fmtPct(d.winrate_pct)}</dd></div>
-                <div><dt>Elo</dt><dd>${d.elo == null ? dash : d.elo}</dd></div>
                 <div><dt>Avg win T.</dt><dd>${fmtNum(avgTurn(d))}</dd></div>
             </dl>
             <div class="mds-card__share">

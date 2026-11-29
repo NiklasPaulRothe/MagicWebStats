@@ -78,8 +78,42 @@
 .mds-card:focus-within { border-color: var(--accent-border-strong); box-shadow: var(--shadow-glow); }
 .mds-card--archived .mds-card__art { opacity: 0.6; }
 
-.mds-card__art {
+/* Left column: Elo badge stacked above the commander art. */
+.mds-card__side {
     grid-area: art;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 80px;
+}
+.mds-elo {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 5px;
+    padding: 3px 0;
+    background: var(--color-accent-tint);
+    border: 1px solid var(--accent-border-strong);
+    border-radius: var(--radius-pill);
+    line-height: 1;
+}
+.mds-elo__label {
+    color: var(--color-faint);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: var(--letter-tracked);
+}
+.mds-elo__value {
+    color: var(--color-accent);
+    font-size: var(--fs-md);
+    font-weight: var(--fw-bold);
+    font-variant-numeric: tabular-nums;
+}
+.mds-elo--unrated { background: transparent; border-color: var(--accent-border); }
+.mds-elo--unrated .mds-elo__value { color: var(--color-faint); font-weight: var(--fw-normal); }
+.mds-card--archived .mds-elo { opacity: 0.6; }
+
+.mds-card__art {
     width: 80px;
     height: 112px;          /* keeps the 63:88 card proportion */
     object-fit: cover;
@@ -127,8 +161,7 @@ a.mds-card__commander:hover { color: var(--color-text-strong); text-decoration: 
     grid-area: stats;
     margin: 0;
     display: grid;
-    /* 5 facts per card; wraps to a second row only when the card is narrow. */
-    grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-3);
 }
 .mds-card__stats > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
