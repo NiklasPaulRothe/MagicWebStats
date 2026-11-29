@@ -5,7 +5,13 @@ Pure logic: no Flask or database imports. Callers load the decks
 ``DeckOption`` objects. ``app.services.pod_builder_service`` does that for the
 website.
 
-"Balanced" means a small Elo spread, ``max(rating) - min(rating)``. Ties are
+"Balanced" means a small *balance score*: the Elo spread
+(``max(rating) - min(rating)``) plus the largest gap between two neighbouring
+decks when the ratings are sorted. The gap term favours evenly spaced pods
+over "three close decks and one outlier": 400/433/467/500 (gap 33) beats
+400/490/495/500 (gap 90) at the same spread, and an evenly spaced pod may
+win with a somewhat larger spread (80 + 27 = 107 beats 60 + 55 = 115). The
+``target_spread`` limit itself still applies to the spread alone. Ties are
 broken by the standard deviation of the ratings, then by deck ids so the
 result is deterministic.
 
@@ -24,10 +30,11 @@ the smallest total cost. This is an exact search, not a greedy pick.
 
 Power preference
 ----------------
-The cost of an in-range pod is its spread ("balanced", the default). With
-"high" or "low" it is ``POWER_SPREAD_WEIGHT * spread - mean`` (or ``+ mean``),
-so stronger (weaker) pods win while a large spread still counts against them.
-The preference never lets an out-of-range pod replace an in-range one.
+The cost of an in-range pod is its balance score ("balanced", the default).
+With "high" or "low" it is ``POWER_SPREAD_WEIGHT * balance - mean`` (or
+``+ mean``), so stronger (weaker) pods win while a poor balance still counts
+against them. Out-of-range pods always cost their balance score. The
+preference never lets an out-of-range pod replace an in-range one.
 """
 
 from __future__ import annotations
@@ -45,9 +52,9 @@ PREF_BALANCED = "balanced"
 PREF_HIGH = "high"
 PREF_LOW = "low"
 PREFERENCES = (PREF_LOW, PREF_BALANCED, PREF_HIGH)
-# With a power preference, 1 Elo of spread costs this much mean Elo: at 0.5 a
-# pod 10 Elo stronger (or weaker) on average wins only if its spread is less
-# than 20 larger.
+# With a power preference, 1 point of balance score costs this much mean Elo:
+# at 0.5 a pod 10 Elo stronger (or weaker) on average wins only if its balance
+# score is less than 20 worse.
 POWER_SPREAD_WEIGHT = 0.5
 
 # The search looks at the best WINDOW pods (by rank). It widens the window
@@ -92,13 +99,24 @@ def _score(decks: tuple[DeckOption, ...]) -> tuple[float, float]:
     return max(ratings) - min(ratings), math.sqrt(variance)
 
 
-def _pod_cost(decks: tuple[DeckOption, ...], spread: float, preference: str) -> float:
+def _balance(decks: tuple[DeckOption, ...], spread: float) -> float:
+    """Spread plus the largest gap between neighbouring ratings (sorted).
+
+    The gap is smallest when the decks are evenly spaced between the weakest
+    and the strongest, so this penalises a lone outlier.
+    """
+    ratings = sorted(d.rating for d in decks)
+    max_gap = max(b - a for a, b in zip(ratings, ratings[1:]))
+    return spread + max_gap
+
+
+def _pod_cost(decks: tuple[DeckOption, ...], balance: float, preference: str) -> float:
     """Cost of an in-range pod under ``preference`` (lower is better)."""
     if preference == PREF_BALANCED:
-        return spread
+        return balance
     mean = sum(d.rating for d in decks) / len(decks)
     power = mean if preference == PREF_HIGH else -mean
-    return POWER_SPREAD_WEIGHT * spread - power
+    return POWER_SPREAD_WEIGHT * balance - power
 
 
 def _best_set(cands, k, in_range, exempt, max_deck_uses, need):
@@ -179,9 +197,10 @@ def balance_pod(
     and the smallest total cost. The result is sorted best first.
 
     ``preference`` sets the cost of an in-range pod (see ``_pod_cost``):
-    ``"balanced"`` uses the spread, ``"high"`` / ``"low"`` favour a higher /
-    lower mean rating with the spread as a lighter penalty. Out-of-range pods
-    always cost their spread, so they stay as close as possible.
+    ``"balanced"`` uses the balance score (spread + largest neighbour gap),
+    ``"high"`` / ``"low"`` favour a higher / lower mean rating with the
+    balance score as a lighter penalty. Out-of-range pods always cost their
+    balance score, so they stay as even as possible.
 
     A player with only one eligible deck cannot rotate, so that player is
     exempt from ``max_deck_uses`` and does not count as a seat that can differ.
@@ -224,9 +243,10 @@ def balance_pod(
     def keyed(combo):
         spread, stdev = _score(combo)
         out = target_spread is not None and spread > target_spread
-        cost = spread if out else _pod_cost(combo, spread, preference)
-        # In-range pods first, each group ordered by cost. For "balanced" this
-        # is the same order as sorting by spread alone.
+        balance = _balance(combo, spread)
+        cost = balance if out else _pod_cost(combo, balance, preference)
+        # In-range pods first (the limit is on the spread alone), each group
+        # ordered by cost.
         key = (out, cost, stdev, tuple(d.deck_id for d in combo))
         return key, combo, stdev, spread
 
