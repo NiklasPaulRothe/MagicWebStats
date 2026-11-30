@@ -35,6 +35,11 @@ WHERE d.id = p.deck_id
   AND p.commander IS NULL
   AND p.color_identity IS NULL;
 
+-- participants has a DEFERRED constraint trigger (seat check). The UPDATE above
+-- queues its events until commit, and Postgres refuses ALTER TABLE while
+-- events are pending. Run the deferred checks now so the ALTERs below work.
+SET CONSTRAINTS ALL IMMEDIATE;
+
 -- Every participant has a deck (deck_id NOT NULL, FK), and decks.commander and
 -- decks.color_identity are NOT NULL, so after the fill these can be NOT NULL.
 ALTER TABLE magic_stats_owner.participants ALTER COLUMN commander      SET NOT NULL;
