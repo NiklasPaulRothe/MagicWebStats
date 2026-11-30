@@ -44,7 +44,7 @@ FINISHES = {'nonfoil': 'has_nonfoil', 'foil': 'has_foil', 'etched': 'has_etched'
 COLLECTION_FILTERS = ('owned', 'free')                 # tri-state each
 # Deck format -> legality key in card_legalities.
 FORMAT_LEGALITY = {'Commander': 'commander', 'Brawl': 'brawl', 'Pauper': 'pauper', 'Modern': 'modern',
-                   'Standard': 'standard'}
+                   'Standard': 'standard', 'Value Vintage': 'vintage', 'Canadian Highlander': 'vintage'}
 NOT_SEARCHABLE_LAYOUTS = ('token', 'double_faced_token', 'emblem', 'art_series')
 NUMBER_RANGE = range(0, 21)
 
@@ -342,7 +342,7 @@ def representative(printings: list[Card], owned: dict[str, int]) -> Card:
 
 
 def _decks_with(player_id, oracle_ids) -> dict[str, list[dict]]:
-    """The player's decks that contain each oracle id on a board that counts toward the deck (F10)."""
+    """The player's active decks that contain each oracle id on a board that counts toward the deck (F10)."""
     out: dict[str, list[dict]] = {}
     if player_id is None or not oracle_ids:
         return out
@@ -352,7 +352,8 @@ def _decks_with(player_id, oracle_ids) -> dict[str, list[dict]]:
         .join(Deck, Deck.id == DeckComponent.deck_id)
         .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
         .join(Card, Card.id == DeckComponent.card_id)
-        .where(Deck.player_id == player_id, DeckBoard.counts_deck.is_(True), Card.oracle_id.in_(oracle_ids))
+        .where(Deck.player_id == player_id, Deck.active.is_(True),      # active decks only (owner, S9 review)
+               DeckBoard.counts_deck.is_(True), Card.oracle_id.in_(oracle_ids))
         .distinct().order_by(Deck.name)).all()
     for oracle_id, deck_id, name in rows:
         out.setdefault(oracle_id, []).append({'id': deck_id, 'name': name})

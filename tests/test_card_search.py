@@ -97,7 +97,7 @@ def _names(filters, view="cards", sort="name", dir="asc", **kw):
 def test_clean_filters_drops_junk():
     clean = cs.clean_filters({"name": "  elf  ", "colors": ["g", "x"], "cmc_min": "abc", "cmc_max": "3",
                               "rarity": ["rare", "nope"], "ub": "maybe", "promo": "exclude",
-                              "frame": "1993", "frame_state": "require", "legal": "vintage", "price_min": "-1"})
+                              "frame": "1993", "frame_state": "require", "legal": "nonsense", "price_min": "-1"})
     assert clean == {"name": "elf", "colors": ["G"], "colors_mode": "including", "cmc_max": 3,
                      "rarity": ["rare"], "promo": "exclude", "frame": "1993", "frame_state": "require"}
     assert cs.clean_options({"view": "x", "sort": "popularity", "page": "0"}) == \
@@ -203,6 +203,21 @@ def test_deck_filters_are_off_by_default_and_mark_illegal_cards(app, base):
     assert rows["Sol Ring"]["not_legal"] and not rows["The One Ring"]["not_legal"]
     assert _names({"deck_identity": "require"}, deck=deck) == ["Llanowar Elves", "Sol Ring", "The One Ring"]
     assert _names({"deck_legal": "exclude"}, deck=deck) == ["Sol Ring"]
+
+
+def test_in_your_decks_lists_active_decks_only(app, base):
+    from app.models import DeckBoard, DeckComponent
+    _db.session.add(Deck(id=2, name="Old elves", commander="Leader", player_id=1, active=False,
+                         color_identity="G", format="Commander"))
+    _db.session.flush()
+    for deck_id in (1, 2):
+        board = _db.session.scalar(sa.select(DeckBoard).where(DeckBoard.deck_id == deck_id,
+                                                               DeckBoard.kind == "main"))
+        _db.session.add(DeckComponent(deck_id=deck_id, card_id="le1", name="Llanowar Elves", count=1,
+                                      board_id=board.id, in_deck=True))
+    _db.session.commit()
+    found = cs._decks_with(1, ["o-le"])["o-le"]
+    assert [d["name"] for d in found] == ["Elves"]
 
 
 # --- presets (F7) ---------------------------------------------------------------------------------------------
