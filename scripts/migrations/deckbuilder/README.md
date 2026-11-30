@@ -89,5 +89,6 @@ Apply one migration locally with the check around it:
 | 27.11.2026 | S3 deck-routes-by-id (code only, no schema change): `after_s3_20261128.json` compared with `after_s2_20261128.json` | LOSS 0, CHANGED 0, ADDED 0 |
 | 30.11.2026 | S4a start: local snapshot `before_s4a_20261128.json` | baseline for S4a (29 tables) |
 | 30.11.2026 | Migration 002 applied to the local database (`apply_local.py`) | LOSS 0, CHANGED 0, ADDED 1 (`deck_view_settings`, 0 rows); re-run changed nothing |
+| 30.11.2026 | S4a done: local snapshot `after_s4a_20261128.json` compared with `before_s4a_20261128.json` | LOSS 0, CHANGED 0, ADDED 1 (`deck_view_settings`, now 1 row: a saved deck view from using the local site). Only schema change in S4a is migration 002 |
 
 Note on the check: CHANGED is only reported for columns of tables whose row count did not change. In the baseline run the `cards` table gained one row, so updated prices on existing cards were not listed as CHANGED. LOSS detection (fewer rows, fewer non-NULL values, missing tables or columns) is not affected.
