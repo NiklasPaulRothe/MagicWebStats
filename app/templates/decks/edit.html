@@ -51,6 +51,18 @@
         </div>
     </div>
 
+    {% if deck.format == 'Commander' %}
+    <div class="form-section" style="margin-top: 30px;">
+        <h2 class="section-header">{{ _('Different commander') }}</h2>
+        {% if has_games %}
+        <p>{{ _('This deck has recorded games, so its commander cannot be changed. You can create a new deck with another commander.') }}</p>
+        {% else %}
+        <p>{{ _('A different commander normally means a new deck, so the statistics stay separate.') }}</p>
+        {% endif %}
+        <a class="btn" href="{{ url_for('decks.deck_new_commander', deck_id=deck.id) }}">{{ _('Create a new deck with another commander') }}</a>
+    </div>
+    {% endif %}
+
     <div class="form-section" style="margin-top: 30px;">
         <h2 class="section-header">{{ _('Delete deck') }}</h2>
         {% if has_games %}

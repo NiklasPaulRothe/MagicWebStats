@@ -262,3 +262,62 @@ def detach_deck(deck: Deck, user) -> None:
     deck.decklist = None
     deck.decksite = None
     deck.archidekt_id = None
+
+
+# --- Commander lock (spec S9, Requirement 7.3) -----------------------------------------------------
+# A Commander deck with at least one recorded game keeps its commander: games and statistics belong
+# to that commander. A change creates a new deck (deck_commander_service.new_deck_with_commander).
+# The deck's commander and partner names never change in place; what could change is the commander
+# board. An edit that changes the commander board is refused unless the board still agrees with the
+# deck's names.
+
+class DeckCommanderLocked(DeckEditError):
+    """The commander of a deck with games cannot be changed in place."""
+
+
+def commander_locked(deck: Deck) -> bool:
+    from app.models import DECK_FORMAT_COMMANDER
+    return deck.format == DECK_FORMAT_COMMANDER and game_count(deck.id) > 0
+
+
+def commander_signature(deck_id: int) -> tuple:
+    """The commander board as a comparable value: (lower-case name, quantity) per line."""
+    rows = db.session.execute(
+        sa.select(DeckComponent.name, DeckComponent.count)
+        .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
+        .where(DeckComponent.deck_id == deck_id, DeckBoard.kind == 'commander')).all()
+    return tuple(sorted(((name or '').lower(), count or 1) for name, count in rows))
+
+
+def _board_agrees_with_names(deck: Deck, signature: tuple) -> bool:
+    """Every card on the commander board is the deck's commander or partner (an empty board agrees)."""
+    from app.services.deck_view_service import name_keys
+    wanted = name_keys(deck.commander) | name_keys(deck.partner)
+    return all(name_keys(name) & wanted for name, _count in signature)
+
+
+def commander_guarded(func):
+    """Decorator for service functions ``func(deck, user, ...)`` that can change the commander board.
+
+    The check compares the commander board before and after the edit. It raises
+    ``DeckCommanderLocked`` when the deck is locked and the change leaves a card on the board that is
+    not the deck's commander or partner. The caller rolls the transaction back, as for every
+    ``DeckEditError``.
+    """
+    import functools
+
+    @functools.wraps(func)
+    def wrapper(deck, user, *args, **kwargs):
+        if not commander_locked(deck):
+            return func(deck, user, *args, **kwargs)
+        before = commander_signature(deck.id)
+        result = func(deck, user, *args, **kwargs)
+        db.session.flush()
+        after = commander_signature(deck.id)
+        if after != before and not _board_agrees_with_names(deck, after):
+            from app.i18n import _
+            raise DeckCommanderLocked(_(
+                'The commander of a deck with recorded games cannot be changed. '
+                'Create a new deck with the new commander instead.'))
+        return result
+    return wrapper

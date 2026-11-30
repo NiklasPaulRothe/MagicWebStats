@@ -22,7 +22,7 @@ from app.models import (BOARD_COMMANDER, BOARD_COMPANION, BOARD_MAIN, BOARD_MAYB
                         DeckComponent)
 from app.services.deck_card_service import (MAX_LINES_PER_DECK, MAX_QUANTITY, check_cards_editable,
                                             choose_default_printing, clean_categories)
-from app.services.deck_edit_service import DeckEditError
+from app.services.deck_edit_service import DeckEditError, commander_guarded
 from app.services.deck_history import diff_lines, record_event, snapshot_lines
 
 MAX_TEXT_BYTES = 200 * 1024
@@ -225,6 +225,7 @@ def _add_tags(deck, user, line, names):
     write_line_tags(line, sorted(ids)[:20])
 
 
+@commander_guarded
 def apply_import(deck, user, text: str, mode: str = 'add', choices: dict | None = None,
                  snapshot_name: str | None = None) -> dict:
     """Apply the import that ``build_preview`` showed. Returns counts. Does not commit.

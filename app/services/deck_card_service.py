@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from app import db
 from app.models import (BOARD_MAIN, Card, DeckBoard, DeckComponent, DeckComponentCategory,
                         DeckComponentTag)
-from app.services.deck_edit_service import DeckEditError, can_edit
+from app.services.deck_edit_service import DeckEditError, can_edit, commander_guarded
 from app.services.deck_history import record_event
 
 MAX_LINES_PER_DECK = 5000
@@ -190,6 +190,7 @@ def choose_default_printing(player_id: int | None, printings: list[Card]) -> Car
 
 # --- add, quantity, remove ---------------------------------------------------------------
 
+@commander_guarded
 def add_card(deck, user, name, *, board=None, quantity=1, card_id=None) -> DeckComponent:
     """Add a card by name, or a chosen printing by ``card_id`` (card search, S7). A line with the
     same printing, finish, language and board gets the quantity added; otherwise a new line is
@@ -241,6 +242,7 @@ def add_card(deck, user, name, *, board=None, quantity=1, card_id=None) -> DeckC
     return line
 
 
+@commander_guarded
 def set_quantity(deck, user, line_id, quantity) -> None:
     """Change one line's quantity. Does not commit."""
     check_cards_editable(deck, user)
@@ -254,6 +256,7 @@ def set_quantity(deck, user, line_id, quantity) -> None:
                                             'new': quantity, 'before': _event_lines(before)})
 
 
+@commander_guarded
 def remove_lines(deck, user, line_ids) -> int:
     """Remove lines (their categories and collection marks go with them). Returns how many."""
     check_cards_editable(deck, user)

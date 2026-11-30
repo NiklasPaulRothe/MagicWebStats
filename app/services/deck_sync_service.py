@@ -18,7 +18,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.models import DEFAULT_BOARDS, DeckBoard, DeckComponent
-from app.services.deck_edit_service import DeckEditError, can_edit
+from app.services.deck_edit_service import DeckEditError, can_edit, commander_guarded
 from app.services.deck_history import diff_lines, record_event, snapshot_lines
 
 DEFAULT_BOARD_NAMES = {kind: name for kind, name, _pos, _counts in DEFAULT_BOARDS}
@@ -73,6 +73,7 @@ def check(deck, user) -> dict:
             'unchanged': not (diff['added'] or diff['removed'] or diff['changed'] or printing_changes)}
 
 
+@commander_guarded
 def apply(deck, user) -> dict:
     """Replace the card list with the source's, keeping the marks. Writes one ``import`` event.
 

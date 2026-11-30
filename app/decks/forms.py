@@ -75,6 +75,22 @@ class DeckEditForm(FlaskForm):
             raise ValidationError(_('A deck with this name already exists.'))
 
 
+class DeckNewCommanderForm(FlaskForm):
+    """A new deck with another commander (spec S9). The service validates every value."""
+
+    commander = StringField(_l('New commander'), validators=[DataRequired()])
+    partner = StringField(_l('Partner'), validators=[Optional()])
+    color_identity = SelectField(_l('Color identity'), validate_choice=False)
+    confirm = BooleanField(_l('I understand that this creates a new deck'), validators=[DataRequired()])
+    submit = SubmitField(_l('Create the new deck'))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.color_identity.choices = [
+            (name, name) for (name,) in db.session.execute(
+                sa.select(ColorIdentity.name).order_by(ColorIdentity.name))]
+
+
 class DeckCreateForm(FlaskForm):
     """Create an empty deck on the site (spec S6a). The service validates every value."""
 

@@ -61,6 +61,7 @@ def stream_jsonl_gz(source: str) -> Iterator[dict]:
 # re-exported here under their old names. The module is importable both when
 # this file runs as a script (scripts/ on sys.path) and as `scripts.fetch_card_data`.
 try:
+    from scripts.format_lists import run_formats_phase
     from scripts import card_import_report as _report
     from scripts.card_extract import (  # noqa: F401  (card_type_line/card_oracle_id re-exported)
         CARD_COLUMNS, card_oracle_id, card_row, card_type_line, choose_first_prints, face_rows,
@@ -68,6 +69,7 @@ try:
         produced_mana_rows, promo_type_rows, token_link_rows,
     )
 except ImportError:  # run as `python scripts/fetch_card_data.py`
+    from format_lists import run_formats_phase  # type: ignore[no-redef]
     import card_import_report as _report  # type: ignore[no-redef]
     from card_extract import (  # type: ignore[no-redef]  # noqa: F401
         CARD_COLUMNS, card_oracle_id, card_row, card_type_line, choose_first_prints, face_rows,
@@ -260,8 +262,8 @@ def reload_all_decks():
 
 # Phases in run order. `decktags` = Archidekt deck tags, `sets` = Scryfall set
 # list, `cards` = Scryfall card data, `tags` = Scryfall oracle tags, `rulings` = card rulings, `decks` = deck
-# reload from source sites, `elo` = rating recalculation.
-ALL_PHASES = ('decktags', 'sets', 'cards', 'tags', 'rulings', 'decks', 'elo')
+# reload from source sites, `formats` = Canadian Highlander points list (S9), `elo` = rating recalculation.
+ALL_PHASES = ('decktags', 'sets', 'cards', 'tags', 'rulings', 'formats', 'decks', 'elo')
 LOCAL_HOSTS = ('localhost', '127.0.0.1')
 
 
@@ -808,6 +810,8 @@ def main(argv=None) -> None:
             run_oracle_tags_phase(conn)
         if 'rulings' in phases:
             run_rulings_phase(conn)
+        if 'formats' in phases:
+            run_formats_phase(conn)
         if 'decks' in phases:
             run_decks_phase()
         if 'elo' in phases:

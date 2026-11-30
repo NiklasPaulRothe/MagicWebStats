@@ -23,6 +23,7 @@
             {% if is_owner %}&middot; <span class="deck-overview-version">v{{ deck_version }}</span>{% endif %}
         </p>
     </header>
+    {% include 'decks/_rules.html' %}
 
     <nav class="dv-seg" id="dv-boards" aria-label="{{ _('Boards') }}">
         {% for tab in board_tabs %}

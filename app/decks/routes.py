@@ -255,6 +255,36 @@ def _own_deck_action(deck_id, action, audit_action, message):
     return deck, result
 
 
+@bp.route('/<int:deck_id>/new-commander', methods=['GET', 'POST'], strict_slashes=False)
+@login_required
+def deck_new_commander(deck_id):
+    """A commander change makes a new deck (spec S9): warning first, then a copy with the new commander."""
+    from app.decks.forms import DeckNewCommanderForm
+    from app.services.deck_commander_service import new_deck_with_commander
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    form = DeckNewCommanderForm()
+    if request.method == 'GET':
+        form.color_identity.data = deck.color_identity
+    if form.validate_on_submit():
+        try:
+            copy = new_deck_with_commander(
+                deck, current_user, commander=form.commander.data, partner=form.partner.data,
+                color_identity=form.color_identity.data)
+        except DeckEditError as error:
+            db.session.rollback()
+            flash(str(error))
+        else:
+            write_audit_log('deck_new_commander', 'Deck', copy.id,
+                            f'New deck {copy.name} from {deck.name} with another commander')
+            db.session.commit()
+            flash(_('Deck created as "%(name)s". "%(old)s" is unchanged.', name=copy.name, old=deck.name))
+            return redirect(url_for('decks.deck_overview', deck_id=copy.id))
+    return render_template('decks/new_commander.html', deck=deck, form=form,
+                           has_games=game_count(deck.id) > 0)
+
+
 @bp.route('/<int:deck_id>/clone', methods=['POST'], strict_slashes=False)
 @login_required
 def deck_clone(deck_id):
@@ -802,6 +832,18 @@ def _viewer_player_id():
     return getattr(current_user, 'player_id', None) if current_user.is_authenticated else None
 
 
+def _apply_rules(deck, entries):
+    """Check the deck against its format and put each line's findings on the entry (spec S9).
+
+    A warning only, never a block. Returns the rules result for the page.
+    """
+    from app.services.format_rules_service import check_deck
+    rules = check_deck(deck)
+    for entry in entries:
+        entry['rule_notes'] = rules['by_line'].get(entry['component_id'], [])
+    return rules
+
+
 @bp.route('/overview/<int:deck_id>', methods=['GET'], strict_slashes=False)
 @login_required
 def deck_overview(deck_id):
@@ -823,6 +865,7 @@ def deck_overview(deck_id):
         redo_label = describe_event(targets['redo']) if targets['redo'] else None
     board = _board_selection(deck)
     entries = build_deck_entries(deck, viewer_player_id, board=board)
+    rules = _apply_rules(deck, entries)
     settings, settings_source = load_settings(current_user.id, deck.id)
     board_tabs = _board_tabs(deck, board)
 
@@ -864,6 +907,7 @@ def deck_overview(deck_id):
         deckname=deck.name,
         commander=deck.commander,
         payload=payload,
+        rules=rules,
         has_cards=bool(entries),
         total_cards=sum(e['count'] for e in entries),
         prices=price_summary(entries),
@@ -894,6 +938,7 @@ def deck_entries(deck_id):
     deck = db.get_or_404(models.Deck, deck_id)
     _require_card_access(deck)
     entries = build_deck_entries(deck, _viewer_player_id(), board=_board_selection(deck))
+    _apply_rules(deck, entries)
     return jsonify({'ok': True, 'entries': entries, 'prices': price_summary(entries)})
 
 
@@ -1818,12 +1863,15 @@ def deck_cards_edit(deck_id):
                             key=str.lower)
     from app.services.card_tag_service import available_tags, tag_names_by_line
     tag_names = tag_names_by_line([row['id'] for row in lines])
+    from app.services.format_rules_service import check_deck
+    rules = check_deck(deck)                               # format rules, warnings only (spec S9)
     for row in lines:
         row['tags'] = ', '.join(tag_names.get(row['id'], []))
+        row['notes'] = rules['by_line'].get(row['id'], [])
     from flask import session
     from app.cards.routes import search_context
     search = search_context(request.args, deck=deck)      # card search panel (spec S7)
-    return render_template('decks/cards_edit.html', deck=deck, lines=lines, boards=list_boards(deck.id),
+    return render_template('decks/cards_edit.html', deck=deck, lines=lines, rules=rules, boards=list_boards(deck.id),
                            linked=is_linked(deck), categories=all_categories,
                            card_tags=available_tags(deck, current_user), search=search,
                            last_board=session.get(f'search_board_{deck.id}'))

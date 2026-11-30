@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from app import db
 from app.models import (DeckBoard, DeckComponent, DeckSnapshot, DeckSnapshotBoard, DeckSnapshotLine)
 from app.services.deck_card_service import check_cards_editable
-from app.services.deck_edit_service import DeckEditError, can_edit
+from app.services.deck_edit_service import DeckEditError, can_edit, commander_guarded
 from app.services.deck_history import diff_lines, record_event, snapshot_lines
 from app.services.deck_undo_service import _h_deck_state, deck_state
 
@@ -138,6 +138,7 @@ def _target_state(deck, snapshot: DeckSnapshot) -> dict:
     return {'boards': boards, 'lines': lines}
 
 
+@commander_guarded
 def restore_snapshot(deck, user, snapshot_id) -> int:
     """Replace the deck's boards and lines with the snapshot's. One undoable event. Returns the
     number of lines now in the deck. A linked deck is locked. Does not commit."""

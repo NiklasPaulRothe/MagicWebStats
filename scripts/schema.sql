@@ -823,6 +823,26 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.search_presets (
 CREATE INDEX IF NOT EXISTS ix_search_presets_user ON magic_stats_owner.search_presets (user_id, deck_id);
 
 -- ---------------------------------------------------------------------------
+-- 11i. format rule data (spec S9; migration deckbuilder/014)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS magic_stats_owner.format_points (
+    format      VARCHAR(50)  NOT NULL,
+    card_name   VARCHAR(200) NOT NULL,
+    points      INTEGER      NOT NULL CHECK (points >= 0),
+    fetched_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    PRIMARY KEY (format, card_name)
+);
+CREATE TABLE IF NOT EXISTS magic_stats_owner.format_bans (
+    format      VARCHAR(50)  NOT NULL,
+    card_name   VARCHAR(200) NOT NULL,
+    note        VARCHAR(200),
+    PRIMARY KEY (format, card_name)
+);
+INSERT INTO magic_stats_owner.format_bans (format, card_name, note)
+VALUES ('Value Vintage', 'Nadu, Winged Wisdom', 'Community ban (valuevintagemtg.com)')
+ON CONFLICT (format, card_name) DO NOTHING;
+
+-- ---------------------------------------------------------------------------
 -- 12. audit_log
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.audit_log (

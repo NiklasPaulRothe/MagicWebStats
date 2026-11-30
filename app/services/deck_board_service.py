@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.models import BOARD_COMMANDER, BOARD_CUSTOM, DeckBoard, DeckComponent
-from app.services.deck_edit_service import DeckEditError, can_edit
+from app.services.deck_edit_service import DeckEditError, can_edit, commander_guarded
 from app.services.deck_history import record_event
 
 MAX_BOARDS = 30
@@ -141,6 +141,7 @@ def update_board(deck, user, board, *, name=None, hidden=None, counts_deck=None,
     return changed
 
 
+@commander_guarded
 def move_lines(deck, user, line_ids, target) -> int:
     """Move card lines of this deck to another board. Returns how many lines moved.
 

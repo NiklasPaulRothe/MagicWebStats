@@ -25,7 +25,7 @@ from app.models import Deck, DeckBoard, DeckComponent, DeckComponentTag, DeckEve
 from app.services.deck_board_service import board_state
 from app.services.deck_card_service import (_states, _write_categories, check_cards_editable, is_linked,
                                             line_state, write_line_tags)
-from app.services.deck_edit_service import DeckEditError, can_edit
+from app.services.deck_edit_service import DeckEditError, can_edit, commander_guarded
 from app.services.deck_history import record_event
 
 UNDO = 'undo'
@@ -37,7 +37,7 @@ RESTORE_KINDS = frozenset({'snapshot_restore'})
 LINE_KINDS = LINE_KINDS | frozenset({'tag_add', 'tag_remove'})      # card tags (S6e)
 TAG_KINDS = frozenset({'tag_rename'})
 UNDOABLE_KINDS = LINE_KINDS | BOARD_KINDS | DECK_KINDS | RESTORE_KINDS | TAG_KINDS
-BARRIER_KINDS = frozenset({'import', 'detach', 'clone', 'create'})
+BARRIER_KINDS = frozenset({'import', 'detach', 'clone', 'create', 'new_commander'})
 # Kinds that only touch collection fields or deck details stay undoable on a linked deck.
 LINKED_OK_KINDS = frozenset({'collection_mark', 'details', 'cover_image', 'board_create', 'board_update',
                              'board_delete'})
@@ -400,6 +400,8 @@ def describe_event(event: DeckEvent) -> str:
         return _('Card list imported')
     if k == 'create':
         return _('Deck created')
+    if k == 'new_commander':
+        return _('Deck created with a new commander')
     if k == 'clone':
         return _('Deck copied from another deck')
     if k == 'detach':
@@ -432,6 +434,7 @@ def revert_event(deck, user, event: DeckEvent) -> DeckEvent:
     return undo_event
 
 
+@commander_guarded
 def undo(deck, user) -> DeckEvent:
     from app.i18n import _
     target = undo_targets(deck.id)['undo']
@@ -440,6 +443,7 @@ def undo(deck, user) -> DeckEvent:
     return revert_event(deck, user, target)
 
 
+@commander_guarded
 def redo(deck, user) -> DeckEvent:
     from app.i18n import _
     target = undo_targets(deck.id)['redo']
@@ -468,6 +472,7 @@ def changes_to_restore(deck_id: int, event_id: int) -> int:
     return steps
 
 
+@commander_guarded
 def restore_to(deck, user, event_id: int) -> int:
     """Undo every change newer than ``event_id``, newest first. All or nothing. Returns the steps."""
     from app.i18n import _

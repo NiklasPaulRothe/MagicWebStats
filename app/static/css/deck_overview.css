@@ -1345,3 +1345,11 @@ textarea.edit-deck-input {
 /* Card tags (spec S6e). */
 .dv-tag-chip { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px;
                background: rgba(78, 205, 196, 0.15); color: #4ecdc4; font-size: 0.85em; }
+
+/* Format rules summary (spec S9) */
+.dv-rules { margin: 0.5rem 0 0.75rem; }
+.dv-rules-summary { cursor: pointer; }
+.dv-rules-summary.has-problems { color: #f4c430; }
+.dv-rules-list { margin: 0.4rem 0 0.4rem 1.2rem; padding: 0; }
+.dv-rules-note { opacity: 0.75; }
+.dv-warn { color: #f4c430; }

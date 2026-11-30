@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gamead.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gamead.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_overview.css') }}">{% endblock %}
 
 {% block content %}
 <main>
@@ -9,6 +10,8 @@
         <a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a>
         &middot; <a href="{{ url_for('decks.deck_boards', deck_id=deck.id) }}">{{ _('Manage boards') }}</a>
     </p>
+
+    {% include 'decks/_rules.html' %}
 
     {% if linked %}
     <p class="flash" id="linked-notice">
@@ -76,7 +79,7 @@
                     <tr data-line-id="{{ line.id }}">
                         <td><input type="checkbox" name="line_id" value="{{ line.id }}" aria-label="{{ _('Select %(name)s', name=line.name) }}"></td>
                         <td><input type="number" name="qty_{{ line.id }}" value="{{ line.count }}" min="1" max="999" style="width: 5em;"{% if linked %} disabled{% endif %}></td>
-                        <td>{{ line.name }}</td>
+                        <td>{{ line.name }}{% if line.notes %} <span class="dv-warn" role="img" title="{{ line.notes|join('\n') }}" aria-label="{{ line.notes|join(' ') }}">&#9888;</span>{% endif %}</td>
                         <td>{{ line.board }}</td>
                         <td>{{ line.set_code|upper }}</td>
                         <td>{{ line.finish }}</td>

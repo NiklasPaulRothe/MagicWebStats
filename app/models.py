@@ -73,7 +73,8 @@ DECK_STATUS_RETIRED = 'retired'
 DECK_STATUS_ON_SHELF = 'on_shelf'
 DECK_STATUSES = (DECK_STATUS_BUILDING, DECK_STATUS_FINISHED, DECK_STATUS_RETIRED, DECK_STATUS_ON_SHELF)
 DECK_FORMAT_COMMANDER = 'Commander'
-DECK_FORMATS = (DECK_FORMAT_COMMANDER, 'Brawl', 'Pauper', 'Modern', 'Standard', 'Other')
+DECK_FORMATS = (DECK_FORMAT_COMMANDER, 'Brawl', 'Pauper', 'Modern', 'Standard',
+                'Value Vintage', 'Canadian Highlander', 'Other')
 
 
 class Deck(db.Model):
@@ -692,6 +693,30 @@ class CardTag(db.Model):
     name: so.Mapped[str] = so.mapped_column(sa.String(40), nullable=False)
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now())
+
+
+class FormatPoints(db.Model):
+    """One pointed card of a format's points list (S9, migration 014), e.g. Canadian Highlander."""
+
+    __tablename__ = 'format_points'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    format: so.Mapped[str] = so.mapped_column(sa.String(50), primary_key=True)
+    card_name: so.Mapped[str] = so.mapped_column(sa.String(200), primary_key=True)
+    points: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False)
+    fetched_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now())
+
+
+class FormatBan(db.Model):
+    """A community ban of a format that Scryfall legality does not show (S9, migration 014)."""
+
+    __tablename__ = 'format_bans'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    format: so.Mapped[str] = so.mapped_column(sa.String(50), primary_key=True)
+    card_name: so.Mapped[str] = so.mapped_column(sa.String(200), primary_key=True)
+    note: so.Mapped[Optional[str]] = so.mapped_column(sa.String(200))
 
 
 class SearchPreset(db.Model):

@@ -253,10 +253,12 @@
     }
 
     // Warning (never a block) for a card outside the deck's colour identity (S6c).
+    // Format rule findings (S9) are listed in the tooltip as well.
     function warnMark(e) {
-        if (!e.outside_identity) { return null; }
+        var notes = e.rule_notes || [];
+        if (!e.outside_identity && !notes.length) { return null; }
         var w = el('span', 'dv-warn', '\u26A0');
-        w.title = t("Outside the commander's colors");
+        w.title = notes.length ? notes.join('\n') : t("Outside the commander's colors");
         w.setAttribute('role', 'img');
         w.setAttribute('aria-label', w.title);
         return w;
