@@ -1296,3 +1296,39 @@ textarea.edit-deck-input {
     cursor: pointer;
 }
 .card-modal-rulings-body li[hidden] { display: none; }
+
+/* Touch screens: every tap target at least 40 px (S4a, Requirement 20.2).
+   Visual size stays the same where a bigger box would look wrong; the
+   collection dot gets an invisible 40 px hit area instead. */
+@media (pointer: coarse) {
+    .dv-chip,
+    .dv-name-btn,
+    .dv-th-btn,
+    .dv-cat-link,
+    .dv-columns summary,
+    .card-modal-close,
+    .card-printing-back,
+    .edit-deck-btn {
+        min-height: 40px;
+    }
+    .card-modal-close { min-width: 40px; }
+    .dv-cat-chip {
+        min-height: 40px;
+        padding: 4px 12px;
+        margin: 2px 0 2px 6px;
+    }
+    .dv-chip input { width: 22px; height: 22px; }
+    .cc-marker.cc-editable::before {
+        content: '';
+        position: absolute;
+        inset: -11px;
+        border-radius: 50%;
+    }
+    .dv-list-item .dv-name-btn { width: 100%; }
+    /* In table and list the dot is in the flow; make it the hit area's anchor. */
+    .dv-table .cc-marker,
+    .dv-list-item .cc-marker { position: relative; }
+}
+
+/* Compact list at 375 px: long names wrap instead of widening the row. */
+.dv-list-item .dv-name-btn { min-width: 0; overflow-wrap: anywhere; }
