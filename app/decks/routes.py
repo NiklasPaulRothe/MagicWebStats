@@ -602,14 +602,29 @@ _TYPE_PRIORITY = [
 ]
 
 
-def _classify_type(type_line):
+def _has_fuse(card):
+    """True if the card is a split card with the Fuse keyword."""
+    if card is None:
+        return False
+    texts = [card.oracle_text] + [f.oracle_text for f in card.faces]
+    return any(t and 'fuse' in t.lower() for t in texts)
+
+
+def _classify_type(type_line, fuse=False):
     """Map a Scryfall type_line to one group label using the type hierarchy.
 
     When a card has multiple types, the highest-priority type wins
     (Creature > Land > Planeswalker > Artifact > Enchantment, then
     Battle/Sorcery/Instant).
+
+    For a multi-faced card ("Front // Back": transforming/modal double-faced
+    cards, adventures, omens, other split cards) only the front face is
+    considered, so e.g. Westvale Abbey is a Land, not a Creature. Fuse cards
+    are the exception: both halves can be cast together, so both count.
     """
     tl = (type_line or '')
+    if not fuse and '//' in tl:
+        tl = tl.split('//', 1)[0]
     for keyword, label in _TYPE_PRIORITY:
         if keyword in tl:
             return label
@@ -793,7 +808,7 @@ def deck_overview(deck_id):
         all_entries.append(entry)
 
         # By-type grouping.
-        type_label = _COMMANDER_GROUP if is_commander else _classify_type(type_line)
+        type_label = _COMMANDER_GROUP if is_commander else _classify_type(type_line, _has_fuse(card))
         type_groups[type_label].append(entry)
 
         # By-category grouping (main category only for now; falls back when a
