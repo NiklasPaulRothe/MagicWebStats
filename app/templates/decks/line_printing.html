@@ -23,7 +23,7 @@
                 <td>
                     {% if not linked %}
                     <form method="post" action="{{ url_for('decks.deck_line_printing_set', deck_id=deck.id, line_id=line.id) }}" style="display: inline;">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rev" value="{{ deck_rev(deck.id) }}">
                         <input type="hidden" name="card_id" value="{{ p.id }}">
                         {% if current and p.id == current.id %}
                         <span>{{ _('Current') }}</span>

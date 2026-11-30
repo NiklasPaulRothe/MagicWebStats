@@ -11,7 +11,7 @@
     {% for board in boards %}
     <form id="board-form-{{ board.id }}" method="post"
           action="{{ url_for('decks.deck_board_update', deck_id=deck.id, board_id=board.id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rev" value="{{ deck_rev(deck.id) }}">
     </form>
     {% endfor %}
 
@@ -50,7 +50,7 @@
     <section class="form-section" style="margin-top: 20px;">
         <h2 class="section-header">{{ _('New board') }}</h2>
         <form method="post" action="{{ url_for('decks.deck_board_create', deck_id=deck.id) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rev" value="{{ deck_rev(deck.id) }}">
             <input type="text" name="name" maxlength="100" required>
             <button type="submit" class="btn">{{ _('Create board') }}</button>
         </form>
@@ -60,7 +60,7 @@
     <section class="form-section" style="margin-top: 20px;">
         <h2 class="section-header">{{ _('Move cards') }}</h2>
         <form method="post" action="{{ url_for('decks.deck_board_move', deck_id=deck.id) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rev" value="{{ deck_rev(deck.id) }}">
             <label>{{ _('Move the selected cards to') }}
                 <select name="target_board_id">
                     {% for board in boards if board.id != selected %}<option value="{{ board.id }}">{{ board.name }}</option>{% endfor %}
@@ -83,7 +83,7 @@
         {% for board in boards if board.kind == 'custom' %}
         <form method="post" action="{{ url_for('decks.deck_board_delete', deck_id=deck.id, board_id=board.id) }}"
               style="margin-bottom: 8px;">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rev" value="{{ deck_rev(deck.id) }}">
             {{ board.name }}
             {% if counts.get(board.id, 0) %}
             <label>{{ _('Move its cards to') }}

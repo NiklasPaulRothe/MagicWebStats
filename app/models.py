@@ -872,6 +872,65 @@ class DeckEvent(db.Model):
     kind: so.Mapped[str] = so.mapped_column(sa.String(40), nullable=False)
     data: so.Mapped[Optional[dict]] = so.mapped_column(sa.JSON().with_variant(
         JSONB(), 'postgresql'))
+    # The 'undo' event that reverted this event (S6d, migration 011).
+    reverted_by: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.deck_events.id', ondelete='SET NULL'))
+
+
+class DeckSnapshot(db.Model):
+    """A named snapshot of a deck's boards and card lines (S6d, migration 011)."""
+
+    __tablename__ = 'deck_snapshots'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    deck_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'), nullable=False)
+    user_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='SET NULL'))
+    name: so.Mapped[str] = so.mapped_column(sa.String(100), nullable=False)
+    note: so.Mapped[Optional[str]] = so.mapped_column(sa.Text)
+    created_at: so.Mapped[datetime] = so.mapped_column(
+        sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
+
+    boards: so.Mapped[list['DeckSnapshotBoard']] = so.relationship(
+        cascade='all, delete-orphan', passive_deletes=True)
+    lines: so.Mapped[list['DeckSnapshotLine']] = so.relationship(
+        cascade='all, delete-orphan', passive_deletes=True)
+
+
+class DeckSnapshotBoard(db.Model):
+    __tablename__ = 'deck_snapshot_boards'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    snapshot_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.deck_snapshots.id', ondelete='CASCADE'),
+        nullable=False, index=True)
+    name: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    kind: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    position: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False, default=0)
+    hidden: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False)
+    counts_deck: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False)
+    counts_price: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False)
+
+
+class DeckSnapshotLine(db.Model):
+    __tablename__ = 'deck_snapshot_lines'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    snapshot_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.deck_snapshots.id', ondelete='CASCADE'),
+        nullable=False, index=True)
+    board_name: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    card_id: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    name: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    count: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False, default=1)
+    finish: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    language: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    categories: so.Mapped[Optional[list]] = so.mapped_column(sa.JSON().with_variant(
+        JSONB(), 'postgresql'))
 
 TAG_SOURCE_IMPORT = 'import'
 TAG_SOURCE_USER = 'user'

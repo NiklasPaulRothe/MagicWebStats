@@ -19,7 +19,7 @@
     <section class="form-section">
         <h2 class="section-header">{{ _('Add a card') }}</h2>
         <form method="post" action="{{ url_for('decks.deck_card_add', deck_id=deck.id) }}" id="add-card-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rev" value="{{ deck_rev(deck.id) }}">
             <input type="text" name="name" id="add-card-name" list="add-card-suggestions" maxlength="255"
                    autocomplete="off" required placeholder="{{ _('Card name') }}">
             <datalist id="add-card-suggestions"></datalist>
@@ -33,7 +33,7 @@
     {% endif %}
 
     <form method="post" action="{{ url_for('decks.deck_cards_bulk', deck_id=deck.id) }}" id="cards-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rev" value="{{ deck_rev(deck.id) }}">
         <section class="form-section" style="margin-top: 20px;">
             <h2 class="section-header">{{ _('Cards') }} ({{ lines|length }})</h2>
             <table class="deck-games-table" id="cards-table">

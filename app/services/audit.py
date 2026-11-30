@@ -13,7 +13,8 @@ DECK_EVENT_SKIP_ACTIONS = frozenset({
 
 
 # Card and board edits (S6b, S6c) record their own events with the data an undo needs.
-DECK_EVENT_SKIP_PREFIXES = ('deck_card_', 'deck_cards_', 'deck_printing_', 'deck_board_')
+DECK_EVENT_SKIP_PREFIXES = ('deck_card_', 'deck_cards_', 'deck_printing_', 'deck_board_',
+                            'deck_undo', 'deck_redo', 'deck_restore_', 'deck_snapshot_')
 
 
 def write_audit_log(

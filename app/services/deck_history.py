@@ -28,6 +28,12 @@ def current_user_id() -> int | None:
     return None
 
 
+def deck_revision(deck_id: int) -> int:
+    """The newest event id of the deck (0 when it has none). Forms carry it to notice a stale save."""
+    db.session.flush()
+    return db.session.scalar(sa.select(sa.func.max(DeckEvent.id)).where(DeckEvent.deck_id == deck_id)) or 0
+
+
 def record_event(deck_id: int, kind: str, data: dict | None = None) -> DeckEvent | None:
     """Add one DeckEvent for the deck. Does not commit. Ignores a missing deck id."""
     if deck_id is None:

@@ -108,14 +108,15 @@ def test_create_needs_a_linked_player(app, base):
 
 # --- edit (Requirement 2) -------------------------------------------------------
 
-def test_update_details_records_an_event_without_the_note_text(app, base):
+def test_update_details_records_an_event_with_the_values_for_undo(app, base):
     deck = _db.session.get(Deck, 1)
     changed = update_details(deck, _u(1), status="finished", format="Pauper", notes="secret plan")
     _db.session.commit()
     assert set(changed) == {"status", "format", "notes"}
     assert (deck.status, deck.format, deck.notes) == ("finished", "Pauper", "secret plan")
     event = _db.session.scalar(sa.select(DeckEvent).where(DeckEvent.kind == "details"))
-    assert "secret plan" not in str(event.data)
+    # The values are kept in full so an undo can restore them; the history is for owner and admins.
+    assert event.data["notes"] == [None, "secret plan"]
 
 
 def test_update_details_without_change_writes_no_event(app, base):

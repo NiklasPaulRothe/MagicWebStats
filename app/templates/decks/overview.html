@@ -32,12 +32,32 @@
         {% endfor %}
         {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_boards', deck_id=deck_id) }}">{{ _('Manage boards') }}</a>{% endif %}
         {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_cards_edit', deck_id=deck_id) }}">{{ _('Edit cards') }}</a>{% endif %}
+        {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_history', deck_id=deck_id) }}">{{ _('History') }}</a>{% endif %}
     </nav>
+    {% if is_owner %}
+    <div class="dv-undo-redo" id="dv-undo-redo">
+        <form method="post" action="{{ url_for('decks.deck_undo', deck_id=deck_id) }}" style="display: inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="rev" value="{{ deck_rev(deck_id) }}">
+            <input type="hidden" name="next" value="{{ url_for('decks.deck_overview', deck_id=deck_id) }}">
+            <button type="submit" class="dv-btn" id="dv-undo"{% if not undo_label %} disabled{% endif %}
+                    title="{{ undo_label or _('Nothing to undo') }}">{{ _('Undo') }}</button>
+        </form>
+        <form method="post" action="{{ url_for('decks.deck_redo', deck_id=deck_id) }}" style="display: inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="rev" value="{{ deck_rev(deck_id) }}">
+            <input type="hidden" name="next" value="{{ url_for('decks.deck_overview', deck_id=deck_id) }}">
+            <button type="submit" class="dv-btn" id="dv-redo"{% if not redo_label %} disabled{% endif %}
+                    title="{{ redo_label or _('Nothing to redo') }}">{{ _('Redo') }}</button>
+        </form>
+    </div>
+    {% endif %}
 
     {% if is_owner and not deck_linked %}
     <form method="post" action="{{ url_for('decks.deck_card_add', deck_id=deck_id) }}" class="dv-add-card" id="dv-add-card">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="next" value="overview">
+        <input type="hidden" name="rev" value="{{ deck_rev(deck_id) }}">
         <input type="text" name="name" maxlength="255" required placeholder="{{ _('Add a card (name)') }}" aria-label="{{ _('Card name') }}">
         <input type="number" name="quantity" value="1" min="1" max="999" aria-label="{{ _('Quantity') }}" style="width: 5em;">
         <button type="submit" class="dv-btn">{{ _('Add') }}</button>

@@ -23,7 +23,7 @@ MAX_QUANTITY = 999
 MAX_BULK_LINES = 500
 CATEGORY_MAX_LENGTH = 60
 MAX_CATEGORIES_PER_CARD = 10
-EVENT_LINE_LIMIT = 200
+EVENT_LINE_LIMIT = MAX_BULK_LINES   # a request edits at most this many lines, so a before-state is never cut
 DEFAULT_FINISH = 'Normal'
 DEFAULT_LANGUAGE = 'EN'
 
@@ -64,6 +64,16 @@ def _states(lines) -> list[dict]:
     names = {b.id: b.name for b in db.session.scalars(
         sa.select(DeckBoard).where(DeckBoard.id.in_({line.board_id for line in lines})))} if lines else {}
     return [line_state(line, names.get(line.board_id)) for line in lines]
+
+
+def absent_lines(line_ids) -> dict:
+    """Before-state of lines that did not exist yet (an undo removes them)."""
+    return {'lines': [{'line_id': i, 'absent': True} for i in line_ids], 'total': len(line_ids)}
+
+
+def absent_lines(line_ids) -> dict:
+    """Before-state of lines that did not exist yet (an undo removes them)."""
+    return {'lines': [{'line_id': i, 'absent': True} for i in line_ids], 'total': len(line_ids)}
 
 
 def _event_lines(states: list[dict]) -> dict:
@@ -181,7 +191,8 @@ def add_card(deck, user, name, *, board=None, quantity=1) -> DeckComponent:
     db.session.add(line)
     db.session.flush()
     record_event(deck.id, 'card_add', {'merged': False, 'line_id': line.id, 'name': card.name,
-                                       'card_id': card.id, 'board': board.name, 'quantity': quantity})
+                                       'card_id': card.id, 'board': board.name, 'quantity': quantity,
+                                       'before': absent_lines([line.id])})
     return line
 
 
@@ -233,9 +244,11 @@ def change_printing(deck, user, line_id, card_id) -> None:
     if line.card_id == new.id:
         return
     old_id = line.card_id
+    before = _event_lines(_states([line]))
     line.card_id = new.id
     record_event(deck.id, 'printing_change', {'line_id': line.id, 'name': line.name,
-                                              'old_card_id': old_id, 'new_card_id': new.id})
+                                              'old_card_id': old_id, 'new_card_id': new.id,
+                                              'before': before})
 
 
 def add_printing(deck, user, line_id, card_id) -> DeckComponent:
@@ -257,7 +270,7 @@ def add_printing(deck, user, line_id, card_id) -> DeckComponent:
     db.session.flush()
     record_event(deck.id, 'card_add', {'merged': False, 'line_id': copy.id, 'name': copy.name,
                                        'card_id': new.id, 'board': None, 'quantity': 1,
-                                       'from_line_id': line.id})
+                                       'from_line_id': line.id, 'before': absent_lines([copy.id])})
     return copy
 
 

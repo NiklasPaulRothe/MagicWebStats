@@ -166,9 +166,9 @@ def update_details(deck: Deck, user, *, name=None, status=None, format=None, not
             changed[field] = [before, value]
             setattr(deck, field, value)
     if changed:
-        # Notes can be long and may hold private text: the event keeps only that they changed.
-        shown = {k: ([None, None] if k == 'notes' else v) for k, v in changed.items()}
-        record_event(deck.id, 'details', shown)
+        # The values are kept in full so an undo can restore them (including the note). The
+        # history is visible to the owner and admins only (S6d).
+        record_event(deck.id, 'details', changed)
     return changed
 
 

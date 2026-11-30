@@ -311,8 +311,9 @@ def set_commander_image(deck_id):
     if not image_uri or image_uri not in allowed:
         flash(_("Could not update the image."), "error")
         return redirect(url_for('decks.deck_show', deck_id=deck.id))
+    before_image = deck.image_uri
     deck.image_uri = image_uri
-    record_event(deck.id, 'cover_image', {'image_uri': image_uri})
+    record_event(deck.id, 'cover_image', {'image_uri': image_uri, 'before_image_uri': before_image})
     write_audit_log('deck_cover_image', 'Deck', deck.id, f'Changed the cover image of {deck.name}')
     db.session.commit()
 
@@ -782,6 +783,12 @@ def deck_overview(deck_id):
     viewer_player_id = _viewer_player_id()
     is_owner = viewer_player_id is not None and viewer_player_id == deck.player_id
 
+    undo_label = redo_label = None
+    if is_owner:
+        from app.services.deck_undo_service import describe_event, undo_targets
+        targets = undo_targets(deck.id)
+        undo_label = describe_event(targets['undo']) if targets['undo'] else None
+        redo_label = describe_event(targets['redo']) if targets['redo'] else None
     board = _board_selection(deck)
     entries = build_deck_entries(deck, viewer_player_id, board=board)
     settings, settings_source = load_settings(current_user.id, deck.id)
@@ -828,6 +835,7 @@ def deck_overview(deck_id):
         has_cards=bool(entries),
         total_cards=sum(e['count'] for e in entries),
         prices=price_summary(entries),
+        undo_label=undo_label, redo_label=redo_label,
         price_boards=deck_price_total(deck.id),
         board_tabs=board_tabs,
         board_selected=board,
@@ -1061,10 +1069,12 @@ def set_card_printing(deck_id, card_id):
     if old_card is not None and new_card.oracle_id != old_card.oracle_id:
         return jsonify({'ok': False, 'message': _('Printing does not match the card.')}), 400
 
+    from app.services.deck_card_service import _event_lines, _states
+    before = _event_lines(_states([component]))
     component.card_id = new_card_id
     record_event(deck.id, 'printing_change', {
         'line_id': component.id, 'name': component.name, 'old_card_id': card_id,
-        'new_card_id': new_card_id})
+        'new_card_id': new_card_id, 'before': before})
     db.session.commit()
 
     # Changing the printing changes the card's collection pool, so recompute
@@ -1130,6 +1140,10 @@ def set_component_collection(deck_id, component_id):
     finish = payload.get('finish')      # None -> leave unchanged
     language = payload.get('language')  # None -> leave unchanged
 
+    from app.services.deck_card_service import _event_lines, _states
+    line_before = db.session.get(models.DeckComponent, component_id)
+    before_state = (_event_lines(_states([line_before]))
+                    if line_before is not None and line_before.deck_id == deck_id else None)
     try:
         if set_card_id and new_card_id is not None:
             comp = db.session.get(models.DeckComponent, component_id)
@@ -1158,7 +1172,7 @@ def set_component_collection(deck_id, component_id):
     record_event(deck_id, 'collection_mark', {
         'component_id': component_id, 'physical_status': physical_status,
         'printing_id': new_card_id if set_card_id else None,
-        'finish': finish, 'language': language})
+        'finish': finish, 'language': language, 'before': before_state})
     db.session.commit()
 
     # Recompute statuses for the whole deck (cheap: a couple of bulk queries)
@@ -1703,6 +1717,9 @@ def deck_boards(deck_id):
 def deck_board_create(deck_id):
     from app.services.deck_board_service import create_board
     deck = _board_owner_deck(deck_id)
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        return stale
     try:
         board = create_board(deck, current_user, request.form.get('name'))
         write_audit_log('deck_board_create', 'Deck', deck.id, f'Created board {board.name} on {deck.name}')
@@ -1718,6 +1735,9 @@ def deck_board_create(deck_id):
 def deck_board_update(deck_id, board_id):
     from app.services.deck_board_service import get_board, update_board
     deck = _board_owner_deck(deck_id)
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        return stale
     try:
         board = get_board(deck, board_id)
         custom = board.kind == models.BOARD_CUSTOM
@@ -1741,6 +1761,9 @@ def deck_board_update(deck_id, board_id):
 def deck_board_delete(deck_id, board_id):
     from app.services.deck_board_service import delete_board, get_board
     deck = _board_owner_deck(deck_id)
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        return stale
     try:
         board = get_board(deck, board_id)
         target_id = request.form.get('target_board_id', type=int)
@@ -1760,6 +1783,9 @@ def deck_board_delete(deck_id, board_id):
 def deck_board_move(deck_id):
     from app.services.deck_board_service import get_board, move_lines
     deck = _board_owner_deck(deck_id)
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        return stale
     try:
         target = get_board(deck, request.form.get('target_board_id', type=int))
         line_ids = [int(i) for i in request.form.getlist('line_id') if i.isdigit()]
@@ -1836,6 +1862,9 @@ def deck_cards_edit(deck_id):
 def deck_card_add(deck_id):
     from app.services.deck_board_service import get_board
     from app.services.deck_card_service import add_card
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        return stale
 
     def action(deck):
         board_id = request.form.get('board_id', type=int)
@@ -1856,6 +1885,9 @@ def deck_cards_bulk(deck_id):
     from app.services.deck_board_service import get_board, move_lines
     from app.services import deck_card_service as cards
 
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        return stale
     action_name = request.form.get('action', '')
     line_ids = [i for i in request.form.getlist('line_id') if i.isdigit()]
 
@@ -1919,6 +1951,9 @@ def deck_line_printing(deck_id, line_id):
 @login_required
 def deck_line_printing_set(deck_id, line_id):
     from app.services.deck_card_service import add_printing, change_printing
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        return stale
     mode = request.form.get('mode', 'change')
     card_id = request.form.get('card_id')
 
@@ -1930,3 +1965,180 @@ def deck_line_printing_set(deck_id, line_id):
     _run_card_edit(deck_id, action, 'deck_printing_' + ('add' if mode == 'add' else 'change'),
                    lambda _r: _('Printing saved.'))
     return redirect(url_for('decks.deck_cards_edit', deck_id=deck_id))
+
+
+# --- History, undo and snapshots (spec S6d). The history page is for the owner and admins only;
+# every change is the owner's. A save from an outdated page asks first ("Save anyway"). ---
+
+@bp.app_context_processor
+def _deck_revision_for_templates():
+    """``deck_rev(deck_id)``: the newest event id, embedded in forms so a stale save is noticed."""
+    from app.services.deck_history import deck_revision
+    return {'deck_rev': deck_revision}
+
+
+def _stale_page(deck_id):
+    """None when the save may go on; else a page that asks to reload or save anyway (K3)."""
+    from app.services.deck_history import deck_revision
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    rev = request.form.get('rev', type=int)
+    if rev is None or request.form.get('force') == '1' or rev >= deck_revision(deck.id):
+        return None
+    fields = [(k, v) for k, v in request.form.items(multi=True) if k not in ('csrf_token', 'rev', 'force')]
+    return render_template('decks/stale.html', deck=deck, fields=fields, action=request.path,
+                           rev=deck_revision(deck.id), back=request.referrer or url_for(
+                               'decks.deck_overview', deck_id=deck.id))
+
+
+def _history_redirect(deck_id):
+    return redirect(url_for('decks.deck_history', deck_id=deck_id))
+
+
+@bp.route('/<int:deck_id>/history', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_history(deck_id):
+    from app.auth import is_admin
+    from app.services.deck_snapshot_service import (compare_with_current, list_snapshots,
+                                                    snapshot_counts)
+    from app.services.deck_undo_service import (changes_to_restore, describe_event, is_redo_event,
+                                                undo_targets)
+    from app.services.deck_edit_service import DeckEditError as _Err
+    deck = db.get_or_404(Deck, deck_id)
+    owner = can_edit(deck, current_user)
+    if not (owner or is_admin(current_user)):
+        abort(403)
+    events = db.session.scalars(
+        sa.select(models.DeckEvent).where(models.DeckEvent.deck_id == deck.id)
+        .order_by(models.DeckEvent.id.desc()).limit(200)).all()
+    names = {u.id: u.username for u in db.session.scalars(
+        sa.select(models.User).where(models.User.id.in_({e.user_id for e in events if e.user_id})))}
+    reverted_ids = {e.reverted_by for e in events if e.reverted_by}
+    rows = []
+    for event in events:
+        restore_steps = None
+        if owner:
+            try:
+                restore_steps = changes_to_restore(deck.id, event.id)
+            except _Err:
+                restore_steps = None
+        rows.append({'event': event, 'text': describe_event(event), 'user': names.get(event.user_id, ''),
+                     'reverted': event.reverted_by is not None, 'restore_steps': restore_steps,
+                     'is_redo': is_redo_event(event)})
+    targets = undo_targets(deck.id)
+    snapshots = list_snapshots(deck.id)
+    diff = None
+    compare_id = request.args.get('compare', type=int)
+    if compare_id is not None and any(s.id == compare_id for s in snapshots):
+        diff = compare_with_current(deck, compare_id)
+    return render_template(
+        'decks/history.html', deck=deck, rows=rows, owner=owner, snapshots=snapshots,
+        snapshot_counts=snapshot_counts(s.id for s in snapshots), compare_id=compare_id, diff=diff,
+        undo_label=describe_event(targets['undo']) if targets['undo'] else None,
+        redo_label=describe_event(targets['redo']) if targets['redo'] else None)
+
+
+def _history_action(deck_id, action, audit_action, message):
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    try:
+        result = action(deck)
+        write_audit_log(audit_action, 'Deck', deck.id, f'{audit_action}: {deck.name}')
+        db.session.commit()
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+        return None
+    flash(message(result))
+    return result
+
+
+def _back_after_history(deck_id):
+    """Back to the page the undo/redo button was on (a local /decks/ path), else the history page."""
+    target = request.form.get('next') or ''
+    if target.startswith('/decks/') and not target.startswith('//'):
+        return redirect(target)
+    return _history_redirect(deck_id)
+
+
+@bp.route('/<int:deck_id>/undo', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_undo(deck_id):
+    from app.services.deck_undo_service import undo
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        return stale
+    _history_action(deck_id, lambda deck: undo(deck, current_user), 'deck_undo',
+                    lambda e: _('Undone: %(what)s', what=(e.data or {}).get('label', '')))
+    return _back_after_history(deck_id)
+
+
+@bp.route('/<int:deck_id>/redo', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_redo(deck_id):
+    from app.services.deck_undo_service import redo
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        return stale
+    _history_action(deck_id, lambda deck: redo(deck, current_user), 'deck_redo',
+                    lambda e: _('Redone: %(what)s', what=(e.data or {}).get('label', '')))
+    return _back_after_history(deck_id)
+
+
+@bp.route('/<int:deck_id>/history/restore/<int:event_id>', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_restore_state(deck_id, event_id):
+    from app.services.deck_undo_service import restore_to
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        return stale
+    _history_action(deck_id, lambda deck: restore_to(deck, current_user, event_id), 'deck_restore_state',
+                    lambda n: ngettext('%(num)s change undone.', '%(num)s changes undone.', n))
+    return _history_redirect(deck_id)
+
+
+@bp.route('/<int:deck_id>/snapshots', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_snapshot_create(deck_id):
+    from app.services.deck_snapshot_service import create_snapshot
+    _history_action(deck_id,
+                    lambda deck: create_snapshot(deck, current_user, request.form.get('name'),
+                                                 request.form.get('note')),
+                    'deck_snapshot_create', lambda s: _('Snapshot "%(name)s" saved.', name=s.name))
+    return _history_redirect(deck_id)
+
+
+@bp.route('/<int:deck_id>/snapshots/<int:snapshot_id>/rename', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_snapshot_rename(deck_id, snapshot_id):
+    from app.services.deck_snapshot_service import rename_snapshot
+    _history_action(deck_id,
+                    lambda deck: rename_snapshot(deck, current_user, snapshot_id, request.form.get('name'),
+                                                 request.form.get('note')),
+                    'deck_snapshot_rename', lambda s: _('Snapshot renamed.'))
+    return _history_redirect(deck_id)
+
+
+@bp.route('/<int:deck_id>/snapshots/<int:snapshot_id>/delete', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_snapshot_delete(deck_id, snapshot_id):
+    from app.services.deck_snapshot_service import delete_snapshot
+    _history_action(deck_id, lambda deck: delete_snapshot(deck, current_user, snapshot_id),
+                    'deck_snapshot_delete', lambda name: _('Snapshot "%(name)s" deleted.', name=name))
+    return _history_redirect(deck_id)
+
+
+@bp.route('/<int:deck_id>/snapshots/<int:snapshot_id>/restore', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_snapshot_restore(deck_id, snapshot_id):
+    from app.services.deck_snapshot_service import restore_snapshot
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        return stale
+    _history_action(deck_id, lambda deck: restore_snapshot(deck, current_user, snapshot_id),
+                    'deck_snapshot_restore',
+                    lambda n: ngettext('Snapshot restored: %(num)s card line.',
+                                       'Snapshot restored: %(num)s card lines.', n))
+    return _history_redirect(deck_id)

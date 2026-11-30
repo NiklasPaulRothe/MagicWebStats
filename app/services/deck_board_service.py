@@ -28,6 +28,13 @@ def _check_owner(deck, user) -> None:
         raise DeckEditError(_('You are not allowed to edit this deck.'))
 
 
+def board_state(board: DeckBoard) -> dict:
+    """Everything needed to recreate a board (for undo)."""
+    return {'board_id': board.id, 'name': board.name, 'kind': board.kind, 'position': board.position,
+            'hidden': bool(board.hidden), 'counts_deck': bool(board.counts_deck),
+            'counts_price': bool(board.counts_price)}
+
+
 def deck_boards(deck_id: int, include_hidden: bool = True) -> list[DeckBoard]:
     query = sa.select(DeckBoard).where(DeckBoard.deck_id == deck_id)
     if not include_hidden:
@@ -81,7 +88,7 @@ def create_board(deck, user, name) -> DeckBoard:
                       hidden=False, counts_deck=False, counts_price=False)
     db.session.add(board)
     db.session.flush()
-    record_event(deck.id, 'board_create', {'board': name})
+    record_event(deck.id, 'board_create', {'board': name, 'board_id': board.id})
     return board
 
 
@@ -125,7 +132,7 @@ def update_board(deck, user, board, *, name=None, hidden=None, counts_deck=None,
             .values(in_deck=board.counts_deck))
     if changed:
         record_event(deck.id, 'board_update', {'board': changed.get('name', [board.name])[0],
-                                               'changes': changed})
+                                               'board_id': board.id, 'changes': changed})
     return changed
 
 
@@ -199,8 +206,9 @@ def delete_board(deck, user, board, target) -> int:
         for start in range(0, len(line_ids), MAX_MOVE_LINES):   # the per-request limit applies per chunk
             moved += move_lines(deck, user, line_ids[start:start + MAX_MOVE_LINES], target)
     name = board.name
+    state = board_state(board)   # an undo recreates the (empty) board with the same id
     db.session.delete(board)
     db.session.flush()
-    record_event(deck.id, 'board_delete', {'board': name, 'moved': moved,
+    record_event(deck.id, 'board_delete', {'board': name, 'moved': moved, 'board_state': state,
                                            'to': target.name if target else None})
     return moved
