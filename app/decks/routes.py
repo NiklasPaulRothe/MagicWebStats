@@ -1286,3 +1286,186 @@ def move_folder(folder_id):
     db.session.commit()
 
     return jsonify({'ok': True})
+
+
+# --- S4b: folder rename/delete, deck tags, pins, bulk actions ---------------
+# All JSON, CSRF via the X-CSRFToken header, owner-checked, audit-logged, one
+# commit per request. Logic lives in app/services/deck_organize_service.py.
+
+def _owned_deck_or_error(deck_id):
+    """(deck, None) for the current player's deck, else (None, error response)."""
+    deck = db.session.get(Deck, deck_id)
+    if deck is None:
+        return None, (jsonify({'ok': False, 'message': _('Deck not found.')}), 404)
+    if deck.player_id != getattr(current_user, 'player_id', None):
+        return None, (jsonify({'ok': False, 'message': _('Not allowed.')}), 403)
+    return deck, None
+
+
+def _owned_folder_or_error(folder_id):
+    folder = db.session.get(DeckFolder, folder_id)
+    if folder is None:
+        return None, (jsonify({'ok': False, 'message': _('Folder not found.')}), 404)
+    if folder.player_id != getattr(current_user, 'player_id', None):
+        return None, (jsonify({'ok': False, 'message': _('Not allowed.')}), 403)
+    return folder, None
+
+
+@bp.route('/folders/<int:folder_id>/name', methods=['POST'], strict_slashes=False)
+@login_required
+def rename_folder(folder_id):
+    """Rename a folder. JSON body: {name}. Same rules as create (1 to 255 characters)."""
+    from app.services.deck_organize_service import OrganizeError, clean_name
+
+    folder, error = _owned_folder_or_error(folder_id)
+    if error:
+        return error
+    try:
+        name = clean_name((request.get_json(silent=True) or {}).get('name'), 'name')
+    except OrganizeError:
+        return jsonify({'ok': False, 'message': _('Folder name must be 1 to 255 characters.')}), 400
+    old = folder.name
+    folder.name = name
+    write_audit_log('folder_rename', 'DeckFolder', folder.id, f'Renamed folder {old} to {name}')
+    db.session.commit()
+    return jsonify({'ok': True, 'folder': {'id': folder.id, 'name': folder.name}})
+
+
+@bp.route('/folders/<int:folder_id>/contents', methods=['GET'], strict_slashes=False)
+@login_required
+def folder_contents(folder_id):
+    """How many decks and direct sub-folders a delete would move up (for the confirmation)."""
+    from app.services.deck_organize_service import folder_contents as count_contents
+
+    folder, error = _owned_folder_or_error(folder_id)
+    if error:
+        return error
+    decks, subs = count_contents(folder)
+    return jsonify({'ok': True, 'name': folder.name, 'decks': decks, 'folders': subs})
+
+
+@bp.route('/folders/<int:folder_id>/delete', methods=['POST'], strict_slashes=False)
+@login_required
+def delete_folder(folder_id):
+    """Delete a folder; its decks and direct sub-folders move to its parent (Requirement 11.2)."""
+    from app.services.deck_organize_service import delete_folder as do_delete
+
+    folder, error = _owned_folder_or_error(folder_id)
+    if error:
+        return error
+    name, parent_id, fid = folder.name, folder.parent_id, folder.id
+    moved_decks, moved_subs = do_delete(folder)
+    write_audit_log('folder_delete', 'DeckFolder', fid,
+                    f'Deleted folder {name}; moved {moved_decks} decks and {moved_subs} folders to {parent_id}')
+    db.session.commit()
+    return jsonify({'ok': True, 'parent_id': parent_id, 'decks': moved_decks, 'folders': moved_subs})
+
+
+@bp.route('/<int:deck_id>/tags', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_tag_list(deck_id):
+    """The deck's tags with source and whether each may be deleted (owner only)."""
+    from app.services.deck_organize_service import deck_tags, is_linked
+
+    deck, error = _owned_deck_or_error(deck_id)
+    if error:
+        return error
+    return jsonify({'ok': True, 'linked': is_linked(deck), 'tags': deck_tags(deck)})
+
+
+@bp.route('/<int:deck_id>/tags', methods=['POST'], strict_slashes=False)
+@login_required
+def add_deck_tag(deck_id):
+    """Add a user tag. JSON body: {tag}. User tags survive every import."""
+    from app.services.deck_organize_service import OrganizeError, add_user_tag, deck_tags
+
+    deck, error = _owned_deck_or_error(deck_id)
+    if error:
+        return error
+    tag = (request.get_json(silent=True) or {}).get('tag')
+    try:
+        added = add_user_tag(deck, tag)
+    except OrganizeError:
+        return jsonify({'ok': False, 'message': _('A tag must be 1 to 255 characters.')}), 400
+    if added:
+        write_audit_log('deck_tag_add', 'Deck', deck.id, f'Added tag {tag.strip()} to {deck.name}')
+    db.session.commit()
+    return jsonify({'ok': True, 'added': added, 'tags': deck_tags(deck)})
+
+
+@bp.route('/<int:deck_id>/tags/delete', methods=['POST'], strict_slashes=False)
+@login_required
+def delete_deck_tag(deck_id):
+    """Delete a tag. JSON body: {tag}. Imported tags of a linked deck are refused (400)."""
+    from app.services.deck_organize_service import NotFound, OrganizeError, deck_tags, remove_tag
+
+    deck, error = _owned_deck_or_error(deck_id)
+    if error:
+        return error
+    tag = (request.get_json(silent=True) or {}).get('tag')
+    try:
+        remove_tag(deck, tag)
+    except NotFound:
+        return jsonify({'ok': False, 'message': _('Tag not found.')}), 404
+    except OrganizeError:
+        return jsonify({'ok': False, 'message': _(
+            'This tag comes from the linked deck and is replaced by every import. '
+            'Remove it at the source, or remove the deck link first.')}), 400
+    write_audit_log('deck_tag_delete', 'Deck', deck.id, f'Deleted tag {tag.strip()} from {deck.name}')
+    db.session.commit()
+    return jsonify({'ok': True, 'tags': deck_tags(deck)})
+
+
+@bp.route('/<int:deck_id>/pin', methods=['POST'], strict_slashes=False)
+@login_required
+def pin_deck(deck_id):
+    """Pin or unpin a deck. JSON body: {pinned: bool}."""
+    deck, error = _owned_deck_or_error(deck_id)
+    if error:
+        return error
+    pinned = (request.get_json(silent=True) or {}).get('pinned')
+    if not isinstance(pinned, bool):
+        return jsonify({'ok': False, 'message': _('Invalid value.')}), 400
+    deck.pinned = pinned
+    write_audit_log('deck_pin' if pinned else 'deck_unpin', 'Deck', deck.id,
+                    f'{"Pinned" if pinned else "Unpinned"} deck {deck.name}')
+    db.session.commit()
+    return jsonify({'ok': True, 'pinned': deck.pinned})
+
+
+@bp.route('/bulk', methods=['POST'], strict_slashes=False)
+@login_required
+def bulk_decks():
+    """Bulk action on the current player's decks (Requirement 14).
+
+    JSON body: {action, deck_ids: [int], folder_id?: int|null, tag?: str}.
+    Actions: move, archive, add_tag, remove_tag, pin, unpin. Every id is
+    checked before anything changes; one foreign id fails the request (403).
+    """
+    from app.services.deck_organize_service import (
+        NotFound, NotOwned, OrganizeError, bulk_apply)
+
+    player_id = getattr(current_user, 'player_id', None)
+    if player_id is None:
+        return jsonify({'ok': False, 'message': _('No player linked to this account.')}), 400
+    data = request.get_json(silent=True) or {}
+    action = data.get('action')
+    try:
+        result = bulk_apply(player_id, action, data.get('deck_ids'),
+                            folder_id=data.get('folder_id'), tag=data.get('tag'))
+    except NotOwned:
+        db.session.rollback()
+        return jsonify({'ok': False, 'message': _('Not allowed.')}), 403
+    except NotFound:
+        db.session.rollback()
+        return jsonify({'ok': False, 'message': _('Deck or folder not found.')}), 404
+    except OrganizeError:
+        db.session.rollback()
+        return jsonify({'ok': False, 'message': _('Invalid bulk request.')}), 400
+
+    for deck_id in result['changed']:
+        write_audit_log(f'deck_bulk_{action}', 'Deck', deck_id,
+                        f'Bulk {action}' + (f' {data.get("tag")}' if 'tag' in action else '')
+                        + (f' to folder {data.get("folder_id")}' if action == 'move' else ''))
+    db.session.commit()
+    return jsonify({'ok': True, **result})
