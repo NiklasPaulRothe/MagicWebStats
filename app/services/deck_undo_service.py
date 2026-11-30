@@ -21,10 +21,10 @@ from __future__ import annotations
 import sqlalchemy as sa
 
 from app import db
-from app.models import Deck, DeckBoard, DeckComponent, DeckEvent
+from app.models import Deck, DeckBoard, DeckComponent, DeckComponentTag, DeckEvent
 from app.services.deck_board_service import board_state
-from app.services.deck_card_service import (_write_categories, check_cards_editable, is_linked,
-                                            line_state)
+from app.services.deck_card_service import (_states, _write_categories, check_cards_editable, is_linked,
+                                            line_state, write_line_tags)
 from app.services.deck_edit_service import DeckEditError, can_edit
 from app.services.deck_history import record_event
 
@@ -34,7 +34,9 @@ LINE_KINDS = frozenset({'card_add', 'card_quantity', 'card_remove', 'printing_ch
 BOARD_KINDS = frozenset({'board_create', 'board_update', 'board_delete'})
 DECK_KINDS = frozenset({'details', 'cover_image'})
 RESTORE_KINDS = frozenset({'snapshot_restore'})
-UNDOABLE_KINDS = LINE_KINDS | BOARD_KINDS | DECK_KINDS | RESTORE_KINDS
+LINE_KINDS = LINE_KINDS | frozenset({'tag_add', 'tag_remove'})      # card tags (S6e)
+TAG_KINDS = frozenset({'tag_rename'})
+UNDOABLE_KINDS = LINE_KINDS | BOARD_KINDS | DECK_KINDS | RESTORE_KINDS | TAG_KINDS
 BARRIER_KINDS = frozenset({'import', 'detach', 'clone', 'create'})
 # Kinds that only touch collection fields or deck details stay undoable on a linked deck.
 LINKED_OK_KINDS = frozenset({'collection_mark', 'details', 'cover_image', 'board_create', 'board_update',
@@ -66,11 +68,9 @@ def deck_state(deck) -> dict:
     """The whole deck as boards and lines (what a snapshot restore replaces)."""
     boards = list(db.session.scalars(
         sa.select(DeckBoard).where(DeckBoard.deck_id == deck.id).order_by(DeckBoard.position, DeckBoard.id)))
-    names = {b.id: b.name for b in boards}
     lines = list(db.session.scalars(
         sa.select(DeckComponent).where(DeckComponent.deck_id == deck.id).order_by(DeckComponent.id)))
-    return {'boards': [board_state(b) for b in boards],
-            'lines': [line_state(line, names.get(line.board_id)) for line in lines]}
+    return {'boards': [board_state(b) for b in boards], 'lines': _states(lines)}
 
 
 # --- handlers: apply a payload, return (handler name, payload that reverses it) ---------------
@@ -82,6 +82,7 @@ def _apply_line_state(deck, st: dict, boards_by_id: dict, boards_by_name: dict) 
         raise DeckEditError(_('This change can no longer be undone.'))
     if st.get('absent'):
         if line is not None:
+            db.session.execute(sa.delete(DeckComponentTag).where(DeckComponentTag.deck_component_id == line.id))
             db.session.delete(line)
         return
     board = boards_by_id.get(st.get('board_id')) or boards_by_name.get(st.get('board'))
@@ -100,6 +101,9 @@ def _apply_line_state(deck, st: dict, boards_by_id: dict, boards_by_name: dict) 
     line.physical_language = st.get('language') or 'EN'
     line.physical_status = st.get('status') or 'unset'
     _write_categories(line, list(st.get('categories') or []))
+    if 'tags' in st:                           # events written before S6e carry no tags: leave them
+        db.session.flush()
+        write_line_tags(line, st['tags'])
 
 
 def _boards_lookup(deck) -> tuple[dict, dict]:
@@ -164,10 +168,16 @@ def _h_board_fields(deck, payload):
         if clash is not None:
             raise DeckEditError(_('This deck already has a board with this name.'))
     for field, value in values.items():
+        if field == 'template_id' and value is not None:
+            from app.models import BoardTemplate
+            if db.session.get(BoardTemplate, value) is None:
+                value = None                   # the template was deleted meanwhile
         setattr(board, field, value)
     if 'counts_deck' in values:
         db.session.execute(sa.update(DeckComponent).where(DeckComponent.board_id == board.id)
                            .values(in_deck=board.counts_deck))
+    from app.services.board_template_service import unlink_if_different
+    unlink_if_different(board)                 # a linked board always equals its template
     db.session.flush()
     return 'board_fields', {'board_id': board.id, 'values': current}
 
@@ -195,12 +205,15 @@ def _h_deck_state(deck, payload):
             db.session.add(board)
         board.position, board.hidden = st['position'], st['hidden']
         board.counts_deck, board.counts_price = st['counts_deck'], st['counts_price']
+        from app.services.board_template_service import unlink_if_different
+        unlink_if_different(board)
     db.session.flush()
     by_id, by_name = _boards_lookup(deck)
 
     keep_ids = {st['line_id'] for st in payload['lines'] if st.get('line_id') and not st.get('absent')}
     for line in list(db.session.scalars(sa.select(DeckComponent).where(DeckComponent.deck_id == deck.id))):
         if line.id not in keep_ids:
+            db.session.execute(sa.delete(DeckComponentTag).where(DeckComponentTag.deck_component_id == line.id))
             db.session.delete(line)
     db.session.flush()
     for st in payload['lines']:
@@ -223,7 +236,27 @@ def _h_deck_state(deck, payload):
     return 'deck_state', current
 
 
+def _h_tag_fields(deck, payload):
+    """Rename a card tag back (S6e)."""
+    from app.i18n import _
+    from app.models import CardTag
+    tag = db.session.get(CardTag, payload['tag_id'])
+    if tag is None or not (tag.deck_id in (None, deck.id)):
+        raise DeckEditError(_('This change can no longer be undone.'))
+    clash = db.session.scalar(sa.select(CardTag.id).where(
+        CardTag.id != tag.id, sa.func.lower(CardTag.name) == payload['name'].lower(),
+        (CardTag.deck_id.is_(None) & (CardTag.user_id == tag.user_id)) if tag.deck_id is None
+        else (CardTag.deck_id == tag.deck_id)))
+    if clash is not None:
+        raise DeckEditError(_('A tag with this name already exists.'))
+    current = tag.name
+    tag.name = payload['name']
+    db.session.flush()
+    return 'tag_fields', {'tag_id': tag.id, 'name': current}
+
+
 HANDLERS = {
+    'tag_fields': _h_tag_fields,
     'lines': _h_lines, 'board_absent': _h_board_absent, 'board_present': _h_board_present,
     'board_fields': _h_board_fields, 'deck_fields': _h_deck_fields, 'deck_state': _h_deck_state,
 }
@@ -254,6 +287,8 @@ def _event_action(event: DeckEvent) -> tuple[str, dict]:
         return 'deck_fields', {'values': {'image_uri': data.get('before_image_uri')}}
     if kind == 'snapshot_restore':
         return 'deck_state', data['before']
+    if kind == 'tag_rename':
+        return 'tag_fields', {'tag_id': data['tag_id'], 'name': data['old']}
     raise DeckEditError(_('This change cannot be undone.'))
 
 
@@ -353,6 +388,14 @@ def describe_event(event: DeckEvent) -> str:
     if k == UNDO:
         return (_('Redone: %(what)s', what=d.get('label', '')) if d.get('is_redo')
                 else _('Undone: %(what)s', what=d.get('label', '')))
+    if k == 'tag_add':
+        return _('Tag %(tag)s added to %(count)s cards', tag=d.get('tag'), count=d.get('count', 0))
+    if k == 'tag_remove':
+        return _('Tag %(tag)s removed from %(count)s cards', tag=d.get('tag'), count=d.get('count', 0))
+    if k == 'tag_rename':
+        return _('Tag %(old)s renamed to %(new)s', old=d.get('old'), new=d.get('new'))
+    if k == 'template_board':
+        return _('Board %(name)s changed by a board template', name=d.get('board') or '')
     if k == 'import':
         return _('Card list imported')
     if k == 'create':

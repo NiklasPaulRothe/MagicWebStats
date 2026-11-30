@@ -80,7 +80,7 @@ def create_snapshot(deck, user, name, note=None) -> DeckSnapshot:
     snapshot.lines = [DeckSnapshotLine(
         board_name=line['board'] or '', card_id=line['card_id'], name=line['name'] or '',
         count=line['count'] or 1, finish=line['finish'], language=line['language'],
-        categories=line['categories']) for line in state['lines']]
+        categories=line['categories'], tags=line.get('tags') or []) for line in state['lines']]
     db.session.add(snapshot)
     db.session.flush()
     record_event(deck.id, 'snapshot_create', {'snapshot': name, 'snapshot_id': snapshot.id,
@@ -134,7 +134,7 @@ def _target_state(deck, snapshot: DeckSnapshot) -> dict:
             'count': sl.count, 'board_id': None, 'board': sl.board_name,
             'finish': sl.finish, 'language': sl.language,
             'status': match['status'] if match else 'unset',
-            'categories': list(sl.categories or [])})
+            'categories': list(sl.categories or []), 'tags': list(sl.tags or [])})
     return {'boards': boards, 'lines': lines}
 
 

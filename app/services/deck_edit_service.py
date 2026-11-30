@@ -225,9 +225,12 @@ def clone_deck(deck: Deck, user) -> Deck:
             db.session.add(target)
         target.position, target.hidden = board.position, board.hidden
         target.counts_deck, target.counts_price = board.counts_deck, board.counts_price
+        from app.services.board_template_service import unlink_if_different
+        unlink_if_different(target)   # the copy's template board keeps its link only if it still matches
         board_map[board.id] = target
     db.session.flush()
 
+    line_pairs = []
     for line in db.session.scalars(sa.select(DeckComponent).where(DeckComponent.deck_id == deck.id)):
         new_line = DeckComponent(
             deck_id=copy.id, card_id=line.card_id, count=line.count, name=line.name,
@@ -237,9 +240,13 @@ def clone_deck(deck: Deck, user) -> Deck:
         new_line.categories = [DeckComponentCategory(category=c.category, position=c.position)
                                for c in line.categories]
         db.session.add(new_line)
+        line_pairs.append((line, new_line))
     for tag in db.session.scalars(sa.select(DeckTag).where(DeckTag.deck_id == deck.id)):
         db.session.add(DeckTag(deck_id=copy.id, tag=tag.tag, source=TAG_SOURCE_USER))
     db.session.flush()
+    # Card tags (S6e): global tags are shared, the deck's own tags are copied to the new deck.
+    from app.services.card_tag_service import copy_line_tags
+    copy_line_tags({old.id: new.id for old, new in line_pairs}, deck.id, copy.id, getattr(user, 'id', None))
     record_event(copy.id, 'clone', {'from_deck_id': deck.id})
     return copy
 

@@ -18,7 +18,7 @@ from app.models import DeckViewSettings
 MAX_BYTES = 4096
 
 VIEW_MODES = ('stacks', 'table', 'list')
-GROUP_KEYS = ('type', 'category', 'color', 'color_identity', 'cmc', 'rarity', 'set',
+GROUP_KEYS = ('type', 'category', 'tag', 'color', 'color_identity', 'cmc', 'rarity', 'set',
               'collection', 'price', 'none')
 SORT_KEYS = ('name', 'cmc', 'type', 'color', 'rarity', 'set', 'price', 'count', 'collection')
 CATEGORY_MODES = ('main', 'all')
@@ -74,7 +74,7 @@ def _clean_filter(value) -> dict:
     if not isinstance(value, dict):
         return {}
     out: dict[str, Any] = {}
-    for key in ('name', 'text', 'type', 'category'):
+    for key in ('name', 'text', 'type', 'category', 'tag'):
         t = _text(value.get(key))
         if t:
             out[key] = t

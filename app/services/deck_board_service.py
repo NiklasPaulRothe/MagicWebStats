@@ -125,6 +125,11 @@ def update_board(deck, user, board, *, name=None, hidden=None, counts_deck=None,
         if before != value:
             changed[field] = [before, value]
             setattr(board, field, value)
+    if changed and board.template_id is not None:
+        # A change inside one deck turns a template board into a deck-specific board (S6e). The
+        # old link is part of the change, so an undo links the board again.
+        changed['template_id'] = [board.template_id, None]
+        board.template_id = None
     if 'counts_deck' in changed:
         # The lines' in_deck flag always equals their board's counts_deck.
         db.session.execute(

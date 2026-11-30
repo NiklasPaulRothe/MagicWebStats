@@ -5,7 +5,8 @@
 {% block content %}
 <main>
     <h1 style="margin-bottom: 5px;">{{ _('Boards of %(name)s', name=deck.name) }}</h1>
-    <p><a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a></p>
+    <p><a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a>
+       &middot; <a href="{{ url_for('decks.board_templates') }}">{{ _('Board templates for all my decks') }}</a></p>
 
     {# One form per board, outside the table; the row's inputs point to it with form="...". #}
     {% for board in boards %}
@@ -35,6 +36,7 @@
                         {% if custom %}
                         <input form="board-form-{{ board.id }}" type="text" name="name" value="{{ board.name }}" maxlength="100">
                         {% else %}{{ board.name }}{% endif %}
+                        {% if board.template_id %}<small title="{{ _('Changing this board here makes it a board of this deck only.') }}">({{ _('template') }})</small>{% endif %}
                     </td>
                     <td><a href="{{ url_for('decks.deck_boards', deck_id=deck.id, board=board.id) }}">{{ counts.get(board.id, 0) }}</a></td>
                     <td><input form="board-form-{{ board.id }}" type="checkbox" name="counts_deck"{% if board.counts_deck %} checked{% endif %}{% if not custom %} disabled{% endif %}></td>

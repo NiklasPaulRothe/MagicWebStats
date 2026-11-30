@@ -75,6 +75,7 @@
             <select id="dv-group" class="dv-input">
                 <option value="type">{{ _('Type') }}</option>
                 <option value="category">{{ _('Category') }}</option>
+                <option value="tag">{{ _('Tag') }}</option>
                 <option value="color">{{ _('Color') }}</option>
                 <option value="color_identity">{{ _('Color identity') }}</option>
                 <option value="cmc">{{ _('Mana value') }}</option>
@@ -118,6 +119,7 @@
         <label class="dv-field">{{ _('Card text') }}<input type="search" class="dv-input" data-filter="text" autocomplete="off"></label>
         <label class="dv-field">{{ _('Type') }}<input type="search" class="dv-input" data-filter="type" autocomplete="off"></label>
         <label class="dv-field">{{ _('Category') }}<input type="search" class="dv-input" data-filter="category" autocomplete="off"></label>
+        <label class="dv-field">{{ _('Tag') }}<input type="search" class="dv-input" data-filter="tag" autocomplete="off"></label>
         <fieldset class="dv-colors">
             <legend>{{ _('Color') }}</legend>
             {% for c, label in [('W', _('White')), ('U', _('Blue')), ('B', _('Black')), ('R', _('Red')), ('G', _('Green')), ('C', _('Colorless')), ('M', _('Multicolor'))] %}

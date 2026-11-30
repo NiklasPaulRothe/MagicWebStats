@@ -95,6 +95,12 @@
             if (!cats.length) { return [{ key: '\uffff', label: t('Uncategorized'), rank: 2, category: null }]; }
             return cats.map(function (c) { return { key: 'c:' + c, label: c, rank: 1, category: c }; });
         },
+        // Card tags (S6e): a card with several tags shows under each of them.
+        tag: function (e) {
+            var tags = e.tags || [];
+            if (!tags.length) { return [{ key: '\uffff', label: t('No tag'), rank: 2 }]; }
+            return tags.map(function (g) { return { key: 'g:' + g, label: g, rank: 1 }; });
+        },
         color: function (e) {
             var c = e.colors || '';
             if (!c) { return [{ key: 'C', label: t('Colorless'), rank: 6 }]; }
@@ -187,6 +193,7 @@
         if (f.text && fold(e.oracle_text).indexOf(fold(f.text)) === -1) { return false; }
         if (f.type && fold(e.type_line).indexOf(fold(f.type)) === -1) { return false; }
         if (f.category && !e.categories.some(function (c) { return fold(c).indexOf(fold(f.category)) !== -1; })) { return false; }
+        if (f.tag && !(e.tags || []).some(function (g) { return fold(g).indexOf(fold(f.tag)) !== -1; })) { return false; }
         if (f.colors && f.colors.length) {
             var c = e.colors || '';
             var ok = f.colors.some(function (k) {
@@ -336,6 +343,7 @@
                 td.appendChild(b);
                 var warn = warnMark(e);
                 if (warn) { td.appendChild(warn); }
+                (e.tags || []).forEach(function (g) { td.appendChild(el('span', 'dv-tag-chip', '#' + g)); });
                 e.categories.forEach(function (c) {
                     var chip = el('button', 'dv-cat-chip' + (highlight === c ? ' is-active' : ''), c);
                     chip.type = 'button';

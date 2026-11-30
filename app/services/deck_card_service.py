@@ -14,7 +14,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 
 from app import db
-from app.models import (BOARD_MAIN, Card, DeckBoard, DeckComponent, DeckComponentCategory)
+from app.models import (BOARD_MAIN, Card, DeckBoard, DeckComponent, DeckComponentCategory,
+                        DeckComponentTag)
 from app.services.deck_edit_service import DeckEditError, can_edit
 from app.services.deck_history import record_event
 
@@ -49,21 +50,58 @@ def check_cards_editable(deck, user) -> None:
 
 # --- line state for events ---------------------------------------------------------------
 
-def line_state(line: DeckComponent, board_name: str | None = None) -> dict:
+def line_tag_ids(line_ids) -> dict[int, list[int]]:
+    """Card tag ids per line id (S6e)."""
+    ids = [i for i in line_ids if i is not None]
+    out: dict[int, list[int]] = {i: [] for i in ids}
+    if ids:
+        for line_id, tag_id in db.session.execute(
+                sa.select(DeckComponentTag.deck_component_id, DeckComponentTag.tag_id)
+                .where(DeckComponentTag.deck_component_id.in_(ids))
+                .order_by(DeckComponentTag.tag_id)):
+            out[line_id].append(tag_id)
+    return out
+
+
+def line_state(line: DeckComponent, board_name: str | None = None, tags: list | None = None) -> dict:
     """What an undo needs to rebuild a line."""
+    if tags is None:
+        db.session.flush()
+        tags = line_tag_ids([line.id]).get(line.id, [])
     return {
         'line_id': line.id, 'card_id': line.card_id, 'name': line.name, 'count': line.count,
         'board_id': line.board_id, 'board': board_name,
         'finish': line.physical_finish, 'language': line.physical_language,
         'status': line.physical_status,
         'categories': [c.category for c in sorted(line.categories, key=lambda c: c.position)],
+        'tags': list(tags),
     }
 
 
 def _states(lines) -> list[dict]:
+    if not lines:
+        return []
+    db.session.flush()
     names = {b.id: b.name for b in db.session.scalars(
-        sa.select(DeckBoard).where(DeckBoard.id.in_({line.board_id for line in lines})))} if lines else {}
-    return [line_state(line, names.get(line.board_id)) for line in lines]
+        sa.select(DeckBoard).where(DeckBoard.id.in_({line.board_id for line in lines})))}
+    tags = line_tag_ids([line.id for line in lines])
+    return [line_state(line, names.get(line.board_id), tags.get(line.id, [])) for line in lines]
+
+
+def write_line_tags(line: DeckComponent, tag_ids) -> None:
+    """Set the line's tags to ``tag_ids`` (ids of tags that no longer exist are skipped)."""
+    from app.models import CardTag
+    wanted = {int(t) for t in tag_ids or []}
+    if wanted:
+        wanted &= set(db.session.scalars(sa.select(CardTag.id).where(CardTag.id.in_(wanted))))
+    db.session.flush()
+    current = set(db.session.scalars(sa.select(DeckComponentTag.tag_id)
+                                     .where(DeckComponentTag.deck_component_id == line.id)))
+    if current - wanted:
+        db.session.execute(sa.delete(DeckComponentTag).where(
+            DeckComponentTag.deck_component_id == line.id, DeckComponentTag.tag_id.in_(current - wanted)))
+    for tag_id in sorted(wanted - current):
+        db.session.add(DeckComponentTag(deck_component_id=line.id, tag_id=tag_id))
 
 
 def absent_lines(line_ids) -> dict:
@@ -215,6 +253,8 @@ def remove_lines(deck, user, line_ids) -> int:
     lines = _get_lines(deck, line_ids)
     before = _states(lines)
     names = [line.name for line in lines]
+    db.session.execute(sa.delete(DeckComponentTag).where(
+        DeckComponentTag.deck_component_id.in_([line.id for line in lines])))
     for line in lines:
         db.session.delete(line)
     db.session.flush()
@@ -268,6 +308,7 @@ def add_printing(deck, user, line_id, card_id) -> DeckComponent:
                        for c in line.categories]
     db.session.add(copy)
     db.session.flush()
+    write_line_tags(copy, line_tag_ids([line.id]).get(line.id, []))
     record_event(deck.id, 'card_add', {'merged': False, 'line_id': copy.id, 'name': copy.name,
                                        'card_id': new.id, 'board': None, 'quantity': 1,
                                        'from_line_id': line.id, 'before': absent_lines([copy.id])})

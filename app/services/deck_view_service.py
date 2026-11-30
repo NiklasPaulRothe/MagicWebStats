@@ -116,6 +116,8 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None, board=BOARD
     pairs = db.session.execute(query).all()
     components = [comp for comp, _board in pairs]
     boards_by_line = {comp.id: brd for comp, brd in pairs}
+    from app.services.card_tag_service import tag_names_by_line
+    tags_by_line = tag_names_by_line([comp.id for comp in components])
 
     card_ids = {c.card_id for c in components if c.card_id}
     cards: dict[str, Card] = {}
@@ -187,6 +189,7 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None, board=BOARD
             'price_each': price_each,
             'price_total': round(price_each * count, 2) if price_each is not None else None,
             'categories': categories,
+            'tags': tags_by_line.get(comp.id, []),
             'is_commander': is_commander,
             'physical_status': comp.physical_status,
             # A warning only, never a block: the card has a colour the deck's identity lacks.

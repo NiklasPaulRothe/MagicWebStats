@@ -1853,8 +1853,13 @@ def deck_cards_edit(deck_id):
     } for line, board, card in rows]
     all_categories = sorted({c.strip() for row in lines for c in row['categories'].split(',') if c.strip()},
                             key=str.lower)
+    from app.services.card_tag_service import available_tags, tag_names_by_line
+    tag_names = tag_names_by_line([row['id'] for row in lines])
+    for row in lines:
+        row['tags'] = ', '.join(tag_names.get(row['id'], []))
     return render_template('decks/cards_edit.html', deck=deck, lines=lines, boards=list_boards(deck.id),
-                           linked=is_linked(deck), categories=all_categories)
+                           linked=is_linked(deck), categories=all_categories,
+                           card_tags=available_tags(deck, current_user))
 
 
 @bp.route('/<int:deck_id>/cards', methods=['POST'], strict_slashes=False)
@@ -1915,6 +1920,15 @@ def deck_cards_bulk(deck_id):
                                          request.form.get('new_category'))
         if action_name == 'remove_category':
             return cards.remove_category(deck, current_user, request.form.get('old_category'))
+        if action_name in ('tag_add', 'tag_remove', 'tag_rename'):
+            from app.services import card_tag_service as tags
+            if action_name == 'tag_add':
+                return tags.add_tag(deck, current_user, line_ids, request.form.get('tag'),
+                                    global_scope=request.form.get('tag_global') == 'on')
+            if action_name == 'tag_remove':
+                return tags.remove_tag(deck, current_user, line_ids, request.form.get('tag_id', type=int))
+            tags.rename_tag(deck, current_user, request.form.get('tag_id', type=int), request.form.get('new_tag'))
+            return 1
         if action_name == 'finish_language':
             return cards.set_finish_language(deck, current_user, line_ids,
                                              finish=request.form.get('finish'),
@@ -2142,3 +2156,78 @@ def deck_snapshot_restore(deck_id, snapshot_id):
                     lambda n: ngettext('Snapshot restored: %(num)s card line.',
                                        'Snapshot restored: %(num)s card lines.', n))
     return _history_redirect(deck_id)
+
+
+# --- Board templates (spec S6e): boards the user wants in every one of their decks. Per user;
+# login-protected; the service checks that the template belongs to the user. ---
+
+def _templates_redirect():
+    return redirect(url_for('decks.board_templates'))
+
+
+def _template_action(action, message):
+    try:
+        result = action()
+        write_audit_log('board_template', 'User', current_user.id, f'Board template change by {current_user.username}')
+        db.session.commit()
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+        return _templates_redirect()
+    flash(message(result))
+    return _templates_redirect()
+
+
+@bp.route('/board-templates', methods=['GET'], strict_slashes=False)
+@login_required
+def board_templates():
+    from app.services.board_template_service import MAX_TEMPLATES, list_templates
+    templates = list_templates(current_user)
+    linked = dict(db.session.execute(
+        sa.select(models.DeckBoard.template_id, sa.func.count())
+        .where(models.DeckBoard.template_id.in_([t.id for t in templates]))
+        .group_by(models.DeckBoard.template_id)).all()) if templates else {}
+    return render_template('decks/board_templates.html', templates=templates, linked=linked,
+                           max_templates=MAX_TEMPLATES,
+                           has_player=getattr(current_user, 'player_id', None) is not None)
+
+
+@bp.route('/board-templates', methods=['POST'], strict_slashes=False)
+@login_required
+def board_template_create():
+    from app.services.board_template_service import create_template
+
+    def message(result):
+        template, counts = result
+        return _('Template "%(name)s" saved: added to %(added)s decks, linked in %(linked)s, '
+                 'kept the existing board in %(kept)s, %(full)s decks were full.',
+                 name=template.name, added=counts['added'], linked=counts['linked'],
+                 kept=counts['kept'], full=counts['full'])
+
+    return _template_action(lambda: create_template(
+        current_user, request.form.get('name'), counts_deck='counts_deck' in request.form,
+        counts_price='counts_price' in request.form, hidden='hidden' in request.form), message)
+
+
+@bp.route('/board-templates/<int:template_id>/update', methods=['POST'], strict_slashes=False)
+@login_required
+def board_template_update(template_id):
+    from app.services.board_template_service import update_template
+    return _template_action(
+        lambda: update_template(current_user, template_id, name=request.form.get('name'),
+                                counts_deck='counts_deck' in request.form,
+                                counts_price='counts_price' in request.form,
+                                hidden='hidden' in request.form),
+        lambda r: _('Template saved: %(boards)s boards changed, %(unlinked)s became deck-specific.',
+                    boards=r['boards'], unlinked=r['unlinked']))
+
+
+@bp.route('/board-templates/<int:template_id>/delete', methods=['POST'], strict_slashes=False)
+@login_required
+def board_template_delete(template_id):
+    from app.services.board_template_service import delete_template
+    return _template_action(
+        lambda: delete_template(current_user, template_id,
+                                remove_empty_boards=request.form.get('remove_empty') == 'on'),
+        lambda r: _('Template deleted: %(kept)s boards kept as deck boards, %(removed)s empty boards removed.',
+                    kept=r['kept'], removed=r['removed']))

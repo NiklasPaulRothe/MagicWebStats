@@ -41,7 +41,7 @@
                     <tr>
                         <th></th><th>{{ _('Quantity') }}</th><th>{{ _('Card') }}</th><th>{{ _('Board') }}</th>
                         <th>{{ _('Set') }}</th><th>{{ _('Finish') }}</th><th>{{ _('Language') }}</th>
-                        <th>{{ _('Categories') }}</th><th></th>
+                        <th>{{ _('Categories') }}</th><th>{{ _('Tags') }}</th><th></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -55,10 +55,11 @@
                         <td>{{ line.finish }}</td>
                         <td>{{ line.language }}</td>
                         <td>{{ line.categories }}</td>
+                        <td>{{ line.tags }}</td>
                         <td>{% if not linked %}<a href="{{ url_for('decks.deck_line_printing', deck_id=deck.id, line_id=line.id) }}">{{ _('Printing') }}</a>{% endif %}</td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="9">{{ _('This deck has no cards yet.') }}</td></tr>
+                    <tr><td colspan="10">{{ _('This deck has no cards yet.') }}</td></tr>
                 {% endfor %}
                 </tbody>
             </table>
@@ -92,6 +93,23 @@
                 <button type="submit" name="action" value="rename_category" class="btn">{{ _('Rename category') }}</button>
                 <button type="submit" name="action" value="remove_category" class="btn">{{ _('Remove category from all cards') }}</button>
             </p>
+            <p id="tag-add">
+                <input type="text" name="tag" maxlength="40" list="tag-list" placeholder="{{ _('Tag') }}">
+                <datalist id="tag-list">{% for t in card_tags %}<option value="{{ t.name }}">{% endfor %}</datalist>
+                <label><input type="checkbox" name="tag_global"> {{ _('Use in all my decks') }}</label>
+                <button type="submit" name="action" value="tag_add" class="btn">{{ _('Add tag') }}</button>
+            </p>
+            {% if card_tags %}
+            <p id="tag-edit">
+                <select name="tag_id">
+                    {% for t in card_tags %}<option value="{{ t.id }}">{{ t.name }}{% if t.deck_id is none %} ({{ _('all decks') }}){% else %} ({{ _('this deck') }}){% endif %}</option>{% endfor %}
+                </select>
+                <button type="submit" name="action" value="tag_remove" class="btn">{{ _('Remove tag from the selected cards') }}</button>
+                <input type="text" name="new_tag" maxlength="40" placeholder="{{ _('New name') }}">
+                <button type="submit" name="action" value="tag_rename" class="btn">{{ _('Rename tag') }}</button>
+            </p>
+            <p><small>{{ _('Renaming a tag used in all your decks renames it everywhere; a tag of this deck is renamed here only.') }}</small></p>
+            {% endif %}
             {% endif %}
             <p>
                 <input type="text" name="finish" maxlength="20" placeholder="{{ _('Finish') }}" style="width: 8em;">

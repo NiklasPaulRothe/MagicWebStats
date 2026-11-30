@@ -654,6 +654,54 @@ class DeckBoard(db.Model):
     counts_price: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False)
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now())
+    # The account-wide template this board is a copy of (S6e, migration 012). Set only while the
+    # board's name and values equal the template's; a change inside the deck removes the link.
+    template_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.board_templates.id', ondelete='SET NULL'))
+
+
+class BoardTemplate(db.Model):
+    """A board the user wants in every deck (S6e, migration 012)."""
+
+    __tablename__ = 'board_templates'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    user_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='CASCADE'), nullable=False)
+    name: so.Mapped[str] = so.mapped_column(sa.String(100), nullable=False)
+    position: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False, default=0)
+    hidden: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False)
+    counts_deck: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False)
+    counts_price: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False)
+    created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now())
+
+
+class CardTag(db.Model):
+    """A tag for card lines (S6e). ``deck_id`` NULL = global (all the user's decks), else one deck."""
+
+    __tablename__ = 'card_tags'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    user_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='CASCADE'), nullable=False)
+    deck_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'))
+    name: so.Mapped[str] = so.mapped_column(sa.String(40), nullable=False)
+    created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now())
+
+
+class DeckComponentTag(db.Model):
+    __tablename__ = 'deck_component_tags'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    deck_component_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.deck_component.id', ondelete='CASCADE'), primary_key=True)
+    tag_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.card_tags.id', ondelete='CASCADE'), primary_key=True, index=True)
 
 
 class DeckComponent(db.Model):
@@ -731,9 +779,36 @@ def _create_default_boards(connection, deck_id) -> None:
         connection.execute(boards.insert(), rows)
 
 
+def _create_template_boards(connection, deck_id, player_id) -> None:
+    """Every board template of the deck's owner becomes a linked custom board (S6e).
+
+    The owner is every user linked to the deck's player. A name that is already a board of the
+    deck, or that appears twice among the templates, is skipped.
+    """
+    if player_id is None:
+        return
+    boards, templates, users = DeckBoard.__table__, BoardTemplate.__table__, User.__table__
+    taken = {name.lower() for (name,) in connection.execute(
+        sa.select(boards.c.name).where(boards.c.deck_id == deck_id))}
+    rows = []
+    for t in connection.execute(
+            sa.select(templates).join(users, users.c.id == templates.c.user_id)
+            .where(users.c.player_id == player_id)
+            .order_by(templates.c.position, templates.c.id)):
+        if t.name.lower() in taken:
+            continue
+        taken.add(t.name.lower())
+        rows.append(dict(deck_id=deck_id, name=t.name, kind=BOARD_CUSTOM, position=10 + t.position,
+                         hidden=t.hidden, counts_deck=t.counts_deck, counts_price=t.counts_price,
+                         template_id=t.id))
+    if rows:
+        connection.execute(boards.insert(), rows)
+
+
 @sa.event.listens_for(Deck, 'after_insert')
 def _deck_default_boards(mapper, connection, target):
     _create_default_boards(connection, target.id)
+    _create_template_boards(connection, target.id, target.player_id)
 
 
 def _board_row(connection, board_id):
@@ -930,6 +1005,9 @@ class DeckSnapshotLine(db.Model):
     finish: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
     language: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
     categories: so.Mapped[Optional[list]] = so.mapped_column(sa.JSON().with_variant(
+        JSONB(), 'postgresql'))
+    # Card tag ids of the line (S6e, migration 012); tags deleted since are skipped on restore.
+    tags: so.Mapped[Optional[list]] = so.mapped_column(sa.JSON().with_variant(
         JSONB(), 'postgresql'))
 
 TAG_SOURCE_IMPORT = 'import'
