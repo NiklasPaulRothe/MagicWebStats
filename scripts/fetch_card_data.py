@@ -369,15 +369,19 @@ def run_decktags_phase(conn) -> None:
                 deck = pyrchidekt.api.getDeckById(archidekt_id.strip())
                 deck_tags = getattr(deck, 'deck_tags', [])
 
-                cur.execute("DELETE FROM magic_stats_owner.deck_tags WHERE deck_id = %s", (deck_id,))
+                # Replace only the imported tags; tags the owner added on the
+                # site (source 'user') stay (S4b, migration deckbuilder/003).
+                # A user tag with the same text wins: ON CONFLICT keeps it.
+                cur.execute("DELETE FROM magic_stats_owner.deck_tags "
+                            "WHERE deck_id = %s AND source = 'import'", (deck_id,))
 
                 if deck_tags:
                     for tag in deck_tags:
                         tag_name = tag['name'].strip()
                         if tag_name:
                             cur.execute("""
-                                INSERT INTO magic_stats_owner.deck_tags (deck_id, tag)
-                                VALUES (%s, %s)
+                                INSERT INTO magic_stats_owner.deck_tags (deck_id, tag, source)
+                                VALUES (%s, %s, 'import')
                                 ON CONFLICT (deck_id, tag) DO NOTHING
                             """, (deck_id, tag_name))
                     print(f'  Saved {len(deck_tags)} tags')

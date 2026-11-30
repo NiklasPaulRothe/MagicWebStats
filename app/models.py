@@ -127,6 +127,9 @@ class Deck(db.Model):
     )
     patch: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer, default=0)
     change: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer, default=0)
+    # Listed first on My Decks (S4b, migration 004).
+    pinned: so.Mapped[bool] = so.mapped_column(
+        sa.Boolean, nullable=False, default=False, server_default=sa.false())
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()
     )
@@ -664,6 +667,10 @@ class DeckVersionHistory(db.Model):
     # Relationship
     deck_rel: so.Mapped['Deck'] = so.relationship(back_populates='version_history')
 
+TAG_SOURCE_IMPORT = 'import'
+TAG_SOURCE_USER = 'user'
+
+
 class DeckTag(db.Model):
     __tablename__ = 'deck_tags'
     __table_args__ = (
@@ -681,6 +688,10 @@ class DeckTag(db.Model):
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime, default=sa.func.current_timestamp()
     )
+    # 'import' = written by an import and replaced by the next one; 'user' =
+    # added by the owner, never touched by imports (S4b, migration 003).
+    source: so.Mapped[str] = so.mapped_column(
+        sa.String, nullable=False, default=TAG_SOURCE_IMPORT, server_default=TAG_SOURCE_IMPORT)
 
     # Relationship
     deck_rel: so.Mapped['Deck'] = so.relationship(back_populates='tags')
@@ -721,8 +732,10 @@ class DeckFolder(db.Model):
     parent: so.Mapped[Optional['DeckFolder']] = so.relationship(
         back_populates='children', remote_side=[id]
     )
+    # No delete cascade (S4b, Requirement 11.6): deleting a folder moves its
+    # sub-folders up first (decks route), so the ORM never removes children.
     children: so.Mapped[list['DeckFolder']] = so.relationship(
-        back_populates='parent', cascade='all, delete-orphan'
+        back_populates='parent', cascade='save-update, merge', passive_deletes=True
     )
     decks: so.Mapped[list['Deck']] = so.relationship(back_populates='folder')
 

@@ -38,6 +38,8 @@ database **in number order**.
    `python scripts/migrations/deckbuilder/check_data_loss.py snapshot --target prod --out backups/snapshots/prod_before_golive.json`
 3. Apply every file in number order:
    `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/migrations/deckbuilder/001_....sql` (then 002, 003, ...)
+   Apply them **before** deploying the branch's code: from S4b on, the code reads
+   `deck_tags.source` (003) and `decks.pinned` (004), and fails without them.
 4. Take a second snapshot and compare:
    `... snapshot --target prod --out backups/snapshots/prod_after_golive.json`
    `... compare backups/snapshots/prod_before_golive.json backups/snapshots/prod_after_golive.json`
@@ -58,6 +60,8 @@ database **in number order**.
 
 | No. | File | Spec | Kind | Data-loss check (local) |
 |-----|------|------|------|-------------------------|
+| 004 | `004_deck_pinned.sql` | S4b deck-views-and-folders | Additive: 1 column `decks.pinned BOOLEAN NOT NULL DEFAULT false`. Apply before deploying the S4b code. | Applied 30.11.2026: LOSS 0, CHANGED 0, ADDED 1 (new column). Second apply: LOSS 0, CHANGED 0, ADDED 0 (idempotent) |
+| 003 | `003_deck_tag_source.sql` | S4b deck-views-and-folders | Additive: 1 column `deck_tags.source TEXT NOT NULL DEFAULT 'import'` + check (`import`/`user`); existing tags become `import`. Apply before deploying the S4b code (importers and the nightly `decktags` phase filter on it). | Applied 30.11.2026: LOSS 0, CHANGED 0, ADDED 1 (new column, 155 tags kept). Second apply: LOSS 0, CHANGED 0, ADDED 0 (idempotent) |
 | 002 | `002_deck_view_settings.sql` | S4a deck-views-and-folders | Additive: 1 table (`deck_view_settings`), 1 unique index. Empty until users change a deck view. | Applied 30.11.2026: LOSS 0, CHANGED 0, ADDED 1 (new table, 0 rows). Second apply: LOSS 0, CHANGED 0, ADDED 0 (idempotent) |
 | 001 | `001_card_data_foundation.sql` | S1 deckbuilder-card-data | Additive: 27 columns (`cards` 25, `card_faces` 2), 5 tables (`card_promo_types`, `card_frame_effects`, `card_produced_mana`, `card_token_links`, `sets`), 7 indexes. Filled by the next card import. | Applied 27.11.2026: LOSS 0, CHANGED 0, ADDED 32. Second apply: LOSS 0, CHANGED 0, ADDED 0 (idempotent) |
 
@@ -90,5 +94,7 @@ Apply one migration locally with the check around it:
 | 30.11.2026 | S4a start: local snapshot `before_s4a_20261128.json` | baseline for S4a (29 tables) |
 | 30.11.2026 | Migration 002 applied to the local database (`apply_local.py`) | LOSS 0, CHANGED 0, ADDED 1 (`deck_view_settings`, 0 rows); re-run changed nothing |
 | 30.11.2026 | S4a done: local snapshot `after_s4a_20261128.json` compared with `before_s4a_20261128.json` | LOSS 0, CHANGED 0, ADDED 1 (`deck_view_settings`, now 1 row: a saved deck view from using the local site). Only schema change in S4a is migration 002 |
+| 30.11.2026 | S4b start: local snapshot `before_s4b_20261130.json` | baseline for S4b (30 tables) |
+| 30.11.2026 | Migrations 003 and 004 applied to the local database (`apply_local.py`) | 003: LOSS 0, CHANGED 0, ADDED 1 (`deck_tags.source`); 004: LOSS 0, CHANGED 0, ADDED 1 (`decks.pinned`); re-runs changed nothing |
 
 Note on the check: CHANGED is only reported for columns of tables whose row count did not change. In the baseline run the `cards` table gained one row, so updated prices on existing cards were not listed as CHANGED. LOSS detection (fewer rows, fewer non-NULL values, missing tables or columns) is not affected.

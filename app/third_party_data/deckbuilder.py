@@ -155,6 +155,38 @@ def get_id_from_url(url):
 
     return None
 
+def replace_import_tags(deck_id, names) -> int:
+    """Replace the deck's imported tags with ``names`` (S4b, Requirement 15.2).
+
+    Only rows with source 'import' are deleted; tags the owner added on the
+    site (source 'user') are kept. An imported name that equals a user tag is
+    skipped, so it stays a single 'user' row. Names are stripped and
+    de-duplicated in order. Returns the number of imported tags written.
+    The caller owns the transaction (savepoint) and the commit.
+    """
+    from app.models import TAG_SOURCE_IMPORT, TAG_SOURCE_USER
+
+    # DELETE before INSERT, flushed: the unit of work would otherwise order the
+    # INSERTs first and violate the (deck_id, tag) unique constraint.
+    DeckTag.query.filter(
+        DeckTag.deck_id == deck_id, DeckTag.source == TAG_SOURCE_IMPORT
+    ).delete(synchronize_session=False)
+    db.session.flush()
+
+    user_tags = set(db.session.scalars(
+        sa.select(DeckTag.tag).where(DeckTag.deck_id == deck_id, DeckTag.source == TAG_SOURCE_USER)
+    ).all())
+    seen = set()
+    for raw in names or []:
+        name = str(raw).strip()
+        if not name or name in seen or name in user_tags:
+            continue
+        seen.add(name)
+        db.session.add(DeckTag(deck_id=deck_id, tag=name, source=TAG_SOURCE_IMPORT))
+    db.session.flush()
+    return len(seen)
+
+
 def load_cards_from_archidekt(archidekt_id, deck_id):
     logger.info('load cards...')
     logger.info(archidekt_id)
@@ -238,24 +270,9 @@ def load_cards_from_archidekt(archidekt_id, deck_id):
         deck_tags = getattr(deck, 'deck_tags', [])
         logger.info(deck_tags)
 
-        # Delete all existing tags for this deck, then FLUSH so the DELETEs hit
-        # the DB before the new INSERTs. Without this, SQLAlchemy's unit of work
-        # orders INSERTs before DELETEs within a single flush, so re-adding the
-        # same (deck_id, tag) pairs violates the unique constraint.
-        DeckTag.query.filter(DeckTag.deck_id == deck_id).delete(synchronize_session=False)
-        db.session.flush()
-
-        # Add new tags, de-duplicated (the source payload may repeat a name).
-        if deck_tags:
-            seen = set()
-            for tag in deck_tags:
-                name = tag['name'].strip()
-                if not name or name in seen:
-                    continue
-                seen.add(name)
-                db.session.add(DeckTag(deck_id=deck_id, tag=name))
-            logger.info('Saved %d tags for deck %s', len(seen), deck_id)
-        db.session.flush()
+        # Replace only the imported tags; tags the owner added stay.
+        saved = replace_import_tags(deck_id, [tag['name'] for tag in deck_tags or []])
+        logger.info('Saved %d tags for deck %s', saved, deck_id)
         tag_savepoint.commit()
     except Exception as e:
         tag_savepoint.rollback()
@@ -356,28 +373,10 @@ def load_cards_from_moxfield(moxfield_id, deck_id):
 
         logger.info(deck_tags)
 
-        # Delete all existing tags for this deck, then FLUSH so the DELETEs hit
-        # the DB before the new INSERTs (otherwise re-adding the same
-        # (deck_id, tag) pairs violates the unique constraint).
-        DeckTag.query.filter(DeckTag.deck_id == deck_id).delete(synchronize_session=False)
-        db.session.flush()
-
-        # Add new tags (de-duplicated, preserving order)
-        seen = set()
-        for tag in deck_tags:
-            tag = tag.strip()
-            if not tag or tag in seen:
-                continue
-            seen.add(tag)
-            logger.info(tag)
-            deck_tag = DeckTag(
-                deck_id=deck_id,
-                tag=tag
-            )
-            db.session.add(deck_tag)
-        if seen:
-            logger.info('Saved %d tags for deck %s', len(seen), deck_id)
-        db.session.flush()
+        # Replace only the imported tags; tags the owner added stay.
+        saved = replace_import_tags(deck_id, deck_tags)
+        if saved:
+            logger.info('Saved %d tags for deck %s', saved, deck_id)
         tag_savepoint.commit()
     except Exception as e:
         tag_savepoint.rollback()

@@ -133,9 +133,14 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.decks (
     version        INTEGER NOT NULL DEFAULT 0 CHECK (version >= 0),
     patch          INTEGER NOT NULL DEFAULT 0 CHECK (patch >= 0),
     change         INTEGER NOT NULL DEFAULT 0 CHECK (change >= 0),
+    -- Pinned decks are listed first on My Decks (S4b; migration deckbuilder/004).
+    pinned         BOOLEAN NOT NULL DEFAULT false,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Deckbuilder (migration deckbuilder/004) for an already-built database.
+ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false;
 
 -- Indexes for the owner/active filters used on every deck listing (my_decks,
 -- user decks, highlights, elo) and the color-usage views.
@@ -534,8 +539,17 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_tags (
     deck_id    INTEGER NOT NULL REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
     tag        VARCHAR(255) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- 'import': written by imports, replaced by every import.
+    -- 'user': added by the owner, never touched by imports (S4b; migration deckbuilder/003).
+    source     TEXT NOT NULL DEFAULT 'import'
+        CONSTRAINT ck_deck_tags_source CHECK (source IN ('import', 'user')),
     UNIQUE (deck_id, tag)
 );
+
+-- For databases created before deckbuilder/003 (CREATE TABLE IF NOT EXISTS above
+-- does not add columns to an existing table).
+ALTER TABLE magic_stats_owner.deck_tags
+    ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'import';
 
 -- ---------------------------------------------------------------------------
 -- 11b. deck_folders (owner-defined folders for organizing decks; nestable)
