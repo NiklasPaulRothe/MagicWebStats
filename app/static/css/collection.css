@@ -1046,3 +1046,105 @@ body.ca-open { overflow: hidden; }
     color: #9aa0a6;
 }
 .collection-pager-btn:focus-visible { outline: 2px solid #f4c430; outline-offset: 2px; }
+
+/* ── Collection filters (S10a): compact, so the cards start near the top of the page ───────────── */
+/* The global `form` and `form label` rules make every label a full-width block and every input 100% wide.
+   Everything below overrides that for the filter and saved-view forms only. */
+.collection-filters,
+.collection-views .cf-plain {
+    max-width: none;
+    margin: 0 0 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: rgba(255, 255, 255, 0.03);
+    box-shadow: none;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.collection-views .cf-plain { background: none; border: 0; padding: 0.25rem 0; display: inline; }
+.collection-views form.cf-bar { display: flex; }
+
+.collection-filters .cf-bar,
+.collection-views .cf-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.9rem;
+    margin: 0 0 0.35rem;
+}
+
+.collection-filters label,
+.collection-views label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.collection-filters input[type="text"],
+.collection-filters input[type="search"],
+.collection-filters input[type="number"],
+.collection-filters select,
+.collection-views input[type="text"] {
+    width: auto;
+    padding: 3px 6px;
+    font-size: 0.85rem;
+}
+
+.collection-filters input[type="number"] { width: 5.5em; }
+.collection-filters .cf-name { width: 14em; }
+.collection-filters input[type="checkbox"] { transform: none; }
+
+.collection-filters button,
+.collection-views button {
+    padding: 4px 12px;
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.collection-filters fieldset.cf-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.6rem;
+    margin: 0;
+    padding: 0.15rem 0.5rem 0.3rem;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 4px;
+}
+
+.collection-filters fieldset.cf-group legend {
+    padding: 0 0.3rem;
+    font-size: 0.75rem;
+    color: #a8a8b0;
+}
+
+.collection-filters label.cf-check { font-weight: 400; }
+
+.cf-more > summary,
+.collection-views > summary {
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #f4c430;
+    margin: 0.1rem 0 0.35rem;
+}
+
+.collection-views { margin: 0 0 0.5rem; }
+.collection-view-list { margin: 0.25rem 0 0; padding-left: 1.2rem; font-size: 0.85rem; }
+.collection-matches { margin: 0.25rem 0 0.5rem; font-size: 0.9rem; color: #cfcfd4; }
+
+/* The table views of the collection */
+.collection-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.collection-table th,
+.collection-table td { padding: 4px 8px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.collection-table th { color: #f4c430; position: sticky; top: 0; background: #151515; }
+.collection-table tr.collection-card { cursor: pointer; }
+.collection-table tr.collection-card:hover { background: rgba(244, 196, 48, 0.08); }
+
+/* Less space around the page header and the import row, so the list starts higher */
+.collection { padding-top: 0.75rem; }
+.collection-header { margin-bottom: 0.5rem; }
+.collection-toolbar { margin: 0 0 0.5rem; }
