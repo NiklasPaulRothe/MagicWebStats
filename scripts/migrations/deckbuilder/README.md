@@ -96,5 +96,6 @@ Apply one migration locally with the check around it:
 | 30.11.2026 | S4a done: local snapshot `after_s4a_20261128.json` compared with `before_s4a_20261128.json` | LOSS 0, CHANGED 0, ADDED 1 (`deck_view_settings`, now 1 row: a saved deck view from using the local site). Only schema change in S4a is migration 002 |
 | 30.11.2026 | S4b start: local snapshot `before_s4b_20261130.json` | baseline for S4b (30 tables) |
 | 30.11.2026 | Migrations 003 and 004 applied to the local database (`apply_local.py`) | 003: LOSS 0, CHANGED 0, ADDED 1 (`deck_tags.source`); 004: LOSS 0, CHANGED 0, ADDED 1 (`decks.pinned`); re-runs changed nothing |
+| 30.11.2026 | S4b done: local snapshot `after_s4b_20261130.json` compared with `before_s4b_20261130.json` | LOSS 0, CHANGED 0, ADDED: the two new columns, and `deck_view_settings` 2 → 4 rows (saved views from using the local site) |
 
 Note on the check: CHANGED is only reported for columns of tables whose row count did not change. In the baseline run the `cards` table gained one row, so updated prices on existing cards were not listed as CHANGED. LOSS detection (fewer rows, fewer non-NULL values, missing tables or columns) is not affected.
