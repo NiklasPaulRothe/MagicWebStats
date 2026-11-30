@@ -18,11 +18,20 @@
         <p class="deck-overview-sub">
             {% if commander %}<span class="deck-overview-commander">{{ commander }}</span> &middot; {% endif %}
             <span id="dv-count">{{ ngettext('%(num)s card', '%(num)s cards', total_cards) }}</span>
-            &middot; <span id="dv-price" class="dv-price">{{ prices.total|eur }}</span>
+            &middot; <span id="dv-price" class="dv-price" title="{{ _('Price of the boards that count toward price: %(boards)s. Whole deck: %(total)s', boards=price_boards.boards|join(', '), total=price_boards.total|eur) }}">{{ prices.total|eur }}</span>
             <span id="dv-price-missing" class="dv-muted"{% if not prices.missing %} hidden{% endif %}>({{ ngettext('%(num)s card without a price', '%(num)s cards without a price', prices.missing) }})</span>
             {% if is_owner %}&middot; <span class="deck-overview-version">v{{ deck_version }}</span>{% endif %}
         </p>
     </header>
+
+    <nav class="dv-seg" id="dv-boards" aria-label="{{ _('Boards') }}">
+        {% for tab in board_tabs %}
+        <a class="dv-seg-btn{% if tab.key == board_selected %} is-active{% endif %}"
+           href="{{ url_for('decks.deck_overview', deck_id=deck_id, board=tab.key) if tab.key != 'counted' else url_for('decks.deck_overview', deck_id=deck_id) }}"
+           {% if tab.key == board_selected %}aria-current="page"{% endif %}>{{ tab.name }} <small>{{ tab.count }}</small></a>
+        {% endfor %}
+        {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_boards', deck_id=deck_id) }}">{{ _('Manage boards') }}</a>{% endif %}
+    </nav>
 
     {% if has_cards %}
     <section class="dv-toolbar" aria-label="{{ _('View options') }}">

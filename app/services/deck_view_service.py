@@ -1,7 +1,7 @@
 """Card data for the deck overview (spec S4a).
 
-`build_deck_entries` returns one plain dict per deck line (``deck_component``
-with ``in_deck = true``). The page embeds the list as JSON and the browser
+`build_deck_entries` returns one plain dict per deck line on the chosen board (by default
+every board that counts toward the deck, S6b). The page embeds the list as JSON and the browser
 groups, sorts and filters it, so everything a view needs is in each entry.
 
 All data is loaded in bulk: the number of database statements does not grow
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import selectinload
 
 from app import db
-from app.models import Card, DeckComponent
+from app.models import Card, DeckBoard, DeckComponent
 
 COMMANDER_GROUP = 'Commander'
 OTHER_GROUP = 'Other'
@@ -95,17 +95,27 @@ def _colors(rows) -> str:
     return ''.join(c for c in COLOR_ORDER if c in present)
 
 
-def build_deck_entries(deck, viewer_player_id: Optional[int] = None) -> list[dict]:
-    """All in-deck lines of ``deck`` as JSON-ready dicts, sorted by name.
+BOARD_COUNTED = 'counted'   # the tab that shows every board counting toward the deck
 
-    ``collection_status`` is filled for a viewer with a linked player and is
-    None otherwise.
+
+def build_deck_entries(deck, viewer_player_id: Optional[int] = None, board=BOARD_COUNTED) -> list[dict]:
+    """The lines of ``deck`` as JSON-ready dicts, sorted by name.
+
+    ``board`` is ``'counted'`` (every board that counts toward the deck, the default) or the
+    id of one board of this deck. ``collection_status`` is filled for a viewer with a linked
+    player and is None otherwise.
     """
-    components = db.session.scalars(
-        sa.select(DeckComponent)
-        .where(DeckComponent.deck_id == deck.id, DeckComponent.in_deck.is_(True))
-        .options(selectinload(DeckComponent.categories))
-    ).all()
+    query = (sa.select(DeckComponent, DeckBoard)
+             .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
+             .where(DeckComponent.deck_id == deck.id)
+             .options(selectinload(DeckComponent.categories)))
+    if board == BOARD_COUNTED:
+        query = query.where(DeckBoard.counts_deck.is_(True))
+    else:
+        query = query.where(DeckBoard.id == int(board))
+    pairs = db.session.execute(query).all()
+    components = [comp for comp, _board in pairs]
+    boards_by_line = {comp.id: brd for comp, brd in pairs}
 
     card_ids = {c.card_id for c in components if c.card_id}
     cards: dict[str, Card] = {}
@@ -171,6 +181,9 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None) -> list[dic
             'categories': categories,
             'is_commander': is_commander,
             'physical_status': comp.physical_status,
+            'board_id': boards_by_line[comp.id].id,
+            'counts_price': bool(boards_by_line[comp.id].counts_price),
+            'board_name': boards_by_line[comp.id].name,
             'collection_status': (info['status'] if info else 'not_owned') if viewer_player_id is not None else None,
         })
     entries.sort(key=lambda e: (e['name'].casefold(), e['component_id']))
@@ -184,8 +197,34 @@ def type_order() -> list[str]:
 
 def price_summary(entries: list[dict]) -> dict:
     """Total of all priced lines and the number of lines without a price."""
-    priced = [e['price_total'] for e in entries if e['price_total'] is not None]
+    # Only lines on boards that count toward price are part of the price (S6b).
+    on_price_boards = [e for e in entries if e.get('counts_price', True)]
+    priced = [e['price_total'] for e in on_price_boards if e['price_total'] is not None]
     return {
         'total': round(sum(priced), 2),
-        'missing': sum(1 for e in entries if e['price_total'] is None),
+        'missing': sum(1 for e in on_price_boards if e['price_total'] is None),
     }
+
+def deck_price_total(deck_id: int) -> dict:
+    """Price of the boards that count toward price (spec S6b, owner answer Q4).
+
+    Returns ``{'total', 'missing', 'boards'}``: the sum, the number of lines without a
+    price and the names of the boards included, for the tooltip. Finish decides the
+    price column, as in the overview.
+    """
+    rows = db.session.execute(
+        sa.select(DeckComponent, DeckBoard, Card)
+        .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
+        .outerjoin(Card, Card.id == DeckComponent.card_id)
+        .where(DeckComponent.deck_id == deck_id, DeckBoard.counts_price.is_(True))).all()
+    total, missing = 0.0, 0
+    for comp, _board, card in rows:
+        each = display_price(card, comp.physical_finish)
+        if each is None:
+            missing += 1
+        else:
+            total += each * (comp.count or 1)
+    boards = [b.name for b in db.session.scalars(
+        sa.select(DeckBoard).where(DeckBoard.deck_id == deck_id, DeckBoard.counts_price.is_(True))
+        .order_by(DeckBoard.position, DeckBoard.id))]
+    return {'total': round(total, 2), 'missing': missing, 'boards': boards}

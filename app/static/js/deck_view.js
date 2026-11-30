@@ -443,8 +443,10 @@
                 ? (total === 1 ? t('%(num)s card', { num: total }) : t('%(num)s cards', { num: total }))
                 : t('%(shown)s of %(total)s cards', { shown: shown, total: total });
         }
-        var priced = visible.filter(function (e) { return e.price_total !== null && e.price_total !== undefined; });
-        var missing = visible.length - priced.length;
+        // Only lines on boards that count toward price are part of the price (S6b).
+        var pricedLines = visible.filter(function (e) { return e.counts_price !== false; });
+        var priced = pricedLines.filter(function (e) { return e.price_total !== null && e.price_total !== undefined; });
+        var missing = pricedLines.length - priced.length;
         var price = document.getElementById('dv-price');
         if (price) { price.textContent = eur(priced.reduce(function (s, e) { return s + e.price_total; }, 0)); }
         var miss = document.getElementById('dv-price-missing');
@@ -669,7 +671,8 @@
         },
         formatPrice: eur,
         reload: function () {
-            return fetch('/decks/' + encodeURIComponent(deckId) + '/entries', { headers: { 'Accept': 'application/json' } })
+            // Keep the selected board tab (?board=) when the lines are fetched again.
+            return fetch('/decks/' + encodeURIComponent(deckId) + '/entries' + (window.location.search || ''), { headers: { 'Accept': 'application/json' } })
                 .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
                 .then(function (d) { entries = d.entries || []; render(); });
         }

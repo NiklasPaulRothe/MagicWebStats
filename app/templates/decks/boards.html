@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gamead.css') }}">{% endblock %}
+
+{% block content %}
+<main>
+    <h1 style="margin-bottom: 5px;">{{ _('Boards of %(name)s', name=deck.name) }}</h1>
+    <p><a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a></p>
+
+    {# One form per board, outside the table; the row's inputs point to it with form="...". #}
+    {% for board in boards %}
+    <form id="board-form-{{ board.id }}" method="post"
+          action="{{ url_for('decks.deck_board_update', deck_id=deck.id, board_id=board.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+    {% endfor %}
+
+    <section class="form-section">
+        <table class="deck-games-table" id="boards-table">
+            <thead>
+                <tr>
+                    <th>{{ _('Board') }}</th>
+                    <th>{{ _('Cards') }}</th>
+                    <th>{{ _('Counts toward deck') }}</th>
+                    <th>{{ _('Counts toward price') }}</th>
+                    <th>{{ _('Hidden') }}</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for board in boards %}
+                {% set custom = board.kind == 'custom' %}
+                <tr data-board-id="{{ board.id }}">
+                    <td>
+                        {% if custom %}
+                        <input form="board-form-{{ board.id }}" type="text" name="name" value="{{ board.name }}" maxlength="100">
+                        {% else %}{{ board.name }}{% endif %}
+                    </td>
+                    <td><a href="{{ url_for('decks.deck_boards', deck_id=deck.id, board=board.id) }}">{{ counts.get(board.id, 0) }}</a></td>
+                    <td><input form="board-form-{{ board.id }}" type="checkbox" name="counts_deck"{% if board.counts_deck %} checked{% endif %}{% if not custom %} disabled{% endif %}></td>
+                    <td><input form="board-form-{{ board.id }}" type="checkbox" name="counts_price"{% if board.counts_price %} checked{% endif %}></td>
+                    <td><input form="board-form-{{ board.id }}" type="checkbox" name="hidden"{% if board.hidden %} checked{% endif %}></td>
+                    <td><button form="board-form-{{ board.id }}" type="submit" class="btn">{{ _('Save') }}</button></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    <section class="form-section" style="margin-top: 20px;">
+        <h2 class="section-header">{{ _('New board') }}</h2>
+        <form method="post" action="{{ url_for('decks.deck_board_create', deck_id=deck.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="name" maxlength="100" required>
+            <button type="submit" class="btn">{{ _('Create board') }}</button>
+        </form>
+    </section>
+
+    {% if selected %}
+    <section class="form-section" style="margin-top: 20px;">
+        <h2 class="section-header">{{ _('Move cards') }}</h2>
+        <form method="post" action="{{ url_for('decks.deck_board_move', deck_id=deck.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>{{ _('Move the selected cards to') }}
+                <select name="target_board_id">
+                    {% for board in boards if board.id != selected %}<option value="{{ board.id }}">{{ board.name }}</option>{% endfor %}
+                </select>
+            </label>
+            <button type="submit" class="btn">{{ _('Move') }}</button>
+            <ul style="list-style: none; padding: 0; columns: 3;">
+                {% for line in lines %}
+                <li><label><input type="checkbox" name="line_id" value="{{ line.id }}"> {{ line.count }} {{ line.name }}</label></li>
+                {% else %}
+                <li>{{ _('This board has no cards.') }}</li>
+                {% endfor %}
+            </ul>
+        </form>
+    </section>
+    {% endif %}
+
+    <section class="form-section" style="margin-top: 20px;">
+        <h2 class="section-header">{{ _('Delete a custom board') }}</h2>
+        {% for board in boards if board.kind == 'custom' %}
+        <form method="post" action="{{ url_for('decks.deck_board_delete', deck_id=deck.id, board_id=board.id) }}"
+              style="margin-bottom: 8px;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {{ board.name }}
+            {% if counts.get(board.id, 0) %}
+            <label>{{ _('Move its cards to') }}
+                <select name="target_board_id">
+                    {% for other in boards if other.id != board.id %}<option value="{{ other.id }}">{{ other.name }}</option>{% endfor %}
+                </select>
+            </label>
+            {% endif %}
+            <button type="submit" class="btn-danger" style="background-color: #dc3545; color: white; border-radius: 6px;">{{ _('Delete') }}</button>
+        </form>
+        {% else %}
+        <p>{{ _('There are no custom boards.') }}</p>
+        {% endfor %}
+    </section>
+</main>
+{% endblock %}

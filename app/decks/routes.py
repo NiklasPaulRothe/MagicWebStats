@@ -30,7 +30,7 @@ from app.services.stats_service import (
     compute_deck_performance,
     compute_deck_removal_stats,
 )
-from app.i18n import _, N_
+from app.i18n import _, N_, ngettext
 from app.formatting import format_date
 
 # --- CSRF Audit (Requirement 16.1) ---
@@ -736,6 +736,29 @@ def calculate_elo():
 # JSON (app/services/deck_view_service.py) and deck_view.js groups, sorts,
 # filters and renders them as stacks, a table or a compact list.
 
+def _board_selection(deck):
+    """The ``?board=`` tab: ``'counted'`` (default) or the id of one of this deck's boards (else 404)."""
+    raw = request.args.get('board', 'counted')
+    if raw == 'counted':
+        return 'counted'
+    if not raw.isdigit() or db.session.scalar(sa.select(models.DeckBoard.id).where(
+            models.DeckBoard.id == int(raw), models.DeckBoard.deck_id == deck.id)) is None:
+        abort(404)
+    return int(raw)
+
+
+def _board_tabs(deck, selected):
+    """Tabs for the overview: Counted, then every visible board (the selected one always shows)."""
+    from app.services.deck_board_service import board_line_counts, deck_boards as list_boards
+    boards = list_boards(deck.id)
+    counts = board_line_counts(deck.id)
+    counted = sum(counts.get(b.id, 0) for b in boards if b.counts_deck)
+    tabs = [{'key': 'counted', 'name': _('Counted'), 'count': counted}]
+    tabs += [{'key': b.id, 'name': b.name, 'count': counts.get(b.id, 0)}
+             for b in boards if not b.hidden or b.id == selected]
+    return tabs
+
+
 def _require_card_access(deck):
     """403 unless the viewer may see the deck's card list (privacy rule, spec S6a)."""
     if not can_view_cards(deck, current_user):
@@ -750,7 +773,8 @@ def _viewer_player_id():
 @login_required
 def deck_overview(deck_id):
     """Overview of a deck's cards (stacks, table or list)."""
-    from app.services.deck_view_service import build_deck_entries, price_summary, type_order
+    from app.services.deck_view_service import (
+        build_deck_entries, deck_price_total, price_summary, type_order)
     from app.services.view_settings import load_settings
 
     deck = db.get_or_404(models.Deck, deck_id)
@@ -758,8 +782,10 @@ def deck_overview(deck_id):
     viewer_player_id = _viewer_player_id()
     is_owner = viewer_player_id is not None and viewer_player_id == deck.player_id
 
-    entries = build_deck_entries(deck, viewer_player_id)
+    board = _board_selection(deck)
+    entries = build_deck_entries(deck, viewer_player_id, board=board)
     settings, settings_source = load_settings(current_user.id, deck.id)
+    board_tabs = _board_tabs(deck, board)
 
     # Tokens and emblems the deck makes, each once (Requirement 9).
     from app.services.token_service import get_tokens_for_cards
@@ -802,6 +828,9 @@ def deck_overview(deck_id):
         has_cards=bool(entries),
         total_cards=sum(e['count'] for e in entries),
         prices=price_summary(entries),
+        price_boards=deck_price_total(deck.id),
+        board_tabs=board_tabs,
+        board_selected=board,
         tokens=tokens,
         emblems=emblems,
         tokens_open=settings.get('tokens_open', False),
@@ -823,7 +852,7 @@ def deck_entries(deck_id):
 
     deck = db.get_or_404(models.Deck, deck_id)
     _require_card_access(deck)
-    entries = build_deck_entries(deck, _viewer_player_id())
+    entries = build_deck_entries(deck, _viewer_player_id(), board=_board_selection(deck))
     return jsonify({'ok': True, 'entries': entries, 'prices': price_summary(entries)})
 
 
@@ -1621,3 +1650,112 @@ def bulk_decks():
                         + (f' to folder {data.get("folder_id")}' if action == 'move' else ''))
     db.session.commit()
     return jsonify({'ok': True, **result})
+
+
+# --- Boards (spec S6b): the owner manages and fills them on one server-rendered page.
+# Every route is login-protected; the service checks ownership. CSRF: the forms carry the token. ---
+
+def _board_owner_deck(deck_id):
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    return deck
+
+
+def _boards_redirect(deck_id):
+    return redirect(url_for('decks.deck_boards', deck_id=deck_id))
+
+
+@bp.route('/<int:deck_id>/boards', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_boards(deck_id):
+    from app.services.deck_board_service import board_line_counts, deck_boards as list_boards
+    deck = _board_owner_deck(deck_id)
+    boards = list_boards(deck.id)
+    counts = board_line_counts(deck.id)
+    selected = request.args.get('board', type=int)
+    lines = []
+    if selected is not None and any(b.id == selected for b in boards):
+        lines = db.session.execute(
+            sa.select(models.DeckComponent.id, models.DeckComponent.name, models.DeckComponent.count)
+            .where(models.DeckComponent.board_id == selected)
+            .order_by(models.DeckComponent.name)).all()
+    return render_template('decks/boards.html', deck=deck, boards=boards, counts=counts,
+                           selected=selected, lines=lines)
+
+
+@bp.route('/<int:deck_id>/boards', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_board_create(deck_id):
+    from app.services.deck_board_service import create_board
+    deck = _board_owner_deck(deck_id)
+    try:
+        board = create_board(deck, current_user, request.form.get('name'))
+        write_audit_log('deck_board_create', 'Deck', deck.id, f'Created board {board.name} on {deck.name}')
+        db.session.commit()
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+    return _boards_redirect(deck_id)
+
+
+@bp.route('/<int:deck_id>/boards/<int:board_id>/update', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_board_update(deck_id, board_id):
+    from app.services.deck_board_service import get_board, update_board
+    deck = _board_owner_deck(deck_id)
+    try:
+        board = get_board(deck, board_id)
+        custom = board.kind == models.BOARD_CUSTOM
+        # An unchecked box is not posted, so a missing key means "off".
+        update_board(
+            deck, current_user, board,
+            name=request.form.get('name') if custom and 'name' in request.form else None,
+            hidden='hidden' in request.form,
+            counts_deck=('counts_deck' in request.form) if custom else None,
+            counts_price='counts_price' in request.form)
+        write_audit_log('deck_board_update', 'Deck', deck.id, f'Changed board {board.name} on {deck.name}')
+        db.session.commit()
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+    return _boards_redirect(deck_id)
+
+
+@bp.route('/<int:deck_id>/boards/<int:board_id>/delete', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_board_delete(deck_id, board_id):
+    from app.services.deck_board_service import delete_board, get_board
+    deck = _board_owner_deck(deck_id)
+    try:
+        board = get_board(deck, board_id)
+        target_id = request.form.get('target_board_id', type=int)
+        target = get_board(deck, target_id) if target_id is not None else None
+        name = board.name
+        delete_board(deck, current_user, board, target)
+        write_audit_log('deck_board_delete', 'Deck', deck.id, f'Deleted board {name} on {deck.name}')
+        db.session.commit()
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+    return _boards_redirect(deck_id)
+
+
+@bp.route('/<int:deck_id>/boards/move', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_board_move(deck_id):
+    from app.services.deck_board_service import get_board, move_lines
+    deck = _board_owner_deck(deck_id)
+    try:
+        target = get_board(deck, request.form.get('target_board_id', type=int))
+        line_ids = [int(i) for i in request.form.getlist('line_id') if i.isdigit()]
+        moved = move_lines(deck, current_user, line_ids, target)
+        write_audit_log('deck_board_move', 'Deck', deck.id,
+                        f'Moved {moved} cards to {target.name} on {deck.name}')
+        db.session.commit()
+        flash(ngettext('%(num)s card moved to %(board)s.', '%(num)s cards moved to %(board)s.',
+                       moved, board=target.name))
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+    return _boards_redirect(deck_id)

@@ -812,13 +812,12 @@ def compute_deck_collection_status(player_id: int, deck_id: int) -> dict[int, di
         'owned': int, 'claimed': int,
     }. Mirrors v_deck_card_collection_status.
     """
-    from app.models import Deck, DeckComponent
+    from app.models import Deck, DeckBoard, DeckComponent
 
     components = db.session.scalars(
-        sa.select(DeckComponent).where(
-            DeckComponent.deck_id == deck_id,
-            DeckComponent.in_deck.is_(True),
-        )
+        sa.select(DeckComponent)
+        .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
+        .where(DeckComponent.deck_id == deck_id, DeckBoard.counts_deck.is_(True))
     ).all()
     if not components:
         return {}
@@ -1032,7 +1031,7 @@ def get_decks_containing_card(player_id: int, oracle_id: str) -> list[dict]:
     Statuses are computed via compute_deck_collection_status (one call per deck
     that contains the card), so the numbers match the deck overview exactly.
     """
-    from app.models import Deck, DeckComponent, Card
+    from app.models import Deck, DeckBoard, DeckComponent, Card
 
     if not oracle_id:
         return []
@@ -1049,12 +1048,13 @@ def get_decks_containing_card(player_id: int, oracle_id: str) -> list[dict]:
         )
         .select_from(DeckComponent)
         .join(Deck, Deck.id == DeckComponent.deck_id)
+        .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
         .join(Card, Card.id == DeckComponent.card_id)
         .where(
             Deck.player_id == player_id,
             Deck.active.is_(True),
             Card.oracle_id == oracle_id,
-            DeckComponent.in_deck.is_(True),
+            DeckBoard.counts_deck.is_(True),
         )
         .order_by(Deck.name.asc(), Deck.id.asc(), DeckComponent.id.asc())
     ).all()

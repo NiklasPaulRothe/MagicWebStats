@@ -231,7 +231,7 @@ def clone_deck(deck: Deck, user) -> Deck:
     for line in db.session.scalars(sa.select(DeckComponent).where(DeckComponent.deck_id == deck.id)):
         new_line = DeckComponent(
             deck_id=copy.id, card_id=line.card_id, count=line.count, name=line.name,
-            in_deck=line.in_deck, board_id=board_map[line.board_id].id,
+            in_deck=board_map[line.board_id].counts_deck, board_id=board_map[line.board_id].id,
             physical_status='unset', physical_finish=line.physical_finish,
             physical_language=line.physical_language)
         new_line.categories = [DeckComponentCategory(category=c.category, position=c.position)

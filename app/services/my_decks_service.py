@@ -17,7 +17,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.formatting import format_date
-from app.models import (Color, ColorComponent, ColorIdentity, Deck, DeckComponent, DeckFolder,
+from app.models import (Color, ColorComponent, ColorIdentity, Deck, DeckBoard, DeckComponent, DeckFolder,
                         DeckTag, Participant, Card, TAG_SOURCE_USER)
 
 WUBRG = 'WUBRG'
@@ -50,7 +50,7 @@ def _price_expr():
 
 
 def deck_prices(deck_ids: Iterable[int]) -> dict[int, dict]:
-    """{deck_id: {'total': float, 'missing': int}} for in-deck lines, one query."""
+    """{deck_id: {'total': float, 'missing': int}} for lines on boards that count toward price."""
     ids = list(deck_ids)
     if not ids:
         return {}
@@ -60,8 +60,9 @@ def deck_prices(deck_ids: Iterable[int]) -> dict[int, dict]:
                   sa.func.sum(line),
                   sa.func.sum(sa.case((line.is_(None), 1), else_=0)))
         .select_from(DeckComponent)
+        .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
         .outerjoin(Card, Card.id == DeckComponent.card_id)
-        .where(DeckComponent.deck_id.in_(ids), DeckComponent.in_deck.is_(True))
+        .where(DeckComponent.deck_id.in_(ids), DeckBoard.counts_price.is_(True))
         .group_by(DeckComponent.deck_id)
     ).all()
     return {d: {'total': round(float(total), 2) if total is not None else 0.0, 'missing': int(missing or 0)}
@@ -211,7 +212,8 @@ def folder_summary(player_id: int, folder_id: Optional[int], include_sub: bool =
     if ids:
         line_rows = db.session.execute(
             sa.select(DeckComponent.deck_id, DeckComponent.card_id)
-            .where(DeckComponent.deck_id.in_(ids), DeckComponent.in_deck.is_(True),
+            .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
+            .where(DeckComponent.deck_id.in_(ids), DeckBoard.counts_deck.is_(True),
                    DeckComponent.card_id.is_not(None))).all()
         decks_by_card: dict[str, set] = {}
         for deck_id, card_id in line_rows:
