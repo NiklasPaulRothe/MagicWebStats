@@ -33,40 +33,112 @@ MAX_CSV_BYTES = 10 * 1024 * 1024  # 10 MB
 @login_required
 def collection():
     """The current user's card collection: import form + card image gallery."""
+    from urllib.parse import urlencode
+    from app.services import collection_browse_service as browse_service
     player_id = current_user.player_id
-    cards = []
-    total_cards = 0
-    total_value = None
+    context = {}
     if player_id is not None:
-        cards = get_player_collection(player_id)
-        total_cards = sum(c['count'] for c in cards)
-        priced = [c['price'] * c['count'] for c in cards if c['price'] is not None]
-        total_value = sum(priced) if priced else None
+        raw = browse_service.request_values(request.args)
+        if not request.args:                      # no arguments: the saved default view, if any
+            saved = browse_service.default_settings(current_user)
+            if saved:
+                raw = {**saved.get('filters', {}), **saved.get('options', {})}
+        filters = browse_service.clean_filters(raw)
+        options = browse_service.clean_options(raw)
+        data = browse_service.browse(player_id, filters, options)
+        options['page'] = data['page']
+        whole = browse_service.collection_totals(player_id) if filters else None
 
-        # Attach a per-entry collection status (owned_in_deck /
-        # owned_spare_available / owned_no_copy_available). Each entry owns >=1
-        # copy of its own pool, so those are the three possible outcomes; an
-        # unresolved entry (card_id is None) can't be matched to decks and is
-        # treated as spare (it isn't claimed anywhere).
-        statuses = get_collection_statuses(player_id)
-        for c in cards:
-            key = (
-                c['card_id'],
-                (c['finish'] or '').strip().lower(),
-                (c['language'] or '').strip().lower(),
-            )
-            c['status'] = statuses.get(key, COLL_STATUS_SPARE) if c['card_id'] else COLL_STATUS_SPARE
+        def page_url(number):
+            values = [(k, v) for k in request.args.keys() if k != 'page' for v in request.args.getlist(k)]
+            if not request.args:      # the default view was applied: keep it in the links
+                values = [(k, v) for k, vs in raw.items() for v in (vs if isinstance(vs, list) else [vs])
+                          if k != 'page']
+            return url_for('collection.collection') + '?' + urlencode(values + [('page', number)])
+
+        context = dict(
+            data=data, filters=filters, options=options, whole=whole,
+            prev_url=page_url(data['page'] - 1) if data['page'] > 1 else None,
+            next_url=page_url(data['page'] + 1) if data['page'] < data['pages'] else None,
+            views=browse_service.list_views(current_user),
+            rarities=browse_service.RARITIES, conditions=browse_service.CONDITION_CHOICES,
+            sorts=browse_service.SORTS, page_sizes=browse_service.PAGE_SIZES,
+            status_filters=tuple(browse_service.STATUS_FILTERS),
+        )
 
     return render_template(
         'collection/collection.html',
-        cards=cards,
-        total_cards=total_cards,
-        total_value=total_value,
         has_player=player_id is not None,
         finish_choices=FINISH_CHOICES,
         language_choices=LANGUAGE_CHOICES,
         max_add_count=MAX_SINGLE_ADD_COUNT,
+        **context,
     )
+
+
+# --- Saved views and set completion (spec S10a). Every route is login-protected and works on the
+# current user's own data only. ---
+
+@bp.route('/collection/views', methods=['POST'])
+@login_required
+def collection_view_save():
+    """Save the current filters, sort and view of the form under a name."""
+    from app.services import collection_browse_service as svc
+    from app.services.collection_browse_service import CollectionViewError
+    args = request.form
+    raw = svc.request_values(args)
+    try:
+        svc.save_view(current_user, args.get('view_name'), svc.clean_filters(raw), svc.clean_options(raw),
+                      make_default=args.get('make_default') == '1')
+        db.session.commit()
+        flash(_('View saved.'), 'success')
+    except CollectionViewError as error:
+        db.session.rollback()
+        flash(str(error), 'error')
+    back = args.get('back') or ''
+    return redirect(back if back.startswith('/collection') and not back.startswith('//')
+                    else url_for('collection.collection'))
+
+
+@bp.route('/collection/views/<int:view_id>', methods=['POST'])
+@login_required
+def collection_view_action(view_id):
+    """Apply, make default, remove the default, or delete one saved view (form field ``action``)."""
+    from urllib.parse import urlencode
+    from app.services import collection_browse_service as svc
+    from app.services.collection_browse_service import CollectionViewError
+    action = request.form.get('action')
+    try:
+        view = svc.get_view(current_user, view_id)
+        if action == 'apply':
+            settings = view.settings or {}
+            values = {**settings.get('filters', {}), **settings.get('options', {})}
+            pairs = [(k, v) for k, vs in values.items() for v in (vs if isinstance(vs, list) else [vs])
+                     if k != 'page' and vs not in ('', None, False)]
+            return redirect(url_for('collection.collection') + '?' + urlencode(pairs or [('view', 'grid')]))
+        if action == 'default':
+            svc.set_default(current_user, view_id)
+        elif action == 'no_default':
+            svc.clear_default(current_user)
+        elif action == 'delete':
+            svc.delete_view(current_user, view_id)
+        else:
+            abort(400)
+        db.session.commit()
+    except CollectionViewError as error:
+        db.session.rollback()
+        flash(str(error), 'error')
+    return redirect(url_for('collection.collection', view='grid'))
+
+
+@bp.route('/collection/sets', methods=['GET'])
+@login_required
+def collection_sets():
+    """Set completion: owned out of all cards of each set the user owns something from."""
+    from app.services.collection_browse_service import set_completion
+    player_id = current_user.player_id
+    return render_template('collection/sets.html', has_player=player_id is not None,
+                           sets=set_completion(player_id) if player_id is not None else [])
 
 
 @bp.route('/collection/import', methods=['POST'])

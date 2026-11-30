@@ -73,11 +73,11 @@ S13 later                             (playtester, collaborators, trade lists)
 | S8 `import-export-sync` | done | done | done | done: the nightly reload of linked decks stays (owner answer Q6) and now keeps the collection marks; text import from paste or file (plain, Arena, MTGO, Moxfield, Archidekt forms, section headers) with a preview, add or replace, conflict choice per card, optional snapshot; seven exports (text, Arena, MTGO, Moxfield, Archidekt, CSV, Cardmarket) with set and number, marks and tags for the owner only; linked decks stay first class (owner answer Q1): "Check for changes" shows the difference before anything is saved, applying keeps collection marks; new decks from a link (linked or copied once) or a pasted list; the loaders are split into fetch (no database) and write. No migration |
 | S9 `deck-formats` | draft, Q1 to Q14 answered (`.kiro/specs/deck-formats/requirements.md`) | open | open | open |
 | S9 `deck-formats` (built) | done | done | done | done: format rules as warnings for Commander, Pauper, Modern, Standard, Value Vintage (USD budget, community bans) and Canadian Highlander (points list fetched nightly); partner, background and companion rules; commander lock after the first game with "new deck with another commander" and a warning; migration 014 applied locally, LOSS 0. Commit `a7df51c`. Later: lock of format and colour identity after the first game; one-click fix for a commander board that differs from the deck's names |
-| S10a `collection-browse` | draft (`.kiro/specs/collection-browse/requirements.md`), questions Q1 to Q8 open | open | open | open |
+| S10a `collection-browse` | done (Q1 to Q8 answered) | done | done | done: the collection page runs on the server: filters (name, type, set, rarity, colours, finish, condition, language, count, price, status), two sort keys, paging 50/100/150, picture grid and table view, one row per card, saved views with a default, value by finish (Etched has its own price; missing prices counted separately), set completion page; the popup is unchanged. Migration 015 applied locally, LOSS 0 |
 | S10b `collection-edit`, S10c `deck-availability` | open | open | open | open |
 | S11 to S13 | open | open | open | open |
 
-Next: S10a (collection browse), waiting for the answers to Q1 to Q8. Before going live, the owner applies migrations 001 to 014 in order (see `scripts/migrations/deckbuilder/README.md`).
+Next: S10b (collection edit). Before going live, the owner applies migrations 001 to 015 in order (see `scripts/migrations/deckbuilder/README.md`).
 
 ## Work not tied to one spec
 

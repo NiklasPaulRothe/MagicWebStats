@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Set completion') }}</h1>
+        <p><a href="{{ url_for('collection.collection') }}">{{ _('← Back to the collection') }}</a></p>
+    </header>
+    {% if not has_player %}
+    <p class="collection-empty">{{ _('Your account isn\'t linked to a player yet, so there\'s no collection to show. Link a player to your account to import a collection.') }}</p>
+    {% elif not sets %}
+    <p class="collection-empty">{{ _('You own no cards yet.') }}</p>
+    {% else %}
+    <p>{{ _('Distinct cards you own out of the cards in each set. Tokens and emblems are not counted.') }}</p>
+    <table class="collection-table" id="set-completion">
+        <thead><tr><th>{{ _('Set') }}</th><th>{{ _('Owned') }}</th><th>{{ _('Complete') }}</th><th>{{ _('By rarity') }}</th></tr></thead>
+        <tbody>
+        {% for s in sets %}
+        <tr>
+            <td><a href="{{ url_for('collection.collection', set=s.code) }}">{{ s.name }}</a> <small>({{ s.code|upper }})</small></td>
+            <td>{{ s.owned }} / {{ s.total }}</td>
+            <td><progress max="100" value="{{ s.percent }}"></progress> {{ s.percent }}%</td>
+            <td>{% for rarity, owned, total in s.by_rarity %}{{ rarity }} {{ owned }}/{{ total }}{% if not loop.last %} &middot; {% endif %}{% endfor %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</main>
+{% endblock %}

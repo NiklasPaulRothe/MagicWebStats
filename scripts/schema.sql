@@ -843,6 +843,19 @@ VALUES ('Value Vintage', 'Nadu, Winged Wisdom', 'Community ban (valuevintagemtg.
 ON CONFLICT (format, card_name) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
+-- 11j. saved views of the collection page (spec S10a; migration deckbuilder/015)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS magic_stats_owner.collection_views (
+    id          SERIAL PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES magic_stats_owner.users(id) ON DELETE CASCADE,
+    name        VARCHAR(60) NOT NULL,
+    settings    JSONB NOT NULL DEFAULT '{}'::jsonb,
+    is_default  BOOLEAN NOT NULL DEFAULT false,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_collection_views_user ON magic_stats_owner.collection_views (user_id);
+
+-- ---------------------------------------------------------------------------
 -- 12. audit_log
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.audit_log (

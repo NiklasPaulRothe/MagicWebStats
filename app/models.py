@@ -695,6 +695,23 @@ class CardTag(db.Model):
         sa.DateTime(timezone=True), server_default=sa.func.now())
 
 
+class CollectionView(db.Model):
+    """A saved view of the collection page: filters, sort and view (S10a, migration 015)."""
+
+    __tablename__ = 'collection_views'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    user_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='CASCADE'), nullable=False)
+    name: so.Mapped[str] = so.mapped_column(sa.String(60), nullable=False)
+    settings: so.Mapped[dict] = so.mapped_column(sa.JSON().with_variant(JSONB(), 'postgresql'),
+                                                 nullable=False, default=dict)
+    is_default: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False)
+    created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now())
+
+
 class FormatPoints(db.Model):
     """One pointed card of a format's points list (S9, migration 014), e.g. Canadian Highlander."""
 
