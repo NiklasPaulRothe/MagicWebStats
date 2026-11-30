@@ -14,6 +14,14 @@
         <p>{{ form.color_identity.label }} {{ form.color_identity() }}</p>
         <p>{{ form.format.label }} {{ form.format() }}</p>
         <p>{{ form.visibility.label }} {{ form.visibility() }}</p>
+        <fieldset style="margin-top: 16px;">
+            <legend>{{ _('Cards (optional)') }}</legend>
+            <p>{{ form.link.label }} {{ form.link(size=50) }}</p>
+            <p>{{ form.link_mode.label }} {{ form.link_mode() }}</p>
+            <p><small>{{ _('A linked deck keeps its cards in the other deck editor; the site adds collection, history, search and statistics, and "Check for changes" brings updates in. A copy is edited here.') }}</small></p>
+            <p>{{ form.decklist.label }}<br>{{ form.decklist(rows="8", style="width: 100%;") }}</p>
+            <p><small>{{ _('A pasted list is shown as a preview first; nothing is added until you confirm.') }}</small></p>
+        </fieldset>
         <p style="margin-top: 20px;">{{ form.submit }}</p>
     </form>
 {% endblock %}

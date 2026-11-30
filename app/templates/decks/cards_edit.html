@@ -32,6 +32,23 @@
     </section>
     {% endif %}
 
+    {% if not linked %}
+    <details class="form-section" id="import-panel" style="margin-top: 20px;">
+        <summary class="section-header">{{ _('Import a list') }}</summary>
+        <form method="post" action="{{ url_for('decks.deck_import_preview', deck_id=deck.id) }}" enctype="multipart/form-data" id="import-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p><small>{{ _('One card per line, for example "4 Lightning Bolt", "1 Sol Ring (C21) 263", Arena, Moxfield or Archidekt text. Section lines like "Sideboard" put the following cards on that board. You see a preview before anything is saved.') }}</small></p>
+            <textarea name="decklist" rows="10" style="width: 100%; max-width: 700px;" maxlength="204800"></textarea>
+            <p><label>{{ _('or a text file') }} <input type="file" name="file" accept=".txt,.dec,.csv,text/plain"></label></p>
+            <p>
+                <label><input type="radio" name="mode" value="add" checked> {{ _('Add to the deck') }}</label>
+                <label><input type="radio" name="mode" value="replace"> {{ _('Replace the whole card list') }}</label>
+                <button type="submit" class="btn">{{ _('Preview') }}</button>
+            </p>
+        </form>
+    </details>
+    {% endif %}
+
     {% import "cards/_search.html" as cs with context %}
     <details class="form-section" id="search-panel" style="margin-top: 20px;"{% if search.result %} open{% endif %}>
         <summary class="section-header">{{ _('Card search') }}</summary>

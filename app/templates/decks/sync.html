@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gamead.css') }}">{% endblock %}
+
+{% block content %}
+<main>
+    <h1 style="margin-bottom: 5px;">{{ _('Changes in the source of %(name)s', name=deck.name) }}</h1>
+    <p><a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a>
+       {% if deck.decklist %}&middot; <a href="{{ deck.decklist }}" target="_blank" rel="noopener noreferrer">{{ _('Open the source') }}</a>{% endif %}</p>
+
+    {% set d = result.diff %}
+    {% if result.unchanged %}
+    <p id="sync-unchanged">{{ _('The deck matches its source. Nothing to update.') }}</p>
+    {% else %}
+    <div id="sync-diff">
+        {% for c in d.added %}<div style="color: #4ecdc4;">+ {{ c.count }} {{ c.name }} <small>({{ c.board }})</small></div>{% endfor %}
+        {% for c in d.removed %}<div style="color: #ff6b6b;">- {{ c.count }} {{ c.name }} <small>({{ c.board }})</small></div>{% endfor %}
+        {% for c in d.changed %}<div style="color: #f4c430;">~ {{ c.name }}: {{ c.old }} → {{ c.new }} <small>({{ c.board }})</small></div>{% endfor %}
+        {% for name in result.printing_changes %}<div style="color: #95e1d3;">&#8635; {{ _('other printing: %(name)s', name=name) }}</div>{% endfor %}
+    </div>
+    <form method="post" action="{{ url_for('decks.deck_sync_apply', deck_id=deck.id) }}" id="sync-apply">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <p><small>{{ _('Applying replaces the card list with the source. Your collection marks (in deck, proxy, finish, language) are kept where the printing is still in the list. Games and versions are not touched.') }}</small></p>
+        <button type="submit" class="btn">{{ _('Apply these changes') }}</button>
+    </form>
+    {% endif %}
+</main>
+{% endblock %}

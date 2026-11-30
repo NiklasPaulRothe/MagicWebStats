@@ -211,7 +211,11 @@ def calculate_elo_ratings(conn=None):
 
 
 def reload_all_decks():
-    """Re-import every deck's cards from its source site (Archidekt/Moxfield/ManaBox).
+    """Re-import every linked deck's cards from its source site (Archidekt/Moxfield/ManaBox).
+
+    Owner decision (spec S8, Q6): linked decks keep their nightly refresh; they cannot be changed
+    on the site. Since S8 the refresh keeps the owner's collection marks (in deck, proxy, finish,
+    language), like "apply" after "Check for changes" on the site.
 
     Reuses the application's import functions so the nightly run applies the
     same logic as a manual import: all cards are stored with an in_deck flag
@@ -224,12 +228,9 @@ def reload_all_decks():
     """
     # Imported lazily so the card-data phases don't depend on the app package.
     from app import create_app
+    from app import db as _db
     from app.models import Deck
-    from app.third_party_data.deckbuilder import (
-        load_cards_from_archidekt,
-        load_cards_from_manabox,
-        load_cards_from_moxfield,
-    )
+    from app.services.deck_sync_service import reload_keeping_marks
 
     app = create_app()
     with app.app_context():
@@ -238,20 +239,16 @@ def reload_all_decks():
         for deck in decks:
             if not deck.decksite or not deck.archidekt_id:
                 continue
+            if not any(site in deck.decksite for site in ('archidekt', 'moxfield', 'manabox')):
+                continue
             try:
-                if 'archidekt' in deck.decksite:
-                    load_cards_from_archidekt(deck.archidekt_id.strip(), deck.id)
-                    reloaded += 1
-                    time.sleep(1)
-                elif 'moxfield' in deck.decksite:
-                    load_cards_from_moxfield(deck.archidekt_id.strip(), deck.id)
-                    reloaded += 1
-                    time.sleep(1)
-                elif 'manabox' in deck.decksite:
-                    load_cards_from_manabox(deck.archidekt_id.strip(), deck.id)
-                    reloaded += 1
-                    time.sleep(1)
+                # Same as "apply" after "Check for changes" (spec S8, owner decision Q6): the card
+                # list follows the source and the owner's collection marks are kept.
+                reload_keeping_marks(deck)
+                reloaded += 1
+                time.sleep(1)
             except Exception as e:
+                _db.session.rollback()
                 print(f"  Error reloading deck {deck.id} ({deck.name}): {e}")
                 continue
         print(f"  Reloaded {reloaded} decks")

@@ -89,6 +89,14 @@ class DeckCreateForm(FlaskForm):
         choices=[(VISIBILITY_SITE, _l('Everyone who is logged in')),
                  (VISIBILITY_PRIVATE, _l('Only me'))],
         default=VISIBILITY_SITE, validate_choice=False)
+    # Where the cards come from (spec S8): nothing, a pasted list (with a preview), or a link that
+    # is either kept (the source stays the editor) or copied once.
+    link = StringField(_l('Link (Archidekt, Moxfield, ManaBox)'), validators=[Optional()])
+    link_mode = SelectField(_l('Use the link'),
+                            choices=[('link', _l('keep it linked (edit the deck there)')),
+                                     ('copy', _l('copy the cards once (edit the deck here)'))],
+                            default='link', validate_choice=False)
+    decklist = TextAreaField(_l('Or paste a list'), validators=[Optional()])
     submit = SubmitField(_l('Create deck'))
 
     def __init__(self, *args, **kwargs):

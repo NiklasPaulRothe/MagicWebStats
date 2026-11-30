@@ -202,8 +202,40 @@ def deck_new():
             write_audit_log('deck_create', 'Deck', deck.id, f'Created deck: {deck.name} ({deck.commander})')
             db.session.commit()
             flash(_('Deck "%(name)s" was created.', name=deck.name))
-            return redirect(url_for('decks.deck_overview', deck_id=deck.id))
+            return _fill_new_deck(deck, form)
     return render_template('decks/new.html', form=form)
+
+
+def _fill_new_deck(deck, form):
+    """Cards for a new deck (spec S8): from a link (linked or copied once) or a pasted list."""
+    from app.third_party_data.deckbuilder import get_id_from_url
+    link = (form.link.data or '').strip()
+    if link:
+        if get_id_from_url(link) is None:
+            flash(_('This link is not an Archidekt, Moxfield or ManaBox deck. The deck was created empty.'))
+            return redirect(url_for('decks.deck_edit', deck_id=deck.id))
+        try:
+            update_decklist(deck, link)          # links the deck and loads its cards (commits)
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            flash(_('Cards for this deck could not be loaded correctly.'))
+            return redirect(url_for('decks.deck_edit', deck_id=deck.id))
+        if form.link_mode.data == 'copy':
+            detach_deck(deck, current_user)      # a local copy: the cards stay, the link goes
+            write_audit_log('deck_detach', 'Deck', deck.id, f'Copied from link, then detached: {deck.name}')
+            db.session.commit()
+        return redirect(url_for('decks.deck_overview', deck_id=deck.id))
+    text = form.decklist.data or ''
+    if text.strip():
+        from app.services.decklist_import_service import build_preview
+        try:
+            preview = build_preview(deck, current_user, text, 'add')
+        except DeckEditError as error:
+            flash(str(error))
+            return redirect(url_for('decks.deck_cards_edit', deck_id=deck.id))
+        return render_template('decks/import_preview.html', deck=deck, preview=preview, text=text, mode='add')
+    return redirect(url_for('decks.deck_overview', deck_id=deck.id))
 
 
 def _own_deck_action(deck_id, action, audit_action, message):
@@ -1194,88 +1226,19 @@ def set_component_collection(deck_id, component_id):
     })
 
 
-# --- Reload a single deck's cards from its source link. Does exactly what the
-# nightly reload_all_decks does, but for one deck, on demand. Owner-only, CSRF
-# via X-CSRFToken header. The owner's manual collection marks (physical_status/
-# finish/language) are snapshotted and re-applied by card_id, since the import
-# recreates the components. ---
+# --- Reload from link (spec S8): replaced by "check for changes" with a preview (I7). The
+# old endpoint stays so a cached page gets a clear answer instead of a silent reload. ---
 @bp.route('/<int:deck_id>/reload', methods=['POST'], strict_slashes=False)
 @login_required
 def reload_deck(deck_id):
-    from app.third_party_data.deckbuilder import (
-        load_cards_from_archidekt, load_cards_from_manabox, load_cards_from_moxfield,
-    )
-
     deck = db.get_or_404(models.Deck, deck_id)
     if deck.player_id != getattr(current_user, 'player_id', None):
         return jsonify({'ok': False, 'message': _('Not allowed.')}), 403
-
-    if not deck.decksite or not deck.archidekt_id:
-        return jsonify({
-            'ok': False,
-            'message': _('This deck has no source link to reload from.'),
-        }), 400
-
-    # Snapshot the owner's manual collection marks before the re-import (which
-    # deletes + recreates components). Re-apply them by card_id afterwards so a
-    # reload doesn't silently discard in-deck/proxy markings. Keyed by card_id;
-    # when the same card appears multiple times, marks are applied in order.
-    from collections import deque
-    marks_by_card: dict[str, deque] = {}
-    existing = db.session.scalars(
-        sa.select(models.DeckComponent).where(models.DeckComponent.deck_id == deck.id)
-    ).all()
-    for comp in existing:
-        if comp.card_id and comp.physical_status != 'unset':
-            marks_by_card.setdefault(comp.card_id, deque()).append({
-                'physical_status': comp.physical_status,
-                'physical_finish': comp.physical_finish,
-                'physical_language': comp.physical_language,
-            })
-
-    try:
-        if 'archidekt' in deck.decksite:
-            load_cards_from_archidekt(deck.archidekt_id.strip(), deck.id)
-        elif 'moxfield' in deck.decksite:
-            load_cards_from_moxfield(deck.archidekt_id.strip(), deck.id)
-        elif 'manabox' in deck.decksite:
-            load_cards_from_manabox(deck.archidekt_id.strip(), deck.id)
-        else:
-            return jsonify({
-                'ok': False,
-                'message': _('Unsupported deck source: %(source)s.', source=deck.decksite),
-            }), 400
-    except Exception:
-        db.session.rollback()
-        logger.exception('Manual reload failed for deck %s', deck.id)
-        return jsonify({
-            'ok': False,
-            'message': _('Could not load the deck from its link. Nothing was changed.'),
-        }), 502
-
-    # Re-apply the snapshotted marks to the freshly imported components. Only
-    # the physical_finish/language the owner set are restored; the import sets a
-    # default finish from the source, which we override only where a mark
-    # existed.
-    if marks_by_card:
-        new_components = db.session.scalars(
-            sa.select(models.DeckComponent).where(models.DeckComponent.deck_id == deck.id)
-        ).all()
-        for comp in new_components:
-            bucket = marks_by_card.get(comp.card_id)
-            if bucket:
-                mark = bucket.popleft()
-                comp.physical_status = mark['physical_status']
-                if mark['physical_finish']:
-                    comp.physical_finish = mark['physical_finish']
-                if mark['physical_language']:
-                    comp.physical_language = mark['physical_language']
-        db.session.commit()
-
-    write_audit_log('deck_reload', 'Deck', deck.id, f'Reloaded deck from link: {deck.name}')
-    db.session.commit()
-
-    return jsonify({'ok': True})
+    return jsonify({
+        'ok': False,
+        'message': _('Reloading without a preview is no longer possible. Use "Check for changes".'),
+        'sync_url': url_for('decks.deck_sync_check', deck_id=deck.id),
+    }), 410
 
 
 # --- "My Decks" gallery: a responsive grid of deck cards (name + commander
@@ -2243,3 +2206,120 @@ def board_template_delete(template_id):
                                 remove_empty_boards=request.form.get('remove_empty') == 'on'),
         lambda r: _('Template deleted: %(kept)s boards kept as deck boards, %(removed)s empty boards removed.',
                     kept=r['kept'], removed=r['removed']))
+
+
+# --- Import, export and sync (spec S8). Login-protected; the services check ownership and the
+# privacy rule. Imports and sync checks are rate-limited (K9). ---
+
+from app import limiter  # noqa: E402
+
+
+@bp.route('/<int:deck_id>/export', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_export(deck_id):
+    """Download the card list. Marks, finish, language and tags only for the owner (answer Q3)."""
+    from flask import Response
+    from app.services.decklist_export_service import export_deck
+    deck = db.get_or_404(Deck, deck_id)
+    _require_card_access(deck)
+    content, filename, mimetype = export_deck(deck, request.args.get('format', 'text'),
+                                              request.args.get('boards', 'counted'),
+                                              owner=can_edit(deck, current_user))
+    return Response(content, mimetype=f'{mimetype}; charset=utf-8',
+                    headers={'Content-Disposition': f'attachment; filename="{filename}"'})
+
+
+def _import_form_values():
+    """The posted list: an uploaded text file wins over the text field. Size is checked later."""
+    from app.services.decklist_import_service import MAX_TEXT_BYTES
+    text = request.form.get('decklist', '')
+    upload = request.files.get('file')
+    if upload is not None and upload.filename:
+        text = upload.read(MAX_TEXT_BYTES + 1).decode('utf-8', errors='replace')
+    return {'text': text, 'mode': request.form.get('mode', 'add'),
+            'snapshot': request.form.get('snapshot') == 'on'}
+
+
+@bp.route('/<int:deck_id>/import/preview', methods=['POST'], strict_slashes=False)
+@login_required
+@limiter.limit('60/hour')
+def deck_import_preview(deck_id):
+    from app.services.decklist_import_service import build_preview
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    values = _import_form_values()
+    try:
+        preview = build_preview(deck, current_user, values['text'], values['mode'])
+    except DeckEditError as error:
+        flash(str(error))
+        return redirect(url_for('decks.deck_cards_edit', deck_id=deck_id))
+    return render_template('decks/import_preview.html', deck=deck, preview=preview, text=values['text'],
+                           mode=values['mode'])
+
+
+@bp.route('/<int:deck_id>/import/apply', methods=['POST'], strict_slashes=False)
+@login_required
+@limiter.limit('20/hour')
+def deck_import_apply(deck_id):
+    from app.services.decklist_import_service import apply_import
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        return stale
+    values = _import_form_values()
+    choices = {int(k[7:]): v for k, v in request.form.items() if k.startswith('choice_') and k[7:].isdigit()}
+    snapshot_name = None
+    if values['snapshot']:
+        from app.formatting import format_date
+        from datetime import date
+        snapshot_name = _('Before import %(date)s', date=format_date(date.today()))
+
+    def action(deck):
+        return apply_import(deck, current_user, values['text'], values['mode'], choices, snapshot_name)
+
+    _run_card_edit(deck_id, action, 'deck_cards_import',
+                   lambda r: _('Imported: %(added)s new lines, %(merged)s changed, %(kept)s kept, '
+                               '%(unknown)s not recognised.', **r))
+    return redirect(url_for('decks.deck_cards_edit', deck_id=deck_id))
+
+
+@bp.route('/<int:deck_id>/sync', methods=['GET'], strict_slashes=False)
+@login_required
+@limiter.limit('30/hour')
+def deck_sync_check(deck_id):
+    """Check a linked deck's source and show the difference. Nothing is saved."""
+    from app.services.deck_sync_service import check
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    try:
+        result = check(deck, current_user)
+    except DeckEditError as error:
+        flash(str(error))
+        return redirect(url_for('decks.deck_overview', deck_id=deck_id))
+    finally:
+        db.session.rollback()            # the check resolves printings only; nothing to keep
+    return render_template('decks/sync.html', deck=deck, result=result)
+
+
+@bp.route('/<int:deck_id>/sync', methods=['POST'], strict_slashes=False)
+@login_required
+@limiter.limit('30/hour')
+def deck_sync_apply(deck_id):
+    from app.services.deck_sync_service import apply
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    try:
+        result = apply(deck, current_user)
+        write_audit_log('deck_reload', 'Deck', deck.id, f'Synced deck from its link: {deck.name}')
+        db.session.commit()
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+        return redirect(url_for('decks.deck_overview', deck_id=deck_id))
+    diff = result['diff']
+    flash(_('Synced: %(added)s added, %(removed)s removed, %(changed)s changed; %(marks)s collection marks kept.',
+            added=len(diff['added']), removed=len(diff['removed']), changed=len(diff['changed']),
+            marks=result['marks_restored']))
+    return redirect(url_for('decks.deck_overview', deck_id=deck_id))

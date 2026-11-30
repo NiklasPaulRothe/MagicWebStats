@@ -33,6 +33,26 @@
         {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_boards', deck_id=deck_id) }}">{{ _('Manage boards') }}</a>{% endif %}
         {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_cards_edit', deck_id=deck_id) }}">{{ _('Edit cards') }}</a>{% endif %}
         {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_history', deck_id=deck_id) }}">{{ _('History') }}</a>{% endif %}
+        {% if is_owner and deck_has_source %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_sync_check', deck_id=deck_id) }}">{{ _('Check for changes') }}</a>{% endif %}
+        <details class="dv-export" id="dv-export">
+            <summary class="dv-seg-btn">{{ _('Export') }}</summary>
+            <form method="get" action="{{ url_for('decks.deck_export', deck_id=deck_id) }}">
+                <select name="format" aria-label="{{ _('Format') }}">
+                    <option value="text">{{ _('Plain text') }}</option>
+                    <option value="arena">{{ _('MTG Arena') }}</option>
+                    <option value="mtgo">{{ _('MTGO (text)') }}</option>
+                    <option value="moxfield">{{ _('Moxfield') }}</option>
+                    <option value="archidekt">{{ _('Archidekt') }}</option>
+                    <option value="csv">{{ _('CSV') }}</option>
+                    <option value="cardmarket">{{ _('Cardmarket wants list') }}</option>
+                </select>
+                <select name="boards" aria-label="{{ _('Boards') }}">
+                    <option value="counted">{{ _('boards that count toward the deck') }}</option>
+                    <option value="all">{{ _('all boards') }}</option>
+                </select>
+                <button type="submit" class="dv-btn">{{ _('Download') }}</button>
+            </form>
+        </details>
     </nav>
     {% if is_owner %}
     <div class="dv-undo-redo" id="dv-undo-redo">
@@ -220,11 +240,11 @@
 
         <!-- Reload from source link -->
         <div class="edit-deck-section">
-            <h3 class="edit-deck-subtitle">{{ _('Reload from link') }}</h3>
+            <h3 class="edit-deck-subtitle">{{ _('Update from link') }}</h3>
             {% if deck_has_source %}
-            <button type="button" class="btn" id="reload-deck-btn" data-deck-id="{{ deck_id }}">{{ _('Reload deck from link') }}</button>
-            <p class="edit-deck-hint" id="reload-deck-note">
-                {{ _('Re-imports the card list from the deck\'s Archidekt/Moxfield/ManaBox link (the same as the nightly refresh). Your in-deck / proxy marks are kept where the card is still in the list.') }}
+            <a class="btn" id="sync-deck-link" href="{{ url_for('decks.deck_sync_check', deck_id=deck_id) }}">{{ _('Check for changes') }}</a>
+            <p class="edit-deck-hint">
+                {{ _('Shows what changed in the deck\'s Archidekt/Moxfield/ManaBox list before anything is saved. Your collection marks are kept where the printing is still in the list.') }}
             </p>
             {% else %}
             <p class="edit-deck-hint">{{ _('This deck has no source link to reload from.') }}</p>
