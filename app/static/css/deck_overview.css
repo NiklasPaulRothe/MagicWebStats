@@ -1178,3 +1178,36 @@ textarea.edit-deck-input {
     .dv-toolbar .dv-field { flex: 1 1 45%; }
     .dv-input { width: 100%; }
 }
+
+/* Hover / long-press preview (card_preview.js). Never takes pointer events,
+   so it cannot steal the hover from the card underneath. */
+.card-preview {
+    position: fixed;
+    z-index: 2000;
+    display: flex;
+    gap: 6px;
+    pointer-events: none;
+    left: 0;
+    top: 0;
+}
+.card-preview[hidden] { display: none; }
+.card-preview img {
+    display: block;
+    width: 260px;
+    max-width: calc(100vw - 16px);
+    aspect-ratio: 488 / 680;
+    border-radius: 13px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+    background: #1e1e1e;
+}
+.card-preview.is-double img { max-width: calc((100vw - 22px) / 2); }
+@media (hover: none) {
+    [data-preview] {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+}
+@media (max-width: 640px) {
+    .card-preview img { width: 200px; }
+}
