@@ -158,7 +158,12 @@ def test_my_decks_root_lists_unfiled_decks_and_folders(app, folders_setup):
     body = resp.data.decode("utf-8")
     assert "MyFolder" in body
     assert "Beta" in body
-    assert 'data-deck-id="1"' not in body  # Alpha moved out of root
+    # Alpha moved out of root. Since S4b every deck is on the page (for "search
+    # all folders"), but decks of other folders are hidden.
+    import re
+    alpha = re.search(r'<li class="deck-card[^"]*"[^>]*data-deck-id="1"[^>]*>', body, re.S).group(0)
+    beta = re.search(r'<li class="deck-card[^"]*"[^>]*data-deck-id="2"[^>]*>', body, re.S).group(0)
+    assert " hidden" in alpha and " hidden" not in beta
 
 
 def test_my_decks_folder_view_lists_contained_deck(app, folders_setup):

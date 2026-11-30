@@ -1092,7 +1092,12 @@ def my_decks(folder_id=None):
     those in the current folder (``folder_id``), or the root when no folder is
     given. Everything is scoped to the logged-in user's player.
     """
-    from app.services.color_service import resolve_color_images
+    # All of the player's active decks are rendered once (spec S4b): decks of
+    # other folders are hidden, and sorting, filtering and "search all
+    # folders" run in the browser (my_decks.js). The data is loaded with a
+    # fixed number of queries (my_decks_service).
+    from app.services.my_decks_service import load_my_decks
+    from app.services.view_settings import load_list_settings
 
     player_id = getattr(current_user, 'player_id', None)
 
@@ -1104,73 +1109,60 @@ def my_decks(folder_id=None):
         if current_folder is None or current_folder.player_id != player_id:
             abort(404)
 
-    folders = []
-    decks = []
-    breadcrumbs = []
-    if player_id is not None:
-        # Child folders of the current level (root when current_folder is None).
-        folders = db.session.scalars(
-            sa.select(DeckFolder)
-            .where(
-                DeckFolder.player_id == player_id,
-                DeckFolder.parent_id == (current_folder.id if current_folder else None),
-            )
-            .order_by(DeckFolder.name.asc())
-        ).all()
-
-        # Active decks in the current folder.
-        decks = db.session.scalars(
-            sa.select(Deck)
-            .where(
-                Deck.player_id == player_id,
-                Deck.active.is_(True),
-                Deck.folder_id == (current_folder.id if current_folder else None),
-            )
-            .order_by(Deck.name.asc())
-        ).all()
-
-        # Breadcrumb trail from root to the current folder.
-        node = current_folder
-        while node is not None:
-            breadcrumbs.append({'id': node.id, 'name': node.name})
-            node = db.session.get(DeckFolder, node.parent_id) if node.parent_id else None
-        breadcrumbs.reverse()
-
-    # Per-folder deck counts (active decks directly inside each folder) for the
-    # folder card subtitle.
-    folder_cards = []
-    for folder in folders:
-        count = db.session.scalar(
-            sa.select(sa.func.count())
-            .select_from(Deck)
-            .where(Deck.folder_id == folder.id, Deck.active.is_(True))
-        ) or 0
-        folder_cards.append({'id': folder.id, 'name': folder.name, 'deck_count': count})
-
-    deck_cards = []
-    for deck in decks:
-        tags = db.session.scalars(
-            sa.select(models.DeckTag.tag)
-            .where(models.DeckTag.deck_id == deck.id)
-            .order_by(models.DeckTag.tag)
-        ).all()
-        deck_cards.append({
-            'id': deck.id,
-            'name': deck.name,
-            'commander': deck.commander,
-            'image': _art_crop(deck.image_uri),
-            'color_imgs': resolve_color_images(deck.color_identity),
-            'tags': list(tags),
-        })
+    data = load_my_decks(player_id) if player_id is not None else {
+        'decks': [], 'folders': [], 'identities': [], 'tags': []}
+    here = current_folder.id if current_folder else None
+    folder_cards = [f for f in data['folders'] if f['parent_id'] == here]
+    by_id = {f['id']: f for f in data['folders']}
+    breadcrumbs = by_id[here]['path'] if here is not None else []
+    list_settings = load_list_settings(current_user.id)
 
     return render_template(
         'decks/my_decks.html',
-        deck_cards=deck_cards,
+        deck_cards=data['decks'],
+        here_count=sum(1 for d in data['decks'] if d['folder_id'] == here),
+        pinned_cards=[d for d in data['decks'] if d['pinned']] if current_folder is None else [],
         folder_cards=folder_cards,
+        all_folders=data['folders'],
+        identities=data['identities'],
+        all_tags=data['tags'],
+        list_settings=list_settings,
         current_folder={'id': current_folder.id, 'name': current_folder.name} if current_folder else None,
         parent_folder_id=(current_folder.parent_id if current_folder else None),
         breadcrumbs=breadcrumbs,
     )
+
+
+@bp.route('/mine/settings', methods=['PUT'], strict_slashes=False)
+@login_required
+def save_my_decks_settings():
+    """Save the My Decks sort and filter for the current user (Requirement 13.4)."""
+    from app.services.view_settings import save_list_settings, too_large
+
+    raw = request.get_json(silent=True)
+    if raw is None or too_large(raw):
+        return jsonify({'ok': False, 'message': _('Invalid settings.')}), 400
+    return jsonify({'ok': True, 'settings': save_list_settings(current_user.id, raw)})
+
+
+@bp.route('/mine/summary', methods=['GET'], strict_slashes=False)
+@login_required
+def my_decks_summary():
+    """Folder summary (Requirement 16): ?folder_id=&sub=1&archived=0 (root when folder_id is empty)."""
+    from app.services.my_decks_service import folder_summary
+
+    player_id = getattr(current_user, 'player_id', None)
+    if player_id is None:
+        return jsonify({'ok': False, 'message': _('No player linked to this account.')}), 400
+    folder_id = request.args.get('folder_id', type=int)
+    if folder_id is not None:
+        folder = db.session.get(DeckFolder, folder_id)
+        if folder is None or folder.player_id != player_id:
+            return jsonify({'ok': False, 'message': _('Folder not found.')}), 404
+    summary = folder_summary(player_id, folder_id,
+                             include_sub=request.args.get('sub', '1') != '0',
+                             include_archived=request.args.get('archived', '0') == '1')
+    return jsonify({'ok': True, **summary})
 
 
 @bp.route('/folders', methods=['POST'], strict_slashes=False)

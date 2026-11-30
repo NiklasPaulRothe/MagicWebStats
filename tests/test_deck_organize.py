@@ -229,3 +229,45 @@ def test_bulk_move_to_foreign_folder_is_404(app, setup):
     assert r.status_code == 404
     _db.session.expire_all()
     assert _db.session.get(Deck, 1).folder_id is None
+
+
+# --- My Decks page, settings and summary (Requirements 13, 16, 17) ----------
+
+def test_my_decks_page_has_sort_values_and_pinned_strip(app, setup):
+    fid = _folder("Box")
+    d2 = _db.session.get(Deck, 2)
+    d2.pinned = True
+    d2.folder_id = fid
+    _db.session.add(DeckTag(deck_id=1, tag="Mine", source=TAG_SOURCE_USER))
+    _db.session.commit()
+    body = _client(app).get("/decks/mine").data.decode("utf-8")
+    assert 'id="md-sort"' in body and 'id="md-all-folders"' in body and 'id="md-bulk"' in body
+    assert 'data-price="0.0"' in body and 'data-games="0"' in body
+    assert "&#34;Mine&#34;" in body                       # tags as escaped JSON in data-tags
+    assert 'class="md-pinned"' in body and "Box" in body   # pinned deck from a folder, shown at root
+    assert "BobDeck" not in body
+    # Inside a folder there is no pinned strip.
+    inner = _client(app).get(f"/decks/mine/folder/{fid}").data.decode("utf-8")
+    assert 'class="md-pinned"' not in inner
+
+
+def test_my_decks_settings_saved_per_user(app, setup):
+    c = _client(app)
+    r = c.put("/decks/mine/settings", json={"sort": "elo", "dir": "desc", "filter": {"tag": "Combo"}})
+    assert r.status_code == 200 and r.get_json()["settings"]["sort"] == "elo"
+    body = c.get("/decks/mine").data.decode("utf-8")
+    assert '"sort": "elo"' in body and '"tag": "Combo"' in body
+    assert c.put("/decks/mine/settings", data="x", content_type="application/json").status_code == 400
+
+
+def test_my_decks_summary_route(app, setup):
+    fid = _folder("Box")
+    other = _folder("Bob's", player_id=2)
+    _db.session.get(Deck, 1).folder_id = fid
+    _db.session.commit()
+    c = _client(app)
+    root = c.get("/decks/mine/summary").get_json()
+    assert root["deck_count"] == 3 and root["tokens"] == []
+    assert c.get(f"/decks/mine/summary?folder_id={fid}").get_json()["deck_count"] == 1
+    assert c.get("/decks/mine/summary?sub=0").get_json()["deck_count"] == 2
+    assert c.get(f"/decks/mine/summary?folder_id={other}").status_code == 404

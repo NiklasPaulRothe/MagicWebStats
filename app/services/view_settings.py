@@ -132,19 +132,83 @@ def load_settings(user_id: int, deck_id: int) -> tuple[dict, str]:
     """
     for key, source in ((deck_id, 'deck'), (None, 'default')):
         row = _row(user_id, key)
-        if row is not None:
+        # A default row may hold only the My Decks list settings; that is not
+        # a deck-view default.
+        if row is not None and isinstance(row.settings, dict) and 'mode' in row.settings:
             return clean_settings(row.settings), source
     return clean_settings({}), 'builtin'
 
 
 def save_settings(user_id: int, deck_id: Optional[int], raw: Any) -> dict:
-    """Validate and store settings for a deck (or the default when deck_id is None)."""
+    """Validate and store settings for a deck (or the default when deck_id is None).
+
+    The default row also carries the My Decks list settings under LIST_KEY;
+    saving the deck default keeps them.
+    """
     settings = clean_settings(raw)
     row = _row(user_id, deck_id)
+    stored = dict(settings)
+    if deck_id is None and row is not None and isinstance(row.settings, dict) and LIST_KEY in row.settings:
+        stored[LIST_KEY] = row.settings[LIST_KEY]
     if row is None:
-        row = DeckViewSettings(user_id=user_id, deck_id=deck_id, settings=settings)
+        row = DeckViewSettings(user_id=user_id, deck_id=deck_id, settings=stored)
         db.session.add(row)
     else:
-        row.settings = settings
+        row.settings = stored
+    db.session.commit()
+    return settings
+
+
+# --- My Decks list settings (spec S4b, Requirement 13.4) --------------------
+# Per user, not per folder. Stored in the user's default row (deck_id NULL)
+# under LIST_KEY, so no extra table is needed.
+
+LIST_KEY = 'my_decks'
+LIST_SORT_KEYS = ('name', 'updated', 'color_identity', 'price', 'games', 'elo')
+DEFAULT_LIST_SETTINGS: dict[str, Any] = {
+    'sort': 'name',
+    'dir': 'asc',
+    'all_folders': False,
+    'filter': {},
+}
+
+
+def clean_list_settings(raw: Any) -> dict:
+    """A complete, valid My Decks settings dict built from untrusted ``raw``."""
+    raw = raw if isinstance(raw, dict) else {}
+    f = raw.get('filter') if isinstance(raw.get('filter'), dict) else {}
+    clean_filter: dict[str, Any] = {}
+    for key in ('name', 'color_identity', 'tag'):
+        t = _text(f.get(key))
+        if t:
+            clean_filter[key] = t
+    if f.get('pinned') is True:
+        clean_filter['pinned'] = True
+    return {
+        'sort': _choice(raw.get('sort'), LIST_SORT_KEYS, DEFAULT_LIST_SETTINGS['sort']),
+        'dir': _choice(raw.get('dir'), ('asc', 'desc'), DEFAULT_LIST_SETTINGS['dir']),
+        'all_folders': raw.get('all_folders') is True,
+        'filter': clean_filter,
+    }
+
+
+def load_list_settings(user_id: int) -> dict:
+    row = _row(user_id, None)
+    stored = row.settings.get(LIST_KEY) if row is not None and isinstance(row.settings, dict) else None
+    return clean_list_settings(stored)
+
+
+def save_list_settings(user_id: int, raw: Any) -> dict:
+    """Validate and store the My Decks settings, keeping the deck-view default intact."""
+    settings = clean_list_settings(raw)
+    row = _row(user_id, None)
+    if row is None:
+        # Only the list key: the deck view keeps treating the user as having no
+        # deck default (load_settings checks for a deck-view key).
+        db.session.add(DeckViewSettings(user_id=user_id, deck_id=None, settings={LIST_KEY: settings}))
+    else:
+        current = dict(row.settings) if isinstance(row.settings, dict) else {}
+        current[LIST_KEY] = settings
+        row.settings = current          # new dict, so the JSON change is detected
     db.session.commit()
     return settings
