@@ -155,6 +155,9 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None) -> list[dic
             'mana_cost': (card.mana_cost if card else None) or (faces[0].mana_cost if faces else None),
             'cmc': float(card.cmc) if card and card.cmc is not None else None,
             'type_line': card.type_line if card else '',
+            # Rules text for the in-deck filter: card-level text, else the faces' texts.
+            'oracle_text': ((card.oracle_text or '\n'.join(f.oracle_text for f in faces if f.oracle_text))
+                            if card else ''),
             'type_group': COMMANDER_GROUP if is_commander else classify_type(card.type_line if card else '', has_fuse(card)),
             'colors': _colors(card.colors) if card else '',
             'color_identity': _colors(card.color_identity) if card else '',
@@ -172,6 +175,11 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None) -> list[dic
         })
     entries.sort(key=lambda e: (e['name'].casefold(), e['component_id']))
     return entries
+
+
+def type_order() -> list[str]:
+    """Display order of the type groups, commander first and Other last."""
+    return [COMMANDER_GROUP] + TYPE_GROUP_ORDER + [OTHER_GROUP]
 
 
 def price_summary(entries: list[dict]) -> dict:

@@ -999,3 +999,182 @@ textarea.edit-deck-input {
 .cc-deck-status.cc-coll-proxy          { background: #8b949e; }
 .cc-deck-status.cc-coll-not_owned      { background: #6e7681; color: #fff; }
 .cc-deck-status.cc-coll-in_deck_faulty { background: #f85149; color: #fff; }
+
+/* ---------------------------------------------------------------------------
+   S4a: toolbar, filter, table, compact list, highlight
+   --------------------------------------------------------------------------- */
+
+.dv-muted { color: #9aa0a6; }
+.dv-price { color: #e8e8ea; font-weight: 600; }
+
+.dv-toolbar,
+.dv-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 14px;
+    margin: 0 0 16px;
+}
+
+.dv-filter {
+    padding: 12px;
+    border: 1px solid rgba(244, 196, 48, 0.25);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.dv-filter[hidden],
+.dv-highlight-note[hidden] { display: none; }
+
+.dv-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.82rem;
+    color: #9aa0a6;
+}
+
+.dv-field[hidden] { display: none; }
+.dv-field--narrow .dv-input { width: 6.5em; }
+
+.dv-input {
+    min-height: 40px;
+    padding: 6px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 6px;
+    background: #1b1b1f;
+    color: #e8e8ea;
+    font-size: 0.9rem;
+}
+
+.dv-seg {
+    display: inline-flex;
+    border: 1px solid rgba(244, 196, 48, 0.4);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.dv-seg-btn,
+.dv-btn,
+.dv-dir {
+    min-height: 40px;
+    border: none;
+    background: none;
+    color: #cfcfd4;
+    padding: 6px 14px;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.dv-seg-btn.is-active { background: rgba(244, 196, 48, 0.85); color: #141414; font-weight: 600; }
+
+.dv-btn {
+    border: 1px solid rgba(244, 196, 48, 0.4);
+    border-radius: 6px;
+}
+.dv-btn.is-active { background: rgba(244, 196, 48, 0.2); color: #f4c430; }
+.dv-btn--quiet { border-color: transparent; color: #9aa0a6; }
+.dv-dir { min-width: 40px; padding: 6px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 6px; }
+.dv-dir:disabled { opacity: 0.4; cursor: default; }
+
+.dv-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    border: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.85rem;
+}
+.dv-colors legend { color: #9aa0a6; font-size: 0.82rem; margin-bottom: 3px; }
+
+.dv-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    color: #cfcfd4;
+}
+
+.dv-highlight-note { color: #f4c430; margin: 0 0 10px; font-size: 0.9rem; }
+
+.dv-group-price {
+    margin-left: 8px;
+    color: #9aa0a6;
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+
+.dv-cat-link {
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline dotted rgba(244, 196, 48, 0.6);
+    text-underline-offset: 3px;
+}
+
+/* Highlight: matching cards stay bright, the rest are dimmed. */
+.is-dim { opacity: 0.28; transition: opacity 0.15s ease; }
+.stack-card.is-hl .stack-card-img { outline-color: #f4c430; }
+
+/* Table view */
+.dv-table-wrap { overflow-x: auto; }
+.dv-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.dv-table th, .dv-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+.dv-table thead th { color: #9aa0a6; font-weight: 600; white-space: nowrap; }
+.dv-group-row th { padding-top: 16px; background: none; }
+.dv-group-row .stack-heading { margin: 0; font-size: 1rem; }
+.dv-col-count, .dv-col-price { text-align: right; white-space: nowrap; }
+.dv-th-btn { border: none; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.dv-name-btn {
+    border: none;
+    background: none;
+    color: #e8e8ea;
+    font: inherit;
+    padding: 4px 0;
+    min-height: 32px;
+    cursor: pointer;
+    text-align: left;
+}
+.dv-name-btn:hover, .dv-name-btn:focus-visible { color: #f4c430; outline: none; text-decoration: underline; }
+.dv-cat-chip {
+    margin-left: 6px;
+    padding: 1px 7px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    background: none;
+    color: #9aa0a6;
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+.dv-cat-chip.is-active { border-color: #f4c430; color: #f4c430; }
+.dv-table .cc-marker { position: static; display: inline-flex; }
+.dv-columns { margin-top: 10px; font-size: 0.85rem; color: #9aa0a6; }
+.dv-columns summary { cursor: pointer; min-height: 32px; }
+.dv-columns .dv-chip { margin-right: 12px; }
+
+/* Compact list (phones) */
+.dv-list-group { margin-bottom: 14px; }
+.dv-list-group .stack-heading { font-size: 1rem; margin: 0 0 4px; }
+.dv-list-items { list-style: none; margin: 0; padding: 0; }
+.dv-list-item {
+    display: grid;
+    grid-template-columns: 2.4em 1fr auto auto auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.dv-list-count { color: #9aa0a6; text-align: right; }
+.dv-list-cost { color: #9aa0a6; font-size: 0.82rem; white-space: nowrap; }
+.dv-list-price { white-space: nowrap; font-size: 0.85rem; }
+.dv-list-item .cc-marker { position: static; display: inline-flex; }
+
+@media (max-width: 640px) {
+    .dv-toolbar { gap: 8px; }
+    .dv-toolbar .dv-field { flex: 1 1 45%; }
+    .dv-input { width: 100%; }
+}

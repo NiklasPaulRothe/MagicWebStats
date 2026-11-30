@@ -28,12 +28,13 @@ def create_app(config_class=Config):
     csrf.init_app(app)
 
     from app.i18n import babel, select_locale, js_catalog
-    from app.formatting import format_date, format_datetime
+    from app.formatting import format_date, format_datetime, format_eur
     app.config.setdefault('BABEL_DEFAULT_LOCALE', 'en')
     app.config.setdefault('BABEL_DEFAULT_TIMEZONE', 'UTC')
     babel.init_app(app, locale_selector=select_locale)
     app.add_template_filter(format_date, 'date_de')
     app.add_template_filter(format_datetime, 'datetime_de')
+    app.add_template_filter(format_eur, 'eur')
 
     from app.main import bp as main_bp
     app.register_blueprint(main_bp)

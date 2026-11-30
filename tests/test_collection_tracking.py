@@ -380,11 +380,9 @@ def test_endpoint_rejects_invalid_status(app, setup):
     assert resp.status_code == 400
 
 
-def test_collection_board_fragment_reflects_status(app, setup):
-    # The fragment endpoint returns the server-rendered "By collection" board,
-    # grouped by the current status. After marking a card in_deck it appears
-    # under the "In deck" group with its marker, so a swapped-in board matches a
-    # fresh page load.
+def test_entries_endpoint_reflects_status(app, setup):
+    # The overview re-fetches its lines from /decks/<id>/entries after a status
+    # or printing change (spec S4a). The line carries the recomputed status.
     with app.app_context():
         _db.session.add(_coll(1, "sol-a", count=1))
         comp = _comp(1, "sol-a", status="in_deck", finish="Normal", language="EN", name="Sol Ring")
@@ -393,11 +391,19 @@ def test_collection_board_fragment_reflects_status(app, setup):
         comp_id = comp.id
 
     client = _client(app, 1)
-    resp = client.get("/decks/1/collection-board")
+    resp = client.get("/decks/1/entries")
     assert resp.status_code == 200
-    body = resp.data.decode("utf-8")
-    assert "stack-board" in body
-    assert "In deck" in body
-    assert 'data-collection-status="in_deck_ok"' in body
-    assert f'data-component-id="{comp_id}"' in body
-    assert "cc-in_deck_ok" in body
+    data = resp.get_json()
+    [entry] = [e for e in data["entries"] if e["component_id"] == comp_id]
+    assert entry["collection_status"] == "in_deck_ok"
+    assert entry["physical_status"] == "in_deck"
+
+
+def test_overview_embeds_lines_and_settings(app, setup):
+    with app.app_context():
+        _db.session.add(_comp(1, "sol-a", status="unset"))
+        _db.session.commit()
+    body = _client(app, 1).get("/decks/overview/1").data.decode("utf-8")
+    assert 'id="deck-data"' in body and 'id="dv-board"' in body
+    assert '"settings"' in body and '"entries"' in body
+    assert "deck_view.js" in body

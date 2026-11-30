@@ -364,21 +364,10 @@
                 currentCardId = data.card_id;
                 loadCard(data.card_id, currentTriggerBtn);
 
-                // Changing the printing changes the card's collection pool, so
-                // its status/grouping must re-evaluate. The endpoint returns
-                // the recomputed status; update this card's markers in place
-                // and refresh the collection board (owner only — the global is
-                // defined by collection_marker.js). No page reload.
-                if (data.component_id !== undefined && window.updateComponentMarkers) {
-                    window.updateComponentMarkers(data.component_id, {
-                        status: data.collection_status,
-                        physical_status: data.physical_status,
-                        finish: data.finish,
-                        language: data.language
-                    });
-                }
-                if (window.ccRefreshCollectionBoard) {
-                    window.ccRefreshCollectionBoard();
+                // A new printing changes image, set, price and collection
+                // status: re-fetch the deck's lines and render again.
+                if (window.deckView) {
+                    window.deckView.reload();
                 }
             })
             .catch(function (err) {

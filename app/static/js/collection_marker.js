@@ -89,69 +89,13 @@
         activeMarker = null;
     }
 
-    // After a status or printing change the card may move between groups in the
-    // "By collection" board and its markers change colour in every board.
-    // Rather than surgically mutate three server-grouped boards in JS (which is
-    // error-prone — stale groups, duplicate stacks, wrong counts), reload the
-    var STATUS_CLASSES = [
-        'cc-in_deck_ok', 'cc-in_deck_faulty', 'cc-proxy', 'cc-available',
-        'cc-owned_no_copy', 'cc-owned_other', 'cc-not_owned'
-    ];
-    var STATUS_TITLES = {
-        in_deck_ok: t('In deck — a real copy is allocated'),
-        in_deck_faulty: t('In deck — not enough matching copies in your collection'),
-        proxy: t('Proxy'),
-        available: t('Available — you own a free matching copy'),
-        owned_no_copy: t('Owned, but every matching copy is used in a deck'),
-        owned_other: t('Owned in a different printing'),
-        not_owned: t('Not owned')
-    };
-
-    // Update a single marker's status class / title / data-* in place.
-    function setMarkerStatus(marker, status, physicalStatus, finish, language) {
-        STATUS_CLASSES.forEach(function (c) { marker.classList.remove(c); });
-        if (status) {
-            marker.classList.add('cc-' + status);
-            marker.setAttribute('data-status', status);
-            if (STATUS_TITLES[status]) {
-                marker.setAttribute('title', STATUS_TITLES[status]);
-                marker.setAttribute('aria-label', 'Collection: ' + STATUS_TITLES[status]);
-            }
-        }
-        if (physicalStatus !== undefined) {
-            marker.setAttribute('data-physical-status', physicalStatus || 'unset');
-        }
-        if (finish !== undefined) { marker.setAttribute('data-finish', finish || ''); }
-        if (language !== undefined) { marker.setAttribute('data-language', language || ''); }
+    // After a status or printing change the card may move to another group and
+    // its marker changes colour. deck_view.js re-fetches the deck's lines from
+    // the server and renders again, so grouping and counts always match a fresh
+    // page load.
+    function refreshBoard() {
+        return window.deckView ? window.deckView.reload() : Promise.resolve();
     }
-
-    // Fetch the server-rendered "By collection" board and swap it in wholesale.
-    // The server is the single source of truth for grouping/order/counts, so
-    // the swapped-in board is identical to a fresh page load — no per-node
-    // moves, no duplicates, no drift.
-    function refreshCollectionBoard() {
-        var wrap = document.getElementById('collection-board-wrap');
-        if (!wrap) { return Promise.resolve(); }
-        return fetch('/decks/' + encodeURIComponent(deckId) + '/collection-board', {
-            headers: { 'Accept': 'text/html' }
-        }).then(function (resp) {
-            if (!resp.ok) { throw new Error('HTTP ' + resp.status); }
-            return resp.text();
-        }).then(function (html) {
-            wrap.innerHTML = html;
-        });
-    }
-    // Exposed so the card modal's printing change can refresh the board too.
-    window.ccRefreshCollectionBoard = refreshCollectionBoard;
-    // Exposed so the card modal can update a component's markers in place after
-    // a printing change (status comes from the printing endpoint's response).
-    window.updateComponentMarkers = function (componentId, data) {
-        document.querySelectorAll(
-            '.cc-marker[data-component-id="' + componentId + '"]'
-        ).forEach(function (m) {
-            setMarkerStatus(m, data.status, data.physical_status, data.finish, data.language);
-        });
-    };
 
     function save() {
         if (!activeMarker) { return; }
@@ -179,17 +123,8 @@
                 return data;
             });
         }).then(function (data) {
-            // Update this card's markers in the type/category boards in place
-            // (those boards don't regroup by status, so only the dot changes).
-            document.querySelectorAll(
-                '.cc-marker[data-component-id="' + componentId + '"]'
-            ).forEach(function (m) {
-                setMarkerStatus(m, data.status, data.physical_status, data.finish, data.language);
-            });
             closeEditor();
-            // The collection board regroups — pull the fresh server-rendered
-            // version and swap it in.
-            return refreshCollectionBoard();
+            return refreshBoard();
         }).catch(function (err) {
             noteEl.textContent = String(err.message || err);
             noteEl.hidden = false;

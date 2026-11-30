@@ -31,6 +31,13 @@ def format_date(d: date | datetime | str | None) -> str:
     return f"{d.day}.{d.month}.{d.year}"
 
 
+def format_eur(value) -> str:
+    """A euro amount with a decimal comma ("12,34 €"), or "-" for None."""
+    if value is None:
+        return EMPTY
+    return f"{float(value):,.2f}".replace(',', ' ').replace('.', ',').replace(' ', '.') + "\u00a0€"
+
+
 def format_datetime(dt: datetime | None) -> str:
     """Format a date-time as "D.M.YYYY HH:MM" (24-hour, no seconds), or "-" for None.
 

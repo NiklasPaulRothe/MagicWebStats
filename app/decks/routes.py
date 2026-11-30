@@ -586,387 +586,84 @@ def calculate_elo():
     return redirect(url_for('main.index'), code=302)
 
 
-# --- Archidekt-style deck overview (login required) ---
+# --- Deck overview (login required; spec S4a) ---
 #
 # Every page of this site requires a login; nothing is reachable anonymously
-# (see .kiro/steering/authentication.md). It renders the deck's cards as image stacks grouped by card type, mirroring
-# the Archidekt deck view.
+# (see .kiro/steering/authentication.md). The page embeds the deck's lines as
+# JSON (app/services/deck_view_service.py) and deck_view.js groups, sorts,
+# filters and renders them as stacks, a table or a compact list.
 
-# Display order of type groups. A card is placed in the first bucket whose
-# keyword appears in its Scryfall type_line. "Land" is checked early so e.g.
-# "Artifact Land" lands in Land. The Commander column (see below) is emitted
-# before all of these.
-_TYPE_GROUP_ORDER = [
-    ('Artifact', 'Artifact'),
-    ('Creature', 'Creature'),
-    ('Planeswalker', 'Planeswalker'),
-    ('Battle', 'Battle'),
-    ('Enchantment', 'Enchantment'),
-    ('Sorcery', 'Sorcery'),
-    ('Instant', 'Instant'),
-    ('Land', 'Land'),
-]
-_COMMANDER_GROUP = 'Commander'
-_OTHER_GROUP = 'Other'
-_UNCATEGORIZED_GROUP = 'Uncategorized'
-
-
-def _name_keys(name):
-    """Return the set of comparable keys for a card name.
-
-    Double-faced cards use the Scryfall "Front // Back" format, but a deck's
-    commander field and a DeckComponent may each store either the full name or
-    just the front-face name (e.g. "Etali, Primal Conqueror //
-    Etali, Primal Sickness" vs. "Etali, Primal Conqueror"). We key on the full
-    normalized name plus each face so a match succeeds regardless of which form
-    either side stored.
-    """
-    if not name:
-        return set()
-    full = name.strip().lower()
-    keys = {full}
-    if '//' in full:
-        keys.update(part.strip() for part in full.split('//') if part.strip())
-    return keys
-
-
-# Classification priority for cards that carry more than one type. A card is
-# placed in the FIRST bucket here whose keyword is in its type_line. This is a
-# separate concern from the column DISPLAY order (_TYPE_GROUP_ORDER): e.g. an
-# "Artifact Creature" is classified as Creature, a "Land Creature" (Dryad
-# Arbor) as Creature, an "Artifact Land" as Land. The user-specified hierarchy
-# is Creature > Land > Planeswalker > Artifact > Enchantment; the remaining
-# single-type buckets (Battle, Sorcery, Instant) follow for completeness.
-_TYPE_PRIORITY = [
-    ('Creature', 'Creature'),
-    ('Land', 'Land'),
-    ('Planeswalker', 'Planeswalker'),
-    ('Battle', 'Battle'),
-    ('Artifact', 'Artifact'),
-    ('Enchantment', 'Enchantment'),
-    ('Sorcery', 'Sorcery'),
-    ('Instant', 'Instant'),
-]
-
-
-def _has_fuse(card):
-    """True if the card is a split card with the Fuse keyword."""
-    if card is None:
-        return False
-    texts = [card.oracle_text] + [f.oracle_text for f in card.faces]
-    return any(t and 'fuse' in t.lower() for t in texts)
-
-
-def _classify_type(type_line, fuse=False):
-    """Map a Scryfall type_line to one group label using the type hierarchy.
-
-    When a card has multiple types, the highest-priority type wins
-    (Creature > Land > Planeswalker > Artifact > Enchantment, then
-    Battle/Sorcery/Instant).
-
-    For a multi-faced card ("Front // Back": transforming/modal double-faced
-    cards, adventures, omens, other split cards) only the front face is
-    considered, so e.g. Westvale Abbey is a Land, not a Creature. Fuse cards
-    are the exception: both halves can be cast together, so both count.
-    """
-    tl = (type_line or '')
-    if not fuse and '//' in tl:
-        tl = tl.split('//', 1)[0]
-    for keyword, label in _TYPE_PRIORITY:
-        if keyword in tl:
-            return label
-    return _OTHER_GROUP
-
-
-# "By collection" group headings and their fixed display order. Shared by the
-# full overview and the collection-board fragment endpoint so both render the
-# same grouping.
-_COLLECTION_LABELS = {
-    'in_deck_ok': N_('In deck'),
-    'in_deck_faulty': N_('In deck (not enough copies)'),
-    'proxy': N_('Proxy'),
-    'available': N_('Available'),
-    'owned_no_copy': N_('Owned (no free copy)'),
-    'owned_other': N_('Owned (other printing)'),
-    'not_owned': N_('Not owned'),
-}
-_COLLECTION_ORDER = [
-    'in_deck_ok', 'in_deck_faulty', 'available', 'owned_no_copy',
-    'owned_other', 'proxy', 'not_owned',
-]
-
-
-def _collection_entry(comp, card, deck):
-    """Build the minimal card entry dict the collection board renders."""
-    image_uri = None
-    if card:
-        front_face = next((f for f in card.faces if f.face_index == 0), None)
-        if front_face and front_face.image_uri:
-            image_uri = front_face.image_uri
-    card_name = comp.name or (card.name if card else 'Unknown')
-    # Keep commander art in sync with the deck stats page choice.
-    if deck.image_uri:
-        keys = _name_keys(card_name) | (_name_keys(card.name) if card else set())
-        cmdr_keys = _name_keys(deck.commander) | _name_keys(deck.partner)
-        if keys & cmdr_keys:
-            image_uri = deck.image_uri
-    return {
-        'id': comp.card_id,
-        'component_id': comp.id,
-        'name': card_name,
-        'image': image_uri,
-        'count': comp.count or 1,
-        'physical_status': comp.physical_status,
-        'physical_finish': comp.physical_finish,
-        'physical_language': comp.physical_language,
-        'collection_status': None,
-    }
-
-
-def build_collection_card_groups(deck, viewer_player_id):
-    """Build the "By collection" board groups for a deck and viewer.
-
-    Returns a list of group dicts ({label, status, cards, card_count}) in the
-    fixed status order, or None when no viewer player is linked. This is the
-    single source of truth for the collection grouping — used by both the full
-    overview and the fragment endpoint so a swapped-in board is identical to a
-    freshly loaded one.
-    """
-    if viewer_player_id is None:
-        return None
-
-    from app.services.collection_service import compute_deck_collection_status
-
-    components = db.session.scalars(
-        sa.select(models.DeckComponent).where(
-            models.DeckComponent.deck_id == deck.id,
-            models.DeckComponent.in_deck.is_(True),
-        )
-    ).all()
-    card_ids = [c.card_id for c in components if c.card_id]
-    cards_by_id = {}
-    if card_ids:
-        cards_by_id = {
-            c.id: c for c in db.session.scalars(
-                sa.select(models.Card).where(models.Card.id.in_(card_ids))
-            ).all()
-        }
-
-    statuses = compute_deck_collection_status(viewer_player_id, deck.id)
-
-    coll_groups = defaultdict(list)
-    for comp in components:
-        entry = _collection_entry(comp, cards_by_id.get(comp.card_id), deck)
-        info = statuses.get(comp.id)
-        entry['collection_status'] = info['status'] if info else 'not_owned'
-        coll_groups[entry['collection_status']].append(entry)
-
-    groups = []
-    for key in _COLLECTION_ORDER:
-        cards = coll_groups.get(key)
-        if not cards:
-            continue
-        cards = sorted(cards, key=lambda c: c['name'].lower())
-        groups.append({
-            'label': _(_COLLECTION_LABELS[key]),
-            'status': key,
-            'cards': cards,
-            'card_count': sum(c['count'] for c in cards),
-        })
-    return groups
+def _viewer_player_id():
+    return getattr(current_user, 'player_id', None) if current_user.is_authenticated else None
 
 
 @bp.route('/overview/<int:deck_id>', methods=['GET'], strict_slashes=False)
 @login_required
 def deck_overview(deck_id):
-    """Overview of a deck's cards as type-grouped stacks (login required)."""
+    """Overview of a deck's cards (stacks, table or list)."""
+    from app.services.deck_view_service import build_deck_entries, price_summary, type_order
+    from app.services.view_settings import load_settings
+
     deck = db.get_or_404(models.Deck, deck_id)
-
-    # Only cards that are actually part of the deck (excludes Maybeboard /
-    # "Considered" / sideboard rows imported with in_deck = False).
-    components = db.session.scalars(
-        sa.select(models.DeckComponent).where(
-            models.DeckComponent.deck_id == deck.id,
-            models.DeckComponent.in_deck.is_(True),
-        )
-    ).all()
-
-    # Resolve the cards referenced by the components in one query, then index
-    # them so we can attach type_line + front-face image to each component.
-    card_ids = [c.card_id for c in components if c.card_id]
-    cards_by_id = {}
-    if card_ids:
-        cards_by_id = {
-            card.id: card
-            for card in db.session.scalars(
-                sa.select(models.Card).where(models.Card.id.in_(card_ids))
-            ).all()
-        }
-
-    # Commander name key(s) for this deck, used to split commanders into their
-    # own leftmost column. Keys include each face of a double-faced name so
-    # matching works whether the full "Front // Back" name or just a face is
-    # stored on either side.
-    commander_keys = set()
-    for n in (deck.commander, deck.partner):
-        commander_keys |= _name_keys(n)
-
-    # Build a card entry per component, and record which type label and which
-    # category label it belongs to, so we can produce two groupings (by type
-    # and by category) from the same entries.
-    type_groups = defaultdict(list)
-    category_groups = defaultdict(list)
-    all_entries = []  # flat list, reused for the ownership (collection) view
-    for comp in components:
-        card = cards_by_id.get(comp.card_id)
-        type_line = card.type_line if card else None
-
-        image_uri = None
-        if card:
-            front_face = next((f for f in card.faces if f.face_index == 0), None)
-            if front_face and front_face.image_uri:
-                image_uri = front_face.image_uri
-
-        card_name = comp.name or (card.name if card else 'Unknown')
-
-        # A card matching the deck's commander/partner goes to the Commander
-        # column in BOTH views; everything else is grouped by type / category.
-        card_keys = _name_keys(card_name)
-        if card is not None:
-            card_keys |= _name_keys(card.name)
-        is_commander = bool(card_keys & commander_keys)
-        if is_commander and deck.image_uri:
-            # Keep commander art in sync with the deck stats page choice.
-            image_uri = deck.image_uri
-
-        entry = {
-            'id': comp.card_id,
-            'component_id': comp.id,
-            'name': card_name,
-            'image': image_uri,
-            'count': comp.count or 1,
-            'type_line': type_line or '',
-            'physical_status': comp.physical_status,
-            'physical_finish': comp.physical_finish,
-            'physical_language': comp.physical_language,
-            # Filled in below for an owner viewer; None otherwise.
-            'collection_status': None,
-        }
-        all_entries.append(entry)
-
-        # By-type grouping.
-        type_label = _COMMANDER_GROUP if is_commander else _classify_type(type_line, _has_fuse(card))
-        type_groups[type_label].append(entry)
-
-        # By-category grouping (main category only for now; falls back when a
-        # card has no category, e.g. Moxfield imports).
-        category_label = _COMMANDER_GROUP if is_commander else (
-            comp.primary_category or _UNCATEGORIZED_GROUP
-        )
-        category_groups[category_label].append(entry)
-
-    def _emit(groups_map, ordered_labels):
-        """Turn a label->entries map into an ordered list of group dicts."""
-        seen = set()
-        out = []
-        for label in ordered_labels:
-            if label in seen:
-                continue
-            seen.add(label)
-            cards = groups_map.get(label)
-            if not cards:
-                continue
-            cards = sorted(cards, key=lambda c: c['name'].lower())
-            out.append({
-                'label': label,
-                'cards': cards,
-                'card_count': sum(c['count'] for c in cards),
-            })
-        return out
-
-    # Type view: Commander first, then the fixed type order, then Other.
-    type_order = (
-        [_COMMANDER_GROUP]
-        + [label for _, label in _TYPE_GROUP_ORDER]
-        + [_OTHER_GROUP]
-    )
-    card_groups = _emit(type_groups, type_order)
-
-    # Category view: Commander first, then remaining categories alphabetically,
-    # with Uncategorized last.
-    other_categories = sorted(
-        label for label in category_groups
-        if label not in (_COMMANDER_GROUP, _UNCATEGORIZED_GROUP)
-    )
-    category_order = [_COMMANDER_GROUP] + other_categories + [_UNCATEGORIZED_GROUP]
-    category_card_groups = _emit(category_groups, category_order)
-
-    total_cards = sum(g['card_count'] for g in card_groups)
-
-    # Collection tracking: for a logged-in viewer linked to a player, resolve
-    # each in-deck card's collection status (in_deck_ok / in_deck_faulty /
-    # proxy / available / owned_no_copy / owned_other / not_owned) and attach it
-    # to the entries (which are shared across all groupings). Only the deck's
-    # OWNER sees the editable marker; any linked viewer sees their own status.
-    ownership_card_groups = None
-    viewer_player_id = getattr(current_user, 'player_id', None) if current_user.is_authenticated else None
+    viewer_player_id = _viewer_player_id()
     is_owner = viewer_player_id is not None and viewer_player_id == deck.player_id
+
+    entries = build_deck_entries(deck, viewer_player_id)
+    settings, settings_source = load_settings(current_user.id, deck.id)
+
+    # Owner-only extras: collection editor options and the edit-deck modal.
     finish_options = []
     language_options = []
-    if viewer_player_id is not None:
-        from app.services.collection_service import compute_deck_collection_status
-
-        # Attach status to the shared entries so the type/category boards' own
-        # markers show it too.
-        statuses = compute_deck_collection_status(viewer_player_id, deck.id)
-        for entry in all_entries:
-            info = statuses.get(entry['component_id'])
-            entry['collection_status'] = info['status'] if info else 'not_owned'
-
-        # The "By collection" board comes from the shared builder (same code the
-        # fragment endpoint uses) so a freshly loaded board and a swapped-in one
-        # are identical.
-        ownership_card_groups = build_collection_card_groups(deck, viewer_player_id)
-
-        # Dropdown options for the owner's collection editor: the exact finish
-        # and language tokens present in their collection (plus Normal/EN).
-        if is_owner:
-            from app.services.collection_service import (
-                get_collection_finish_language_options,
-            )
-            opts = get_collection_finish_language_options(viewer_player_id)
-            finish_options = opts['finishes']
-            language_options = opts['languages']
-
-    # Edit-deck modal (owner only): a prefilled DeckEditForm + the current
-    # version string, so the modal shows the same options as the standalone
-    # edit page without a separate GET.
     edit_form = None
-    deck_version = f"{deck.version}.{deck.patch}.{deck.change}"
-    deck_has_source = bool(deck.decksite and deck.archidekt_id)
     if is_owner:
+        from app.services.collection_service import get_collection_finish_language_options
+        opts = get_collection_finish_language_options(viewer_player_id)
+        finish_options = opts['finishes']
+        language_options = opts['languages']
         edit_form = DeckEditForm()
         edit_form.name.default = deck.name
         edit_form.decklist.default = deck.decklist
         edit_form.current_name.default = deck.name
         edit_form.process()
 
+    payload = {
+        'deck_id': deck.id,
+        'is_owner': is_owner,
+        'has_viewer': viewer_player_id is not None,
+        'type_order': type_order(),
+        'entries': entries,
+        'settings': settings,
+        'settings_source': settings_source,
+    }
+
     return render_template(
         'decks/overview.html',
         deck_id=deck.id,
         deckname=deck.name,
         commander=deck.commander,
-        card_groups=card_groups,
-        category_card_groups=category_card_groups,
-        ownership_card_groups=ownership_card_groups,
-        total_cards=total_cards,
+        payload=payload,
+        has_cards=bool(entries),
+        total_cards=sum(e['count'] for e in entries),
+        prices=price_summary(entries),
         is_owner=is_owner,
+        has_viewer=viewer_player_id is not None,
         finish_options=finish_options,
         language_options=language_options,
         edit_form=edit_form,
-        deck_version=deck_version,
-        deck_has_source=deck_has_source,
+        deck_version=f"{deck.version}.{deck.patch}.{deck.change}",
+        deck_has_source=bool(deck.decksite and deck.archidekt_id),
     )
+
+
+@bp.route('/<int:deck_id>/entries', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_entries(deck_id):
+    """The overview's card lines as JSON, re-fetched after a status or printing change."""
+    from app.services.deck_view_service import build_deck_entries, price_summary
+
+    deck = db.get_or_404(models.Deck, deck_id)
+    entries = build_deck_entries(deck, _viewer_player_id())
+    return jsonify({'ok': True, 'entries': entries, 'prices': price_summary(entries)})
 
 
 # --- Saved overview settings (spec S4a, Requirement 7) ---
@@ -1245,24 +942,6 @@ def set_component_collection(deck_id, component_id):
         'claimed': this.get('claimed'),
         'deck_faulty_count': faulty_count,
     })
-
-
-# --- Collection board fragment: the server-rendered "By collection" board for
-# a deck, used by the deck overview to swap the board in place after a status
-# or printing change (no full page reload). Rendered from the SAME shared macro
-# as the full page, so the swapped-in board is identical to a fresh load. ---
-@bp.route('/<int:deck_id>/collection-board', methods=['GET'], strict_slashes=False)
-@login_required
-def collection_board_fragment(deck_id):
-    deck = db.get_or_404(models.Deck, deck_id)
-    viewer_player_id = getattr(current_user, 'player_id', None)
-    is_owner = viewer_player_id is not None and viewer_player_id == deck.player_id
-    groups = build_collection_card_groups(deck, viewer_player_id)
-    return render_template(
-        'decks/_collection_board_fragment.html',
-        ownership_card_groups=groups or [],
-        is_owner=is_owner,
-    )
 
 
 # --- Reload a single deck's cards from its source link. Does exactly what the
