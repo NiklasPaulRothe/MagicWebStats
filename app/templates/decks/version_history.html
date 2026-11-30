@@ -29,7 +29,9 @@
                     <th>{{ _('Change Type') }}</th>
                     <th>{{ _('Previous Version') }}</th>
                     <th>{{ _('New Version') }}</th>
+                    <th>{{ _('By') }}</th>
                     <th>{{ _('Comment') }}</th>
+                    <th>{{ _('Card changes') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -49,11 +51,31 @@
                     <td style="color: #f4c430; font-weight: 600;">
                         {{ entry.new_version }}.{{ entry.new_patch }}.{{ entry.new_change }}
                     </td>
+                    <td>{{ user_names.get(entry.user_id, '') }}</td>
                     <td style="max-width: 300px; white-space: pre-wrap; word-wrap: break-word;">
                         {% if entry.comment %}
                             {{ entry.comment }}
                         {% else %}
                             <span style="color: #666; font-style: italic;">{{ _('No comment') }}</span>
+                        {% endif %}
+                    </td>
+                    <td style="max-width: 360px;">
+                        {% set diff = changes.get(entry.id) %}
+                        {% if diff is none %}
+                            <span style="color: #666; font-style: italic;">{{ _('No card list recorded') }}</span>
+                        {% elif not (diff.added or diff.removed or diff.changed) %}
+                            <span style="color: #666; font-style: italic;">{{ _('No card changes') }}</span>
+                        {% else %}
+                            <details>
+                                <summary>
+                                    <span style="color: #4ecdc4;">+{{ diff.added|length }}</span>
+                                    <span style="color: #ff6b6b;">-{{ diff.removed|length }}</span>
+                                    <span style="color: #f4c430;">~{{ diff.changed|length }}</span>
+                                </summary>
+                                {% for c in diff.added %}<div style="color: #4ecdc4;">+ {{ c.count }} {{ c.name }} <small>({{ c.board }})</small></div>{% endfor %}
+                                {% for c in diff.removed %}<div style="color: #ff6b6b;">- {{ c.count }} {{ c.name }} <small>({{ c.board }})</small></div>{% endfor %}
+                                {% for c in diff.changed %}<div style="color: #f4c430;">~ {{ c.name }}: {{ c.old }} → {{ c.new }} <small>({{ c.board }})</small></div>{% endfor %}
+                            </details>
                         {% endif %}
                     </td>
                 </tr>
@@ -65,6 +87,47 @@
             <p style="margin: 0; font-size: 1.1em;">{{ _('No version history available yet.') }}</p>
             <p style="margin: 10px 0 0 0; font-size: 0.9em;">{{ _('Version changes will appear here once you update the deck.') }}</p>
         </div>
+        {% endif %}
+    </section>
+
+    <section class="deck-games" style="max-width: 900px; margin-top: 30px;">
+        <h2 style="color: #f4c430; font-size: 1.2em;">{{ _('Recent changes') }}</h2>
+        {% if events %}
+        <table class="deck-games-table">
+            <thead>
+                <tr>
+                    <th>{{ _('Date') }}</th>
+                    <th>{{ _('By') }}</th>
+                    <th>{{ _('Change') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for event in events %}
+                <tr>
+                    <td>{{ event.created_at|datetime_de }}</td>
+                    <td>{{ user_names.get(event.user_id, '') }}</td>
+                    <td>
+                        {% if event.kind == 'import' %}
+                            {{ _('Card list imported') }}:
+                            <span style="color: #4ecdc4;">+{{ event.data.added_total }}</span>
+                            <span style="color: #ff6b6b;">-{{ event.data.removed_total }}</span>
+                            <span style="color: #f4c430;">~{{ event.data.changed_total }}</span>
+                        {% elif event.kind == 'printing_change' %}
+                            {{ _('Printing changed') }}: {{ event.data.name }}
+                        {% elif event.kind == 'collection_mark' %}
+                            {{ _('Collection marking changed') }}
+                        {% elif event.data and event.data.details %}
+                            {{ event.data.details }}
+                        {% else %}
+                            {{ event.kind }}
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="color: #999;">{{ _('No changes recorded yet.') }}</p>
         {% endif %}
     </section>
 </main>

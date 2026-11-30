@@ -808,8 +808,56 @@ class DeckVersionHistory(db.Model):
         sa.DateTime, nullable=False, default=sa.func.current_timestamp()
     )
 
+    # Who made the version (S5c, migration 009); NULL for old rows.
+    user_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='SET NULL'))
+
     # Relationship
     deck_rel: so.Mapped['Deck'] = so.relationship(back_populates='version_history')
+    cards: so.Mapped[list['DeckVersionCard']] = so.relationship(
+        back_populates='version', cascade='all, delete-orphan', passive_deletes=True)
+
+
+class DeckVersionCard(db.Model):
+    """One card line stored with a version (S5c, migration 009)."""
+
+    __tablename__ = 'deck_version_cards'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    version_history_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.deck_version_history.id', ondelete='CASCADE'),
+        nullable=False, index=True)
+    board_kind: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    board_name: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    card_id: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    name: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    count: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False, default=1)
+    finish: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    language: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+
+    version: so.Mapped['DeckVersionHistory'] = so.relationship(back_populates='cards')
+
+
+class DeckEvent(db.Model):
+    """One change to a deck: who, when, what (S5c, migration 009)."""
+
+    __tablename__ = 'deck_events'
+    __table_args__ = (
+        sa.Index('ix_deck_events_deck_created', 'deck_id', 'created_at'),
+        {'schema': DB_SCHEMA},
+    )
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    deck_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'), nullable=False)
+    user_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='SET NULL'))
+    created_at: so.Mapped[datetime] = so.mapped_column(
+        sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
+    kind: so.Mapped[str] = so.mapped_column(sa.String(40), nullable=False)
+    data: so.Mapped[Optional[dict]] = so.mapped_column(sa.JSON().with_variant(
+        JSONB(), 'postgresql'))
 
 TAG_SOURCE_IMPORT = 'import'
 TAG_SOURCE_USER = 'user'

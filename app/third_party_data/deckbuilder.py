@@ -17,6 +17,7 @@ import sqlalchemy as sa
 from app import db, third_party_data
 from app.auth import min_role_required, ROLE_MAINTAINER
 from app.models import DeckComponent, DeckComponentCategory, Deck, DeckTag, Card
+from app.services.deck_history import records_import
 from app.third_party_data import bp
 
 logger = logging.getLogger(__name__)
@@ -243,6 +244,7 @@ def replace_import_tags(deck_id, names) -> int:
     return len(seen)
 
 
+@records_import
 def load_cards_from_archidekt(archidekt_id, deck_id):
     logger.info('load cards...')
     logger.info(archidekt_id)
@@ -341,6 +343,7 @@ def load_cards_from_archidekt(archidekt_id, deck_id):
     logger.info('end load cards....')
 
 
+@records_import
 def load_cards_from_moxfield(moxfield_id, deck_id):
     logger.info('load cards...')
     logger.info(moxfield_id)
@@ -498,6 +501,7 @@ def manabox_scryfall_id(card: dict):
     return None
 
 
+@records_import
 def load_cards_from_manabox(manabox_id, deck_id):
     """Replace the deck's cards with the ManaBox deck's cards.
 

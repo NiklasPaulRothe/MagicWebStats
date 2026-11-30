@@ -14,6 +14,7 @@ from app.decks.forms import DeckEditForm
 from app.decks.legacy import deck_id_for_name, redirect_to
 from app.models import Deck, Player, User, Game, Participant, DeckFolder
 from app.services.audit import write_audit_log
+from app.services.deck_history import record_event, version_changes
 from app.services.deck_service import (
     version_change, version_patch, version_rework,
     archive_deck, dearchive_deck, update_decklist,
@@ -213,11 +214,26 @@ def version_history(deck_id):
         .order_by(models.DeckVersionHistory.timestamp.desc())
     ).all()
 
+    events = db.session.scalars(
+        sa.select(models.DeckEvent)
+        .where(models.DeckEvent.deck_id == deck.id)
+        .order_by(models.DeckEvent.created_at.desc(), models.DeckEvent.id.desc())
+        .limit(100)
+    ).all()
+    user_ids = {e.user_id for e in events} | {h.user_id for h in history}
+    user_names = {
+        u.id: u.username for u in db.session.scalars(
+            sa.select(models.User).where(models.User.id.in_([i for i in user_ids if i])))
+    } if user_ids - {None} else {}
+
     return render_template(
         'decks/version_history.html',
         deck_id=deck.id,
         deckname=deck.name,
-        history=history
+        history=history,
+        changes=version_changes(history),
+        events=events,
+        user_names=user_names,
     )
 
 @bp.route('/<int:deck_id>', methods=['GET'], strict_slashes=False)
@@ -881,6 +897,8 @@ def set_card_printing(deck_id, card_id):
         return jsonify({'ok': False, 'message': _('Printing does not match the card.')}), 400
 
     component.card_id = new_card_id
+    record_event(deck.id, 'printing_change', {
+        'name': component.name, 'old_card_id': card_id, 'new_card_id': new_card_id})
     db.session.commit()
 
     # Changing the printing changes the card's collection pool, so recompute
@@ -963,6 +981,10 @@ def set_component_collection(deck_id, component_id):
     except ValueError as e:
         return jsonify({'ok': False, 'message': str(e)}), 400
 
+    record_event(deck_id, 'collection_mark', {
+        'component_id': component_id, 'physical_status': physical_status,
+        'printing_id': new_card_id if set_card_id else None,
+        'finish': finish, 'language': language})
     db.session.commit()
 
     # Recompute statuses for the whole deck (cheap: a couple of bulk queries)

@@ -675,6 +675,42 @@ END $$;
 -- scripts/migrations/deckbuilder/008_deck_boards.sql.
 
 -- ---------------------------------------------------------------------------
+-- 11e. deck history (spec S5c; migration deckbuilder/009)
+-- ---------------------------------------------------------------------------
+-- deck_events: one row per change to a deck (who, when, what kind, details).
+-- deck_version_cards: the card list stored with each version bump.
+-- deck_version_history.user_id: who made the version.
+CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_events (
+    id          SERIAL PRIMARY KEY,
+    deck_id     INTEGER NOT NULL REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    user_id     INTEGER REFERENCES magic_stats_owner.users(id) ON DELETE SET NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    kind        VARCHAR(40) NOT NULL,
+    data        JSONB
+);
+CREATE INDEX IF NOT EXISTS ix_deck_events_deck_created
+    ON magic_stats_owner.deck_events (deck_id, created_at DESC);
+
+ALTER TABLE magic_stats_owner.deck_version_history
+    ADD COLUMN IF NOT EXISTS user_id INTEGER
+    REFERENCES magic_stats_owner.users(id) ON DELETE SET NULL;
+
+CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_version_cards (
+    id                 SERIAL PRIMARY KEY,
+    version_history_id INTEGER NOT NULL
+                       REFERENCES magic_stats_owner.deck_version_history(id) ON DELETE CASCADE,
+    board_kind         VARCHAR NOT NULL,
+    board_name         VARCHAR NOT NULL,
+    card_id            VARCHAR,
+    name               VARCHAR NOT NULL,
+    count              INTEGER NOT NULL DEFAULT 1,
+    finish             VARCHAR,
+    language           VARCHAR
+);
+CREATE INDEX IF NOT EXISTS ix_deck_version_cards_version
+    ON magic_stats_owner.deck_version_cards (version_history_id);
+
+-- ---------------------------------------------------------------------------
 -- 12. audit_log
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.audit_log (
