@@ -215,6 +215,12 @@ JS_MESSAGES = [
     N_('Highlighting "%(category)s". Press Escape to clear.'),
     N_('View %(name)s'),
     N_('View %(name)s (x%(count)s)'),
+    N_('Normal'),
+    N_('Foil'),
+    N_('Etched'),
+    N_('Cardmarket (%(finish)s): no price'),
+    N_('Cardmarket (%(finish)s): %(price)s'),
+    N_('%(count)s copies: %(total)s'),
 ]
 
 

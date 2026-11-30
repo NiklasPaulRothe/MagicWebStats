@@ -407,3 +407,8 @@ def test_overview_embeds_lines_and_settings(app, setup):
     assert 'id="deck-data"' in body and 'id="dv-board"' in body
     assert '"settings"' in body and '"entries"' in body
     assert "deck_view.js" in body
+    # S4a tasks 5 and 6: the preview script and the popup price slot are on the page,
+    # and each line carries the price fields the popup reads.
+    assert "card_preview.js" in body
+    assert 'id="card-modal-price"' in body
+    assert '"price_each"' in body and '"finish"' in body

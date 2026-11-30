@@ -20,6 +20,8 @@
     var printingTitle = document.getElementById('card-printing-title');
     var printingBack = document.getElementById('card-printing-back');
     var modalBody = document.getElementById('card-modal-body');
+    var priceEl = document.getElementById('card-modal-price');
+    var FINISH_NAME = { normal: t('Normal'), foil: t('Foil'), etched: t('Etched') };
 
     var lastFocused = null;
     var deckId = modal.getAttribute('data-deck-id') || '';
@@ -224,6 +226,7 @@
 
         renderFaces(data.faces, data.oracle_text);
         renderDecks(data.decks);
+        renderPrice();
 
         // The printing button only makes sense when we know the deck and the
         // card is actually in it (opened from a stack card).
@@ -231,9 +234,45 @@
         printingBtn.hidden = !canChange;
     }
 
+    /* Display price of the deck line the popup was opened from: Cardmarket EUR
+       for that line's finish (spec S4a, Requirement 10.3). The data comes from
+       the deck page (window.deckView), so it matches the board and the totals. */
+    function renderPrice() {
+        if (!priceEl) { return; }
+        var view = window.deckView;
+        var componentId = currentTriggerBtn ? currentTriggerBtn.getAttribute('data-component-id') : null;
+        var entry = (view && componentId) ? view.entry(componentId) : null;
+        if (!entry) {
+            priceEl.hidden = true;
+            priceEl.textContent = '';
+            return;
+        }
+        var finishKey = String(entry.finish || 'normal').toLowerCase();
+        var finish = FINISH_NAME[finishKey] || entry.finish;
+        var text;
+        if (entry.price_each === null || entry.price_each === undefined) {
+            text = t('Cardmarket (%(finish)s): no price', { finish: finish });
+        } else {
+            text = t('Cardmarket (%(finish)s): %(price)s', { finish: finish, price: view.formatPrice(entry.price_each) });
+            if (entry.count > 1) {
+                text += ' \u00b7 ' + t('%(count)s copies: %(total)s',
+                                       { count: entry.count, total: view.formatPrice(entry.price_total) });
+            }
+        }
+        priceEl.textContent = text;
+        priceEl.hidden = false;
+    }
+
+    // After a printing or status change the deck lines are re-fetched; show the
+    // new price if the popup is still open.
+    document.addEventListener('deckview:rendered', function () {
+        if (!modal.hidden) { renderPrice(); }
+    });
+
     function loadCard(cardId, triggerBtn) {
         currentTriggerBtn = triggerBtn || null;
         showLoading();
+        if (priceEl) { priceEl.hidden = true; }
         printingBtn.hidden = true;
         exitPickerMode();
         openModal();

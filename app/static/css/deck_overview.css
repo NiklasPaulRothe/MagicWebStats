@@ -1211,3 +1211,11 @@ textarea.edit-deck-input {
 @media (max-width: 640px) {
     .card-preview img { width: 200px; }
 }
+
+/* Card popup: display price of the deck line (S4a, Requirement 10.3). */
+.card-modal-price {
+    margin: 4px 0 10px;
+    color: #f4c430;
+    font-size: 0.92rem;
+}
+.card-modal-price[hidden] { display: none; }

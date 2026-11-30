@@ -650,6 +650,15 @@
 
     /* ── public API for card_modal.js and collection_marker.js ───────────── */
     window.deckView = {
+        // The deck line behind a card button (by data-component-id), or null.
+        entry: function (componentId) {
+            var id = String(componentId);
+            for (var i = 0; i < entries.length; i++) {
+                if (String(entries[i].component_id) === id) { return entries[i]; }
+            }
+            return null;
+        },
+        formatPrice: eur,
         reload: function () {
             return fetch('/decks/' + encodeURIComponent(deckId) + '/entries', { headers: { 'Accept': 'application/json' } })
                 .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
