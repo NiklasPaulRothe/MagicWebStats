@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "cards/_search.html" as cs with context %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gamead.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/card_search.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_overview.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="cs-page">
+    <h1>{{ _('Card search') }}</h1>
+    {% if search_deck %}
+    <p>{{ _('Searching for %(name)s.', name=search_deck.name) }}
+       <a href="{{ url_for('decks.deck_cards_edit', deck_id=search_deck.id) }}">{{ _('Edit its cards') }}</a></p>
+    {% endif %}
+    {{ cs.search_form(url_for('cards.card_search'), filters, options, has_player, deck=search_deck) }}
+    {{ cs.presets_box(presets, search_deck, request.full_path) }}
+    {{ cs.results({'result': result, 'prev_url': prev_url, 'next_url': next_url, 'has_player': has_player}) }}
+</main>
+{% endblock %}

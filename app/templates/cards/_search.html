@@ -1,0 +1,217 @@
+{# Card search (spec S7): the filter form and the result list, shared by the search page and the
+   panel on the card edit page. Every filter is off by default. #}
+
+{% macro tristate(name, label, f) %}
+<label class="cs-tri">{{ label }}
+    <select name="{{ name }}">
+        <option value="">{{ _('any') }}</option>
+        <option value="require"{% if f.get(name) == 'require' %} selected{% endif %}>{{ _('only') }}</option>
+        <option value="exclude"{% if f.get(name) == 'exclude' %} selected{% endif %}>{{ _('without') }}</option>
+    </select>
+</label>
+{% endmacro %}
+
+{% macro valued_tristate(name, label, choices, f) %}
+<label class="cs-tri">{{ label }}
+    <select name="{{ name }}">
+        <option value="">{{ _('any') }}</option>
+        {% for value, text in choices %}<option value="{{ value }}"{% if f.get(name) == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+    </select>
+    <select name="{{ name }}_state">
+        <option value="require"{% if f.get(name ~ '_state') != 'exclude' %} selected{% endif %}>{{ _('only') }}</option>
+        <option value="exclude"{% if f.get(name ~ '_state') == 'exclude' %} selected{% endif %}>{{ _('without') }}</option>
+    </select>
+</label>
+{% endmacro %}
+
+{% macro color_boxes(name, f) %}
+{% for c, label in [('W', _('White')), ('U', _('Blue')), ('B', _('Black')), ('R', _('Red')), ('G', _('Green')), ('C', _('Colorless'))] %}
+<label class="cs-check"><input type="checkbox" name="{{ name }}" value="{{ c }}"{% if c in f.get(name, []) %} checked{% endif %}> {{ label }}</label>
+{% endfor %}
+<select name="{{ name }}_mode" aria-label="{{ _('How the colors match') }}">
+    <option value="including"{% if f.get(name ~ '_mode') == 'including' %} selected{% endif %}>{{ _('including') }}</option>
+    <option value="exactly"{% if f.get(name ~ '_mode') == 'exactly' %} selected{% endif %}>{{ _('exactly') }}</option>
+    <option value="at_most"{% if f.get(name ~ '_mode') == 'at_most' %} selected{% endif %}>{{ _('at most') }}</option>
+</select>
+{% endmacro %}
+
+{% macro search_form(action, filters, options, has_player, deck=None, extra_hidden=None) %}
+{% set f = filters %}
+<form method="get" action="{{ action }}" class="cs-form" id="card-search-form">
+    <input type="hidden" name="s" value="1">
+    {% if deck %}<input type="hidden" name="deck_id" value="{{ deck.id }}">{% endif %}
+    {% for k, v in (extra_hidden or {}).items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <div class="cs-row">
+        <label>{{ _('Name') }} <input type="search" name="name" value="{{ f.get('name', '') }}" maxlength="100"></label>
+        <label>{{ _('Type') }} <input type="search" name="type" value="{{ f.get('type', '') }}" maxlength="100" placeholder="{{ _('for example: legendary elf') }}"></label>
+        <label>{{ _('Rules text') }} <input type="search" name="text" value="{{ f.get('text', '') }}" maxlength="100"></label>
+        <label>{{ _('Oracle tag') }} <input type="search" name="oracle_tag" value="{{ f.get('oracle_tag', '') }}" maxlength="100" placeholder="{{ _('for example: ramp') }}"></label>
+    </div>
+    <fieldset class="cs-row"><legend>{{ _('Color') }}</legend>{{ color_boxes('colors', f) }}</fieldset>
+    <fieldset class="cs-row"><legend>{{ _('Color identity') }}</legend>{{ color_boxes('identity', f) }}</fieldset>
+    <div class="cs-row">
+        <label>{{ _('Mana value') }} <input type="number" name="cmc_min" min="0" max="20" value="{{ f.get('cmc_min', '') }}" style="width: 4em;"></label>
+        <label>{{ _('to') }} <input type="number" name="cmc_max" min="0" max="20" value="{{ f.get('cmc_max', '') }}" style="width: 4em;"></label>
+        <label>{{ _('Power') }} <input type="number" name="power_min" min="0" max="20" value="{{ f.get('power_min', '') }}" style="width: 4em;"></label>
+        <label>{{ _('to') }} <input type="number" name="power_max" min="0" max="20" value="{{ f.get('power_max', '') }}" style="width: 4em;"></label>
+        <label>{{ _('Toughness') }} <input type="number" name="toughness_min" min="0" max="20" value="{{ f.get('toughness_min', '') }}" style="width: 4em;"></label>
+        <label>{{ _('to') }} <input type="number" name="toughness_max" min="0" max="20" value="{{ f.get('toughness_max', '') }}" style="width: 4em;"></label>
+        <label>{{ _('Price from (€)') }} <input type="number" name="price_min" min="0" step="0.5" value="{{ f.get('price_min', '') }}" style="width: 5em;"></label>
+        <label>{{ _('to') }} <input type="number" name="price_max" min="0" step="0.5" value="{{ f.get('price_max', '') }}" style="width: 5em;"></label>
+    </div>
+    <div class="cs-row">
+        {% for r, label in [('common', _('Common')), ('uncommon', _('Uncommon')), ('rare', _('Rare')), ('mythic', _('Mythic'))] %}
+        <label class="cs-check"><input type="checkbox" name="rarity" value="{{ r }}"{% if r in f.get('rarity', []) %} checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+        <label>{{ _('Set code') }} <input type="text" name="set" value="{{ f.get('set', '') }}" maxlength="10" style="width: 6em;"></label>
+        <label>{{ _('Legal in') }}
+            <select name="legal">
+                <option value="">{{ _('any format') }}</option>
+                {% for key, label in [('commander', 'Commander'), ('brawl', 'Brawl'), ('pauper', 'Pauper'), ('modern', 'Modern'), ('standard', 'Standard')] %}
+                <option value="{{ key }}"{% if f.get('legal') == key %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+    </div>
+    <details class="cs-row"{% if f.get('first_print') or f.get('ub') or f.get('promo') or f.get('funny') or f.get('frame') or f.get('border') or f.get('finish') %} open{% endif %}>
+        <summary>{{ _('Printing') }}</summary>
+        {{ tristate('first_print', _('First printing'), f) }}
+        {{ tristate('ub', _('Universes Beyond'), f) }}
+        {{ tristate('promo', _('Promo'), f) }}
+        {{ tristate('funny', _('Un-sets'), f) }}
+        {{ tristate('oversized', _('Oversized'), f) }}
+        {{ tristate('full_art', _('Full art'), f) }}
+        {{ tristate('reprint', _('Reprint'), f) }}
+        {{ valued_tristate('frame', _('Frame'), [('1993', '1993'), ('1997', '1997'), ('2003', '2003'), ('2015', '2015'), ('future', _('Future'))], f) }}
+        {{ valued_tristate('border', _('Border'), [('black', _('Black')), ('white', _('White')), ('borderless', _('Borderless')), ('silver', _('Silver')), ('gold', _('Gold'))], f) }}
+        {{ valued_tristate('finish', _('Finish'), [('nonfoil', _('Non-foil')), ('foil', _('Foil')), ('etched', _('Etched'))], f) }}
+    </details>
+    {% if has_player %}
+    <div class="cs-row">
+        {{ tristate('owned', _('In my collection'), f) }}
+        {{ tristate('free', _('Free copies'), f) }}
+    </div>
+    {% endif %}
+    {% if deck %}
+    <div class="cs-row">
+        {{ tristate('deck_identity', _("In this deck's colors"), f) }}
+        {{ tristate('deck_legal', _("Legal in this deck's format"), f) }}
+        <small>{{ _('Off by default. Results outside the colors or not legal are marked.') }}</small>
+    </div>
+    {% endif %}
+    <div class="cs-row">
+        <label>{{ _('Show') }}
+            <select name="view">
+                <option value="cards"{% if options.view == 'cards' %} selected{% endif %}>{{ _('one per card') }}</option>
+                <option value="prints"{% if options.view == 'prints' %} selected{% endif %}>{{ _('every printing (owned first)') }}</option>
+            </select>
+        </label>
+        <label>{{ _('Sort by') }}
+            <select name="sort">
+                {% for key, label in [('name', _('Name')), ('price', _('Price')), ('cmc', _('Mana value')), ('released', _('Release date'))] %}
+                <option value="{{ key }}"{% if options.sort == key %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <select name="dir" aria-label="{{ _('Direction') }}">
+            <option value="asc"{% if options.dir == 'asc' %} selected{% endif %}>{{ _('ascending') }}</option>
+            <option value="desc"{% if options.dir == 'desc' %} selected{% endif %}>{{ _('descending') }}</option>
+        </select>
+        <button type="submit" class="btn">{{ _('Search') }}</button>
+        <a href="{{ action }}?s=1{% if deck %}&amp;deck_id={{ deck.id }}{% endif %}{% for k, v in (extra_hidden or {}).items() %}&amp;{{ k }}={{ v }}{% endfor %}">{{ _('Clear filters') }}</a>
+    </div>
+</form>
+{% endmacro %}
+
+{% macro presets_box(presets, deck, back) %}
+<details class="cs-presets" id="search-presets">
+    <summary>{{ _('Presets') }}</summary>
+    <ul>
+    {% for p in presets %}
+        <li>
+            <a href="{{ back.split('?')[0] }}?preset={{ p.id }}{% if deck %}&amp;deck_id={{ deck.id }}{% endif %}">{{ p.name }}</a>
+            <small>{% if p.deck_id %}{{ _('this deck') }}{% else %}{{ _('all decks') }}{% endif %}{% if p.is_default %} &middot; {{ _('default') }}{% endif %}</small>
+            <form method="post" action="{{ url_for('cards.card_search_preset_default', preset_id=p.id) }}" style="display: inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="back" value="{{ back }}">
+                <input type="hidden" name="on" value="{{ '0' if p.is_default else '1' }}">
+                <button type="submit" class="btn">{{ _('No longer default') if p.is_default else _('Make default') }}</button>
+            </form>
+            <form method="post" action="{{ url_for('cards.card_search_preset_delete', preset_id=p.id) }}" style="display: inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="back" value="{{ back }}">
+                <button type="submit" class="btn">{{ _('Delete') }}</button>
+            </form>
+        </li>
+    {% else %}
+        <li>{{ _('No presets yet.') }}</li>
+    {% endfor %}
+    </ul>
+    <p>{{ _('Save the filters of the current search:') }}</p>
+    <form method="post" action="{{ url_for('cards.card_search_preset_save') }}" id="preset-save-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="back" value="{{ back }}">
+        {% if deck %}<input type="hidden" name="deck_id" value="{{ deck.id }}">{% endif %}
+        {% for k, v in request.args.items(multi=True) %}{% if k not in ('s', 'page', 'deck_id', 'preset') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+        <input type="text" name="preset_name" maxlength="60" required placeholder="{{ _('Preset name') }}">
+        {% if deck %}
+        <select name="scope">
+            <option value="all">{{ _('for all my decks') }}</option>
+            <option value="deck">{{ _('for this deck') }}</option>
+        </select>
+        {% endif %}
+        <label><input type="checkbox" name="make_default"> {{ _('use as default') }}</label>
+        <button type="submit" class="btn">{{ _('Save preset') }}</button>
+    </form>
+</details>
+{% endmacro %}
+
+{% macro results(ctx, add=None) %}
+{# add = {'deck': deck, 'boards': boards, 'last_board': id, 'back': url} to show add controls #}
+{% set r = ctx.result %}
+{% if r %}
+<p class="cs-count">{{ ngettext('%(num)s card found', '%(num)s cards found', r.total) if r.view == 'cards' else ngettext('%(num)s printing found', '%(num)s printings found', r.total) }}
+   {% if r.pages > 1 %}&middot; {{ _('page %(page)s of %(pages)s', page=r.page, pages=r.pages) }}{% endif %}</p>
+<ul class="cs-results" id="search-results">
+    {% for c in r.results %}
+    <li class="cs-result" data-card-id="{{ c.card_id }}">
+        {% if c.image %}<img src="{{ c.image }}" alt="{{ c.name }}" loading="lazy" class="cs-img" data-preview="{{ c.image }}">{% endif %}
+        <div class="cs-info">
+            <strong>{{ c.name }}</strong> {% if c.mana_cost %}<span class="cs-cost">{{ c.mana_cost }}</span>{% endif %}
+            {% if c.outside_identity %}<span class="dv-warn" title="{{ _("Outside the commander's colors") }}">&#9888; {{ _("outside the deck's colors") }}</span>{% endif %}
+            {% if c.not_legal %}<span class="dv-warn" title="{{ _("Not legal in this deck's format") }}">&#9888; {{ _('not legal') }}</span>{% endif %}
+            <div><small>{{ c.type_line }}</small></div>
+            <div><small>{{ c.set_name }} ({{ c.set_code }}{% if c.collector_number %} {{ c.collector_number }}{% endif %}){% if c.is_ub %} &middot; {{ _('Universes Beyond') }}{% endif %}
+                &middot; {{ c.price_eur|eur if c.price_eur is not none else _('no price') }}</small></div>
+            {% if ctx.has_player %}
+            <div><small>{% if c.owned %}{{ _('owned: %(owned)s, free: %(free)s', owned=c.owned, free=c.free) }}{% else %}{{ _('not in your collection') }}{% endif %}</small></div>
+            {% endif %}
+            {% if c.decks %}
+            <div><small>{{ _('In your decks:') }} {% for d in c.decks %}<a href="{{ url_for('decks.deck_overview', deck_id=d.id) }}">{{ d.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</small></div>
+            {% endif %}
+            {% if add %}
+            <form method="post" action="{{ url_for('decks.deck_card_add', deck_id=add.deck.id) }}" class="cs-add">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="rev" value="{{ deck_rev(add.deck.id) }}">
+                <input type="hidden" name="back" value="{{ add.back }}">
+                {% if r.view == 'prints' %}<input type="hidden" name="card_id" value="{{ c.card_id }}">{% endif %}
+                <input type="hidden" name="name" value="{{ c.name }}">
+                <input type="number" name="quantity" value="1" min="1" max="999" style="width: 4em;" aria-label="{{ _('Quantity') }}">
+                <select name="board_id" aria-label="{{ _('Board') }}">
+                    {% for b in add.boards %}<option value="{{ b.id }}"{% if (add.last_board and b.id == add.last_board) or (not add.last_board and b.kind == 'main') %} selected{% endif %}>{{ b.name }}</option>{% endfor %}
+                </select>
+                <button type="submit" class="btn">{{ _('Add') }}</button>
+            </form>
+            {% endif %}
+        </div>
+    </li>
+    {% else %}
+    <li>{{ _('No cards match these filters.') }}</li>
+    {% endfor %}
+</ul>
+<p class="cs-pages">
+    {% if ctx.prev_url %}<a href="{{ ctx.prev_url }}" rel="prev">{{ _('← Previous') }}</a>{% endif %}
+    {% if ctx.next_url %}<a href="{{ ctx.next_url }}" rel="next">{{ _('Next →') }}</a>{% endif %}
+</p>
+{% endif %}
+{% endmacro %}

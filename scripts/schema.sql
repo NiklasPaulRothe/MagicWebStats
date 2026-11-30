@@ -808,6 +808,21 @@ CREATE INDEX IF NOT EXISTS ix_deck_component_tags_tag ON magic_stats_owner.deck_
 ALTER TABLE magic_stats_owner.deck_snapshot_lines ADD COLUMN IF NOT EXISTS tags JSONB;
 
 -- ---------------------------------------------------------------------------
+-- 11h. card search presets (spec S7; migration deckbuilder/013)
+-- ---------------------------------------------------------------------------
+-- deck_id NULL = a preset for all the user's decks; set = for one deck.
+CREATE TABLE IF NOT EXISTS magic_stats_owner.search_presets (
+    id          SERIAL PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES magic_stats_owner.users(id) ON DELETE CASCADE,
+    deck_id     INTEGER REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    name        VARCHAR(60) NOT NULL,
+    filters     JSONB NOT NULL DEFAULT '{}'::jsonb,
+    is_default  BOOLEAN NOT NULL DEFAULT false,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_search_presets_user ON magic_stats_owner.search_presets (user_id, deck_id);
+
+-- ---------------------------------------------------------------------------
 -- 12. audit_log
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.audit_log (

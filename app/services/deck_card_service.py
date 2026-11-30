@@ -190,24 +190,31 @@ def choose_default_printing(player_id: int | None, printings: list[Card]) -> Car
 
 # --- add, quantity, remove ---------------------------------------------------------------
 
-def add_card(deck, user, name, *, board=None, quantity=1) -> DeckComponent:
-    """Add a card by name. A line with the same printing, finish, language and board gets the
-    quantity added; otherwise a new line is created. Does not commit."""
+def add_card(deck, user, name, *, board=None, quantity=1, card_id=None) -> DeckComponent:
+    """Add a card by name, or a chosen printing by ``card_id`` (card search, S7). A line with the
+    same printing, finish, language and board gets the quantity added; otherwise a new line is
+    created. Without ``card_id`` the owned-first rule picks the printing. Does not commit."""
     from app.i18n import _
     check_cards_editable(deck, user)
     quantity = _check_quantity(quantity)
-    name = (name or '').strip()
-    if not name:
-        raise DeckEditError(_('Name is required.'))
-    printings = list(db.session.scalars(
-        sa.select(Card).where(sa.func.lower(Card.name) == name.lower())))
-    if not printings:
-        raise DeckEditError(_('This card does not exist in the database.'))
+    if card_id:
+        chosen = db.session.get(Card, card_id)
+        if chosen is None:
+            raise DeckEditError(_('This card does not exist in the database.'))
+        printings = [chosen]
+    else:
+        name = (name or '').strip()
+        if not name:
+            raise DeckEditError(_('Name is required.'))
+        printings = list(db.session.scalars(
+            sa.select(Card).where(sa.func.lower(Card.name) == name.lower())))
+        if not printings:
+            raise DeckEditError(_('This card does not exist in the database.'))
     board = board or _main_board(deck)
     if board is None or board.deck_id != deck.id:
         raise DeckEditError(_('Board not found.'))
 
-    card = choose_default_printing(getattr(user, 'player_id', None), printings)
+    card = printings[0] if card_id else choose_default_printing(getattr(user, 'player_id', None), printings)
     same = db.session.scalar(sa.select(DeckComponent).where(
         DeckComponent.deck_id == deck.id, DeckComponent.card_id == card.id,
         DeckComponent.board_id == board.id,

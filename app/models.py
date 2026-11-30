@@ -694,6 +694,25 @@ class CardTag(db.Model):
         sa.DateTime(timezone=True), server_default=sa.func.now())
 
 
+class SearchPreset(db.Model):
+    """Saved card-search filters (S7, migration 013). ``deck_id`` NULL = for all the user's decks."""
+
+    __tablename__ = 'search_presets'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    user_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='CASCADE'), nullable=False)
+    deck_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'))
+    name: so.Mapped[str] = so.mapped_column(sa.String(60), nullable=False)
+    filters: so.Mapped[dict] = so.mapped_column(sa.JSON().with_variant(JSONB(), 'postgresql'),
+                                                nullable=False, default=dict)
+    is_default: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False)
+    created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now())
+
+
 class DeckComponentTag(db.Model):
     __tablename__ = 'deck_component_tags'
     __table_args__ = {'schema': DB_SCHEMA}

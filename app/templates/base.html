@@ -90,6 +90,13 @@
                                 <span class="nav-link__text">{{ _('Pod Builder') }}</span>
                             </a>
                         </li>
+                        <li>
+                            <a class="nav-link {% if request.endpoint == 'cards.card_search' %}is-active{% endif %}"
+                               href="{{ url_for('cards.card_search') }}"
+                               {% if request.endpoint == 'cards.card_search' %}aria-current="page"{% endif %}>
+                                <span class="nav-link__text">{{ _('Card search') }}</span>
+                            </a>
+                        </li>
                     </ul>
                 </div>
                 {% endif %}
@@ -99,6 +106,9 @@
                 <div class="nav-group">
                     <span class="nav-group__label">{{ _('Yours') }}</span>
                     <ul class="nav-list">
+                        {# Both pages belong to a player; an account without one has neither (the links
+                           could not even be built). #}
+                        {% if current_user.player_id is not none %}
                         <li>
                             <a class="nav-link {% if request.endpoint == 'main.player' %}is-active{% endif %}"
                                href="{{ url_for('main.player', identifier=current_user.player_id) }}"
@@ -113,6 +123,7 @@
                                 <span class="nav-link__text">{{ _('My Deck Stats') }}</span>
                             </a>
                         </li>
+                        {% endif %}
                         <li>
                             <a class="nav-link {% if request.endpoint == 'decks.my_decks' %}is-active{% endif %}"
                                href="{{ url_for('decks.my_decks') }}"

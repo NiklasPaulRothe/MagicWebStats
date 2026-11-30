@@ -32,6 +32,16 @@
     </section>
     {% endif %}
 
+    {% import "cards/_search.html" as cs with context %}
+    <details class="form-section" id="search-panel" style="margin-top: 20px;"{% if search.result %} open{% endif %}>
+        <summary class="section-header">{{ _('Card search') }}</summary>
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/card_search.css') }}">
+        {% if linked %}<p>{{ _('This deck is linked to its source. Detach it to edit its cards.') }}</p>{% endif %}
+        {{ cs.search_form(url_for('decks.deck_cards_edit', deck_id=deck.id), search.filters, search.options, search.has_player, deck=deck) }}
+        {{ cs.presets_box(search.presets, deck, request.full_path) }}
+        {{ cs.results(search, add=None if linked else {'deck': deck, 'boards': boards, 'last_board': last_board, 'back': request.full_path}) }}
+    </details>
+
     <form method="post" action="{{ url_for('decks.deck_cards_bulk', deck_id=deck.id) }}" id="cards-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rev" value="{{ deck_rev(deck.id) }}">
         <section class="form-section" style="margin-top: 20px;">

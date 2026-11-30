@@ -1857,9 +1857,13 @@ def deck_cards_edit(deck_id):
     tag_names = tag_names_by_line([row['id'] for row in lines])
     for row in lines:
         row['tags'] = ', '.join(tag_names.get(row['id'], []))
+    from flask import session
+    from app.cards.routes import search_context
+    search = search_context(request.args, deck=deck)      # card search panel (spec S7)
     return render_template('decks/cards_edit.html', deck=deck, lines=lines, boards=list_boards(deck.id),
                            linked=is_linked(deck), categories=all_categories,
-                           card_tags=available_tags(deck, current_user))
+                           card_tags=available_tags(deck, current_user), search=search,
+                           last_board=session.get(f'search_board_{deck.id}'))
 
 
 @bp.route('/<int:deck_id>/cards', methods=['POST'], strict_slashes=False)
@@ -1875,11 +1879,19 @@ def deck_card_add(deck_id):
         board_id = request.form.get('board_id', type=int)
         board = get_board(deck, board_id) if board_id is not None else None
         line = add_card(deck, current_user, request.form.get('name'), board=board,
-                        quantity=request.form.get('quantity', 1))
+                        quantity=request.form.get('quantity', 1),
+                        card_id=(request.form.get('card_id') or None))
         return line
 
     line = _run_card_edit(deck_id, action, 'deck_card_add',
                           lambda l: _('Added %(name)s.', name=l.name))
+    back = request.form.get('back') or ''
+    if back.startswith(f'/decks/{deck_id}/cards/edit') and not back.startswith('//'):
+        # Added from the search panel (S7): remember the board for this session, stay on the results.
+        from flask import session
+        if line is not None:
+            session[f'search_board_{deck_id}'] = line.board_id
+        return redirect(back)
     return _cards_redirect(deck_id)
 
 
