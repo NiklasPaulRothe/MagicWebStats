@@ -65,6 +65,7 @@
         <label class="md-check"><input type="checkbox" id="md-all-folders"> {{ _('Search all folders') }}</label>
         <button type="button" class="md-btn md-btn--quiet" id="md-f-clear">{{ _('Clear filter') }}</button>
         <button type="button" class="md-btn" id="md-select-toggle" aria-pressed="false">{{ _('Select') }}</button>
+        <a class="md-btn" href="{{ url_for('decks.deck_new') }}">{{ _('New deck') }}</a>
     </section>
 
     {# Bulk actions for the selected decks (Requirement 14). #}

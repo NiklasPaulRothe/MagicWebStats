@@ -1,0 +1,257 @@
+"""Deck editing rules (S6a): who may edit or see a deck, create, update, delete, clone, detach.
+
+Nothing here commits; the caller owns the transaction. Every change writes a
+deck event (the audit log entry is written by the route, as elsewhere).
+"""
+
+from __future__ import annotations
+
+import sqlalchemy as sa
+from flask_login import current_user
+
+from app import db
+from app.auth import is_admin
+from app.models import (
+    DECK_FORMATS, DECK_STATUSES, VISIBILITIES, VISIBILITY_PRIVATE, Card, ColorIdentity, Deck,
+    DeckBoard, DeckComponent, DeckComponentCategory, DeckTag, Participant, TAG_SOURCE_USER,
+    User,
+)
+from app.services.deck_history import record_event
+
+NOTES_MAX_LENGTH = 20000
+NAME_MAX_LENGTH = 255
+
+
+class DeckEditError(Exception):
+    """A rule was broken. ``str(error)`` is a translated message fit for the user."""
+
+
+class DeckHasGames(DeckEditError):
+    """The deck has recorded games and can only be archived."""
+
+
+def _player_id(user) -> int | None:
+    return getattr(user, 'player_id', None)
+
+
+def is_owner(deck: Deck, user) -> bool:
+    """True when the user's player owns the deck."""
+    player_id = _player_id(user)
+    return player_id is not None and deck.player_id == player_id
+
+
+def can_edit(deck: Deck, user) -> bool:
+    """Only the owner edits a deck. Maintainers and admins get no extra edit right."""
+    return is_owner(deck, user)
+
+
+def can_view_cards(deck: Deck, user) -> bool:
+    """Privacy rule: a private deck hides its card list from everyone but owner and admins."""
+    if deck.visibility != VISIBILITY_PRIVATE:
+        return True
+    return is_owner(deck, user) or is_admin(user)
+
+
+def visible_deck_ids_clause(user):
+    """SQL condition: decks whose card list ``user`` may see (for card-derived statistics)."""
+    clause = Deck.visibility != VISIBILITY_PRIVATE
+    if is_admin(user):
+        return sa.true()
+    player_id = _player_id(user)
+    if player_id is not None:
+        clause = sa.or_(clause, Deck.player_id == player_id)
+    return clause
+
+
+def _clean_name(name) -> str:
+    from app.i18n import _
+    name = (name or '').strip()
+    if not name:
+        raise DeckEditError(_('Name is required.'))
+    if len(name) > NAME_MAX_LENGTH:
+        raise DeckEditError(_('The name is too long.'))
+    return name
+
+
+def _check_name_free(player_id: int, name: str, ignore_deck_id: int | None = None) -> None:
+    from app.i18n import _
+    query = sa.select(Deck.id).where(Deck.player_id == player_id, Deck.name == name)
+    if ignore_deck_id is not None:
+        query = query.where(Deck.id != ignore_deck_id)
+    if db.session.scalar(query) is not None:
+        raise DeckEditError(_('You already have a deck with this name.'))
+
+
+def unique_copy_name(player_id: int, name: str) -> str:
+    """'<name> copy', then '<name> copy 2', ... until the player has no deck of that name."""
+    from app.i18n import _
+    base = _('%(name)s copy', name=name)[:NAME_MAX_LENGTH - 6]
+    candidate, number = base, 1
+    while db.session.scalar(sa.select(Deck.id).where(
+            Deck.player_id == player_id, Deck.name == candidate)) is not None:
+        number += 1
+        candidate = f'{base} {number}'
+    return candidate
+
+
+def _check_choice(value, allowed, message: str):
+    if value not in allowed:
+        raise DeckEditError(message)
+    return value
+
+
+def create_deck(user, *, name, commander, color_identity, partner=None,
+                format='Commander', visibility='site') -> Deck:
+    """Create an empty deck for the user's player. Does not commit."""
+    from app.i18n import _
+    player_id = _player_id(user)
+    if player_id is None:
+        raise DeckEditError(_('Your account is not linked to a player yet.'))
+    name = _clean_name(name)
+    commander = (commander or '').strip()
+    if not commander:
+        raise DeckEditError(_('Commander is required.'))
+    if db.session.scalar(sa.select(Card.id).where(Card.name == commander).limit(1)) is None:
+        raise DeckEditError(_('The commander does not exist in the database.'))
+    partner = (partner or '').strip() or None
+    if partner and db.session.scalar(sa.select(Card.id).where(Card.name == partner).limit(1)) is None:
+        raise DeckEditError(_('The partner does not exist in the database.'))
+    if db.session.get(ColorIdentity, color_identity) is None:
+        raise DeckEditError(_('Color identity does not exist.'))
+    _check_choice(format, DECK_FORMATS, _('Unknown format.'))
+    _check_choice(visibility, VISIBILITIES, _('Unknown visibility.'))
+    _check_name_free(player_id, name)
+
+    deck = Deck(name=name, commander=commander, partner=partner, color_identity=color_identity,
+                player_id=player_id, format=format, visibility=visibility, active=True,
+                version=1, patch=0, change=0,
+                last_rework=sa.func.current_date(), last_patch=sa.func.current_date(),
+                last_change=sa.func.current_date())
+    db.session.add(deck)
+    db.session.flush()
+    record_event(deck.id, 'create', {'name': name, 'format': format, 'visibility': visibility})
+    return deck
+
+
+def update_details(deck: Deck, user, *, name=None, status=None, format=None, notes=None,
+                   visibility=None) -> dict:
+    """Change the deck's details. A None argument leaves the field alone.
+
+    Returns the changed fields as ``{field: [before, after]}`` and records one event.
+    Does not commit.
+    """
+    from app.i18n import _
+    if not can_edit(deck, user):
+        raise DeckEditError(_('You are not allowed to edit this deck.'))
+    new = {}
+    if name is not None:
+        new['name'] = _clean_name(name)
+        _check_name_free(deck.player_id, new['name'], ignore_deck_id=deck.id)
+    if status is not None:
+        new['status'] = _check_choice(status, DECK_STATUSES, _('Unknown status.'))
+    if format is not None:
+        new['format'] = _check_choice(format, DECK_FORMATS, _('Unknown format.'))
+    if visibility is not None:
+        new['visibility'] = _check_choice(visibility, VISIBILITIES, _('Unknown visibility.'))
+    if notes is not None:
+        notes = notes.strip()
+        if len(notes) > NOTES_MAX_LENGTH:
+            raise DeckEditError(_('The note is too long.'))
+        new['notes'] = notes or None
+
+    changed = {}
+    for field, value in new.items():
+        before = getattr(deck, field)
+        if before != value:
+            changed[field] = [before, value]
+            setattr(deck, field, value)
+    if changed:
+        # Notes can be long and may hold private text: the event keeps only that they changed.
+        shown = {k: ([None, None] if k == 'notes' else v) for k, v in changed.items()}
+        record_event(deck.id, 'details', shown)
+    return changed
+
+
+def game_count(deck_id: int) -> int:
+    return db.session.scalar(
+        sa.select(sa.func.count()).select_from(Participant).where(Participant.deck_id == deck_id)) or 0
+
+
+def delete_deck(deck: Deck, user) -> str:
+    """Delete a deck that has no recorded game. Returns the deck's name. Does not commit.
+
+    History protection: a deck with at least one game is never deleted (it can be
+    archived). The database refuses it too (participants.deck_id is RESTRICT).
+    """
+    from app.i18n import _
+    if not can_edit(deck, user):
+        raise DeckEditError(_('You are not allowed to edit this deck.'))
+    if game_count(deck.id) > 0:
+        raise DeckHasGames(_('This deck has recorded games and cannot be deleted. Archive it instead.'))
+    name = deck.name
+    db.session.delete(deck)
+    return name
+
+
+def clone_deck(deck: Deck, user) -> Deck:
+    """Copy one of the user's own decks: boards, cards, printings, categories and tags.
+
+    Not copied: games, versions, events, the link to a source, collection marks.
+    The copy is local, so imported tags become the owner's own tags. Does not commit.
+    """
+    from app.i18n import _
+    if not can_edit(deck, user):
+        raise DeckEditError(_('You are not allowed to edit this deck.'))
+    copy = Deck(
+        name=unique_copy_name(deck.player_id, deck.name), commander=deck.commander,
+        partner=deck.partner, color_identity=deck.color_identity, player_id=deck.player_id,
+        image_uri=deck.image_uri, cedh=deck.cedh, format=deck.format, status=deck.status,
+        visibility=deck.visibility, notes=deck.notes, active=True, folder_id=deck.folder_id,
+        version=1, patch=0, change=0,
+        last_rework=sa.func.current_date(), last_patch=sa.func.current_date(),
+        last_change=sa.func.current_date())
+    db.session.add(copy)
+    db.session.flush()   # the Deck hook creates the default boards
+
+    new_boards = {(b.kind, b.name): b for b in db.session.scalars(
+        sa.select(DeckBoard).where(DeckBoard.deck_id == copy.id))}
+    board_map = {}
+    for board in db.session.scalars(sa.select(DeckBoard).where(DeckBoard.deck_id == deck.id)):
+        target = new_boards.get((board.kind, board.name))
+        if target is None and board.kind != 'custom':
+            target = next((b for b in new_boards.values() if b.kind == board.kind), None)
+        if target is None:
+            target = DeckBoard(deck_id=copy.id, name=board.name, kind=board.kind)
+            db.session.add(target)
+        target.position, target.hidden = board.position, board.hidden
+        target.counts_deck, target.counts_price = board.counts_deck, board.counts_price
+        board_map[board.id] = target
+    db.session.flush()
+
+    for line in db.session.scalars(sa.select(DeckComponent).where(DeckComponent.deck_id == deck.id)):
+        new_line = DeckComponent(
+            deck_id=copy.id, card_id=line.card_id, count=line.count, name=line.name,
+            in_deck=line.in_deck, board_id=board_map[line.board_id].id,
+            physical_status='unset', physical_finish=line.physical_finish,
+            physical_language=line.physical_language)
+        new_line.categories = [DeckComponentCategory(category=c.category, position=c.position)
+                               for c in line.categories]
+        db.session.add(new_line)
+    for tag in db.session.scalars(sa.select(DeckTag).where(DeckTag.deck_id == deck.id)):
+        db.session.add(DeckTag(deck_id=copy.id, tag=tag.tag, source=TAG_SOURCE_USER))
+    db.session.flush()
+    record_event(copy.id, 'clone', {'from_deck_id': deck.id})
+    return copy
+
+
+def detach_deck(deck: Deck, user) -> None:
+    """Clear the link to the external source. Cards, marks and categories stay. Does not commit."""
+    from app.i18n import _
+    if not can_edit(deck, user):
+        raise DeckEditError(_('You are not allowed to edit this deck.'))
+    if not deck.decklist and not deck.archidekt_id:
+        raise DeckEditError(_('This deck is not linked to a source.'))
+    record_event(deck.id, 'detach', {'decksite': deck.decksite})
+    deck.decklist = None
+    deck.decksite = None
+    deck.archidekt_id = None

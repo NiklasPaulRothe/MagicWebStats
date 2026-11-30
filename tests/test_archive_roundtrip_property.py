@@ -19,6 +19,7 @@ class FakeDeck:
     """Minimal deck-like object with an active attribute for testing."""
 
     active: bool
+    status: str = 'building'
 
 
 # Strategy: generate a deck with an arbitrary initial active state
@@ -64,7 +65,10 @@ def test_archive_then_dearchive_roundtrip(deck):
         f"After archive_deck(), active should be False, got {deck.active}"
     )
 
+    assert deck.status == 'retired'   # S6a: archiving retires the deck
+
     dearchive_deck(deck)
     assert deck.active is True, (
         f"After archive+dearchive round-trip, active should be True, got {deck.active}"
     )
+    assert deck.status == 'building'  # S6a: reactivating a retired deck

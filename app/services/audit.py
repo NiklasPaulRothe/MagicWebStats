@@ -5,7 +5,11 @@ from flask_login import current_user
 
 # Audit actions that must not create a deck event: a version is its own row with
 # the card list, a reload is recorded by the loader as an 'import' event.
-DECK_EVENT_SKIP_ACTIONS = frozenset({'deck_version', 'deck_reload', 'deck_add'})
+DECK_EVENT_SKIP_ACTIONS = frozenset({
+    'deck_version', 'deck_reload', 'deck_add',
+    # Recorded by the edit service itself (S6a), or the deck is gone with its events.
+    'deck_create', 'deck_clone', 'deck_detach', 'deck_details', 'deck_delete',
+})
 
 
 def write_audit_log(

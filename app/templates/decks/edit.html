@@ -20,6 +20,9 @@
                     {% endfor %}
                 <p>{{ form.decklist.label }} {{ form.decklist() }}</p>
                 <p>{{ form.visibility.label }} {{ form.visibility() }}</p>
+                <p>{{ form.status.label }} {{ form.status() }}</p>
+                <p>{{ form.format.label }} {{ form.format() }}</p>
+                <p>{{ form.notes.label }}<br>{{ form.notes(rows="4", style="width: 100%; max-width: 600px;") }}</p>
 
                 <p style="margin-top: 20px;">{{ form.submit }}</p>
             </form>
@@ -33,8 +36,33 @@
                     {{ form.hidden_tag() }}
                     {{ form.archive_button(class="btn-danger", style="background-color: #dc3545; border-color: #dc3545; color: white; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px;") }}
                 </form>
+                <form action="{{ url_for('decks.deck_clone', deck_id=deck.id) }}" method="post" style="display: inline;">
+                    {{ form.hidden_tag() }}
+                    <button type="submit" class="btn">{{ _('Copy deck') }}</button>
+                </form>
+                {% if deck.decklist or deck.archidekt_id %}
+                <form action="{{ url_for('decks.deck_detach', deck_id=deck.id) }}" method="post" style="display: inline;"
+                      onsubmit="return confirm({{ _('Detach this deck from its source? The cards stay.')|tojson }});">
+                    {{ form.hidden_tag() }}
+                    <button type="submit" class="btn">{{ _('Detach from source') }}</button>
+                </form>
+                {% endif %}
             </div>
         </div>
+    </div>
+
+    <div class="form-section" style="margin-top: 30px;">
+        <h2 class="section-header">{{ _('Delete deck') }}</h2>
+        {% if has_games %}
+        <p>{{ _('This deck has recorded games and cannot be deleted. Archive it instead.') }}</p>
+        {% else %}
+        <form action="{{ url_for('decks.deck_delete', deck_id=deck.id) }}" method="post">
+            {{ form.hidden_tag() }}
+            <p>{{ _('This removes the deck and its cards for good. Type the deck name to confirm.') }}</p>
+            <input type="text" name="confirm_name" autocomplete="off" required>
+            <button type="submit" class="btn-danger" style="background-color: #dc3545; border-color: #dc3545; color: white; padding: 8px 16px; border-radius: 6px; cursor: pointer;">{{ _('Delete deck') }}</button>
+        </form>
+        {% endif %}
     </div>
 
     <div class="form-section" style="margin-top: 30px;">

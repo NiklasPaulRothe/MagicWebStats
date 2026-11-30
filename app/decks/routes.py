@@ -1,4 +1,4 @@
-﻿import logging
+import logging
 from collections import defaultdict
 
 from flask import render_template, flash, redirect, url_for, request, abort, jsonify
@@ -10,10 +10,14 @@ logger = logging.getLogger(__name__)
 from app import db, models
 from app.auth import min_role_required, is_maintainer, ROLE_ADMIN
 from app.decks import bp
-from app.decks.forms import DeckEditForm
+from app.decks.forms import DeckCreateForm, DeckEditForm
 from app.decks.legacy import deck_id_for_name, redirect_to
 from app.models import Deck, Player, User, Game, Participant, DeckFolder
 from app.services.audit import write_audit_log
+from app.services.deck_edit_service import (
+    DeckEditError, can_edit, can_view_cards, clone_deck, create_deck, delete_deck, detach_deck,
+    game_count, update_details,
+)
 from app.services.deck_history import record_event, version_changes
 from app.services.deck_service import (
     version_change, version_patch, version_rework,
@@ -142,11 +146,18 @@ def deck_edit(deck_id):
         logger.debug("Form validation errors: %s", form.errors)
 
     if form.validate_on_submit():
-            deck.name = form.name.data
-            # Only when the form actually sent the field: a missing field gets
-            # the form default ('site') and must not reset a private deck.
-            if 'visibility' in request.form and form.visibility.data in models.VISIBILITIES:
-                deck.visibility = form.visibility.data
+            # Only fields the form actually sent are applied: a missing field gets
+            # the form default and must not reset a private deck or its status.
+            def _sent(field):
+                return getattr(form, field).data if field in request.form else None
+            try:
+                update_details(deck, user, name=form.name.data, status=_sent('status'),
+                               format=_sent('format'), notes=_sent('notes'),
+                               visibility=_sent('visibility'))
+            except DeckEditError as error:
+                db.session.rollback()
+                flash(str(error))
+                return redirect(url_for('decks.deck_edit', deck_id=deck_id))
             if (form.decklist.data != ""):
                 try:
                     update_decklist(deck, form.decklist.data)
@@ -160,11 +171,96 @@ def deck_edit(deck_id):
     form.decklist.default = deck.decklist
     form.current_name.default = deck.name
     form.visibility.default = deck.visibility
+    form.status.default = deck.status
+    form.format.default = deck.format
+    form.notes.default = deck.notes or ''
     form.process()
 
     current_version = f"{deck.version}.{deck.patch}.{deck.change}"
 
-    return render_template('decks/edit.html', form=form, deckname=deckname, current_version=current_version)
+    return render_template('decks/edit.html', form=form, deckname=deckname, current_version=current_version,
+                           deck=deck, has_games=game_count(deck.id) > 0)
+
+
+# --- Create, clone, detach and delete (spec S6a). Every route is login-protected and
+# the service checks that the user owns the deck. CSRF: the forms carry the token. ---
+
+@bp.route('/new', methods=['GET', 'POST'], strict_slashes=False)
+@login_required
+def deck_new():
+    form = DeckCreateForm()
+    if form.validate_on_submit():
+        try:
+            deck = create_deck(
+                current_user, name=form.name.data, commander=form.commander.data,
+                color_identity=form.color_identity.data, partner=form.partner.data,
+                format=form.format.data, visibility=form.visibility.data)
+        except DeckEditError as error:
+            db.session.rollback()
+            flash(str(error))
+        else:
+            write_audit_log('deck_create', 'Deck', deck.id, f'Created deck: {deck.name} ({deck.commander})')
+            db.session.commit()
+            flash(_('Deck "%(name)s" was created.', name=deck.name))
+            return redirect(url_for('decks.deck_overview', deck_id=deck.id))
+    return render_template('decks/new.html', form=form)
+
+
+def _own_deck_action(deck_id, action, audit_action, message):
+    """Run ``action(deck, user)`` for a deck the user owns, audit it, commit, flash ``message``."""
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    try:
+        result = action(deck, current_user)
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+        return deck, None
+    write_audit_log(audit_action, 'Deck', deck.id, f'{audit_action}: {deck.name}')
+    db.session.commit()
+    flash(message(result))
+    return deck, result
+
+
+@bp.route('/<int:deck_id>/clone', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_clone(deck_id):
+    deck, copy = _own_deck_action(
+        deck_id, clone_deck, 'deck_clone', lambda c: _('Deck copied as "%(name)s".', name=c.name))
+    if copy is None:
+        return redirect(url_for('decks.deck_edit', deck_id=deck_id))
+    return redirect(url_for('decks.deck_edit', deck_id=copy.id))
+
+
+@bp.route('/<int:deck_id>/detach', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_detach(deck_id):
+    _own_deck_action(deck_id, detach_deck, 'deck_detach', lambda _r: _('The deck is no longer linked to its source.'))
+    return redirect(url_for('decks.deck_edit', deck_id=deck_id))
+
+
+@bp.route('/<int:deck_id>/delete', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_delete(deck_id):
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    # The owner confirms by typing the deck's name.
+    if (request.form.get('confirm_name') or '').strip() != deck.name:
+        flash(_('The name did not match. The deck was not deleted.'))
+        return redirect(url_for('decks.deck_edit', deck_id=deck_id))
+    name = deck.name
+    try:
+        delete_deck(deck, current_user)
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+        return redirect(url_for('decks.deck_edit', deck_id=deck_id))
+    write_audit_log('deck_delete', 'Deck', deck_id, f'Deleted deck: {name}')
+    db.session.commit()
+    flash(_('Deck "%(name)s" was deleted.', name=name))
+    return redirect(url_for('main.user', identifier=current_user.player_id))
 
 @bp.route('/<int:deck_id>/image', methods=['GET'], strict_slashes=False)
 @login_required
@@ -206,6 +302,7 @@ def set_commander_image(deck_id):
 @login_required
 def version_history(deck_id):
     deck = db.get_or_404(models.Deck, deck_id)
+    _require_card_access(deck)
 
     # Get all version history entries for this deck, ordered by timestamp descending
     history = db.session.scalars(
@@ -243,6 +340,7 @@ def deck_show(deck_id):
     deckname = deck.name
     user = db.session.execute(sa.select(models.User).where(models.User.username == current_user.username)).scalar_one()
     is_owner = (deck.player_id == user.player_id)
+    cards_visible = can_view_cards(deck, current_user)
 
     # Shared/community "precon" decks (owner == DECK_OWNER_OVERRIDE_PLAYER_ID) are
     # played by many different people, so their stats count EVERY game the deck
@@ -398,12 +496,14 @@ def deck_show(deck_id):
         'decks/show.html',
         deck_id=deck.id,
         deckname=deck.name,
-        deck_tags=list(deck_tags),
+        deck_tags=list(deck_tags) if cards_visible else [],
+        cards_visible=cards_visible,
+        private_badge=(deck.visibility == models.VISIBILITY_PRIVATE and cards_visible and not is_owner),
         deck_version=f"{deck.version}.{deck.patch}.{deck.change}",
         owner_name=deck.player_rel.name if deck.player_rel else "",
         color_identity=deck.color_identity,
         updated_on=format_date(deck.last_change) if deck.last_change else None,
-        decklist_url=deck.decklist or deck.decksite,
+        decklist_url=(deck.decklist or deck.decksite) if cards_visible else None,
         # Rating is only shown once the deck has >= 5 counted games (else unrated).
         elo=(round(deck.elo_rating) if deck.elo_rating is not None and (deck.elo_games or 0) >= 5 else None),
         elo_rd=(round(deck.elo_rd) if deck.elo_rd is not None else None),
@@ -615,6 +715,12 @@ def calculate_elo():
 # JSON (app/services/deck_view_service.py) and deck_view.js groups, sorts,
 # filters and renders them as stacks, a table or a compact list.
 
+def _require_card_access(deck):
+    """403 unless the viewer may see the deck's card list (privacy rule, spec S6a)."""
+    if not can_view_cards(deck, current_user):
+        abort(403)
+
+
 def _viewer_player_id():
     return getattr(current_user, 'player_id', None) if current_user.is_authenticated else None
 
@@ -627,6 +733,7 @@ def deck_overview(deck_id):
     from app.services.view_settings import load_settings
 
     deck = db.get_or_404(models.Deck, deck_id)
+    _require_card_access(deck)
     viewer_player_id = _viewer_player_id()
     is_owner = viewer_player_id is not None and viewer_player_id == deck.player_id
 
@@ -694,6 +801,7 @@ def deck_entries(deck_id):
     from app.services.deck_view_service import build_deck_entries, price_summary
 
     deck = db.get_or_404(models.Deck, deck_id)
+    _require_card_access(deck)
     entries = build_deck_entries(deck, _viewer_player_id())
     return jsonify({'ok': True, 'entries': entries, 'prices': price_summary(entries)})
 
@@ -816,6 +924,8 @@ def _front_image(card):
 @login_required
 def card_printings(deck_id, card_id):
     from flask import jsonify
+
+    _require_card_access(db.get_or_404(models.Deck, deck_id))
 
     card = db.session.get(models.Card, card_id)
     if card is None:

@@ -1,10 +1,11 @@
 from flask import render_template
-from flask_login import login_required
+from flask_login import current_user, login_required
 from sqlalchemy import and_, or_
 
 from app import db
 from app.cards import bp
 from app.models import Deck, Player
+from app.services.deck_edit_service import visible_deck_ids_clause
 from app.services.stats_service import get_card_usage_counts
 
 # --- CSRF Audit (Requirement 16.1) ---
@@ -15,7 +16,7 @@ from app.services.stats_service import get_card_usage_counts
 @bp.route('/cardmeta', methods=['GET'])
 @login_required
 def card_meta():
-    cards = get_card_usage_counts()
+    cards = get_card_usage_counts(current_user)
 
     # Deck list for the sidebar: active decks with a loaded decklist
     # (Archidekt-, Moxfield- or ManaBox-sourced)
@@ -26,6 +27,7 @@ def card_meta():
             or_(Deck.decksite.contains('archidekt'), Deck.decksite.contains('moxfield'),
                 Deck.decksite.contains('manabox')),
             Deck.active == True,  # noqa: E712
+            visible_deck_ids_clause(current_user),
         ))
         .all()
     )

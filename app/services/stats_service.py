@@ -1,4 +1,4 @@
-﻿"""Stats service module for MagicWebStats.
+"""Stats service module for MagicWebStats.
 
 Provides functions for player listings, active deck queries, color identity
 resolution, participant averages, and deck performance statistics. Replaces
@@ -395,15 +395,20 @@ def compute_deck_performance(
     return result
 
 
-def get_card_usage_counts() -> list[dict[str, object]]:
+def get_card_usage_counts(viewer=None) -> list[dict[str, object]]:
     """Compute card usage counts across active Archidekt-, Moxfield- and ManaBox-sourced decks.
 
     Uses a single GROUP BY query instead of the O(n*m) nested Python loop
     in the original implementation.
 
+    When `viewer` is given, private decks the viewer may not see are left out
+    (privacy rule, spec S6a).
+
     Returns:
         List of dicts: [{'name': str, 'count': int}, ...] sorted by count descending.
     """
+    from app.services.deck_edit_service import visible_deck_ids_clause
+    visible = visible_deck_ids_clause(viewer) if viewer is not None else sa.true()
     active_deck_ids = (
         sa.select(Deck.id)
         .where(
@@ -413,6 +418,7 @@ def get_card_usage_counts() -> list[dict[str, object]]:
                 Deck.decksite.contains('manabox'),
             ),
             Deck.active == True,  # noqa: E712
+            visible,
         )
         .scalar_subquery()
     )
