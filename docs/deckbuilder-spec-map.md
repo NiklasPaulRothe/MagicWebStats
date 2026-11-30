@@ -64,9 +64,10 @@ S13 later                             (playtester, collaborators, trade lists)
 | S5a `deck-model-v2` (names, snapshots, visibility) | done | done | done | done: deck names unique per player (005), commander, partner and color identity stored per game row and used by game statistics (006; deck name stays live), deck visibility field `site`/`private`, owner-editable (007; enforcement in S6). Migrations applied locally, LOSS 0 |
 | S5b `deck-model-v2` (boards) | done | done | done | done: `deck_boards` (Mainboard, Commander, Companion, Sideboard, Maybeboard per deck, plus custom boards), every card line on a board, `in_deck` kept and always equal to the board's "counts toward deck"; importers now import the sideboard and Moxfield attractions, stickers and tokens. Migration 008 dry-run on a copy, then applied locally (see README) |
 | S5c `deck-model-v2` (history, versions) | done | done | done | done: `deck_events` log (imports with their card diff, printing changes, collection marks, and every audited deck action), versions store the card list and the author, the versions page shows the card changes against the previous version and a "Recent changes" list; old versions show "No card list recorded". "Currently played" version stays in S11. Migration 009 applied locally, LOSS 0 |
-| S6 to S13 | open | open | open | open |
+| S6a `deck-editing` (deck lifecycle, privacy) | done | done | done | done: create a deck on the site, edit status/format/notes/visibility, delete only without games (never with games), clone (marks not copied), detach from source, owner-only writes, privacy rule (private deck hides card list; admins see it with a badge; card usage counts skip other users' private decks). Cover image (task 7) still open. Migration 010 applied locally, LOSS 0 |
+| S6b, S6c, S7 to S13 | open | open | open | open |
 
-Next: S6. Before going live, the owner applies migrations 001 to 009 in order (see `scripts/migrations/deckbuilder/README.md`).
+Next: S6a cover image, then S6b (boards). Before going live, the owner applies migrations 001 to 010 in order (see `scripts/migrations/deckbuilder/README.md`).
 
 ## Work not tied to one spec
 
