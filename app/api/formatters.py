@@ -112,6 +112,8 @@ def _deck_card_fields(r: dict, deck_id) -> dict:
     return {
         "id": deck_id,
         "image_uri": r.get("image_uri"),
+        # Current deck Elo, rounded like the deck page; null while unrated.
+        "elo": round(r["elo"]) if r.get("elo") is not None else None,
         "avg_win_turns": r.get("avg_win_turns"),
         "win_turns_count": r.get("win_turns_count") or 0,
         "last_played_iso": lp.isoformat() if lp is not None and hasattr(lp, "isoformat") else None,

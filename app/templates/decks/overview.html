@@ -88,7 +88,7 @@
             <span class="edit-deck-error">{{ error }}</span>
             {% endfor %}
             <label class="edit-deck-label">{{ edit_form.decklist.label.text }}
-                {{ edit_form.decklist(class="edit-deck-input", placeholder="{{ _('Archidekt / Moxfield URL (optional)') }}") }}
+                {{ edit_form.decklist(class="edit-deck-input", placeholder=_('Archidekt / Moxfield / ManaBox URL (optional)')) }}
             </label>
             <div class="edit-deck-actions">
                 {{ edit_form.submit(class="btn btn-primary") }}
@@ -101,7 +101,7 @@
             {% if deck_has_source %}
             <button type="button" class="btn" id="reload-deck-btn" data-deck-id="{{ deck_id }}">{{ _('Reload deck from link') }}</button>
             <p class="edit-deck-hint" id="reload-deck-note">
-                {{ _('Re-imports the card list from the deck\'s Archidekt/Moxfield link (the same as the nightly refresh). Your in-deck / proxy marks are kept where the card is still in the list.') }}
+                {{ _('Re-imports the card list from the deck\'s Archidekt/Moxfield/ManaBox link (the same as the nightly refresh). Your in-deck / proxy marks are kept where the card is still in the list.') }}
             </p>
             {% else %}
             <p class="edit-deck-hint">{{ _('This deck has no source link to reload from.') }}</p>

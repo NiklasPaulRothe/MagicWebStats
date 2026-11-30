@@ -147,6 +147,15 @@
             <div><dt>{{ _('Avg win turn') }}</dt><dd data-perf="avg_turns">{{ deck_stats.avg_turns }}</dd></div>
             <div><dt>{{ _('Median') }}</dt><dd data-perf="median_turns">{{ deck_stats.median_turns }}</dd></div>
             <div><dt>{{ _('Range') }}</dt><dd data-perf="range">{{ deck_stats.min_turns }} – {{ deck_stats.max_turns }}</dd></div>
+            {# Averages over the games where removal was entered; not affected by the range chips. #}
+            <div title="{{ ngettext('Average over the %(num)s game where removal played was tracked', 'Average over the %(num)s games where removal played was tracked', removal_stats.played.n) }}">
+                <dt>{{ _('Removal played') }}</dt>
+                <dd>{% if removal_stats.played.avg is not none %}{{ removal_stats.played.avg }} <small class="dd-kpi__sub">{{ ngettext('%(num)s game', '%(num)s games', removal_stats.played.n) }}</small>{% else %}–{% endif %}</dd>
+            </div>
+            <div title="{{ ngettext('Average over the %(num)s game where removal targeted at the deck was tracked', 'Average over the %(num)s games where removal targeted at the deck was tracked', removal_stats.targeted.n) }}">
+                <dt>{{ _('Targeted by removal') }}</dt>
+                <dd>{% if removal_stats.targeted.avg is not none %}{{ removal_stats.targeted.avg }} <small class="dd-kpi__sub">{{ ngettext('%(num)s game', '%(num)s games', removal_stats.targeted.n) }}</small>{% else %}–{% endif %}</dd>
+            </div>
         </dl>
 
         {% if has_filters %}

@@ -52,6 +52,7 @@
         name:          [(d) => (d.name || '').toLowerCase(), 'asc'],
         winrate:       [(d) => d.winrate_pct, 'desc'],
         avg_win_turns: [avgTurn, 'asc'],
+        elo:           [(d) => d.elo, 'desc'],   // unrated (null) decks sort last
     };
 
     function sortDecks(list, key) {
@@ -121,13 +122,22 @@
                           <input type="hidden" name="csrf_token" value="${esc(csrfToken)}">
                           <input type="hidden" name="player_name" value="${esc(playerName)}">
                           <input type="hidden" name="return_to" value="mydeckstats">
-                          <button type="submit" class="mds-reactivate">Reactivate</button>
+                          <button type="submit" class="mds-reactivate">${esc(t('Reactivate'))}</button>
                       </form>`;
         }
 
+        const elo = d.elo == null
+            ? `<span class="mds-elo mds-elo--unrated" title="${esc(t('Unrated: fewer than 5 counted games'))}">
+                   <span class="mds-elo__label">${esc(t('Elo'))}</span><span class="mds-elo__value">${dash}</span></span>`
+            : `<span class="mds-elo" title="${esc(t('Current deck Elo'))}">
+                   <span class="mds-elo__label">${esc(t('Elo'))}</span><span class="mds-elo__value">${esc(d.elo)}</span></span>`;
+
         return `
         <article class="mds-card${view === 'archived' ? ' mds-card--archived' : ''}">
-            <img class="mds-card__art" src="${esc(d.image_uri || DEFAULT_IMG)}" alt="" loading="lazy">
+            <div class="mds-card__side">
+                ${elo}
+                <img class="mds-card__art" src="${esc(d.image_uri || DEFAULT_IMG)}" alt="" loading="lazy">
+            </div>
             <div class="mds-card__head">
                 <h2 class="mds-card__name"><a class="mds-card__link" href="${url}">${esc(d.name)}</a></h2>
                 ${commander}

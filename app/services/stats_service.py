@@ -87,6 +87,36 @@ def get_color_identities() -> list[dict]:
     return result
 
 
+def compute_deck_removal_stats(participants: list[Participant]) -> dict[str, dict]:
+    """Average removal played / targeted by removal for a deck's games.
+
+    Removal is tracked irregularly, so only participant rows where the value
+    was entered (not NULL) count. A recorded 0 counts as a tracked game.
+    Played and targeted are averaged separately, each with its own sample size.
+
+    Pure computation, no DB queries. Pass every participant row of the deck:
+    for a shared (precon) deck that is every pilot.
+
+    Returns:
+        ``{'played': {'avg': float | None, 'n': int},
+           'targeted': {'avg': float | None, 'n': int}}``
+        ``avg`` is rounded to one decimal and None when no game is tracked.
+    """
+    def summarize(values: list[int]) -> dict:
+        if not values:
+            return {'avg': None, 'n': 0}
+        return {'avg': round(sum(values) / len(values), 1), 'n': len(values)}
+
+    return {
+        'played': summarize(
+            [p.removal_played for p in participants if p.removal_played is not None]
+        ),
+        'targeted': summarize(
+            [p.targeted_by_removal for p in participants if p.targeted_by_removal is not None]
+        ),
+    }
+
+
 def compute_participant_averages(
     deck: Deck,
     participants: list[Participant],
@@ -366,7 +396,7 @@ def compute_deck_performance(
 
 
 def get_card_usage_counts() -> list[dict[str, object]]:
-    """Compute card usage counts across active Archidekt- and Moxfield-sourced decks.
+    """Compute card usage counts across active Archidekt-, Moxfield- and ManaBox-sourced decks.
 
     Uses a single GROUP BY query instead of the O(n*m) nested Python loop
     in the original implementation.
@@ -380,6 +410,7 @@ def get_card_usage_counts() -> list[dict[str, object]]:
             sa.or_(
                 Deck.decksite.contains('archidekt'),
                 Deck.decksite.contains('moxfield'),
+                Deck.decksite.contains('manabox'),
             ),
             Deck.active == True,  # noqa: E712
         )
@@ -772,7 +803,8 @@ def get_deck_highlights(player_id: int, min_games_best: int = 5) -> dict:
         ``min_games_best`` games (ties broken by more games, then deck name).
         This threshold avoids rewarding a 100%-on-one-game deck (Req 5.2).
 
-    Both highlights are drawn from the player's non-cEDH games (Req 5.4). The
+    Both highlights are drawn from the player's non-cEDH games (Req 5.4) and
+    only consider active decks; archived decks are excluded. The
     aggregation is a single grouped query joined to ``Deck`` (no N+1), mirroring
     the pattern used by ``get_head_to_head``.
 
@@ -807,6 +839,7 @@ def get_deck_highlights(player_id: int, min_games_best: int = 5) -> dict:
         .join(Deck, Deck.id == Participant.deck_id)
         .where(Participant.player_id == player_id)
         .where(Game.cedh != True)  # noqa: E712
+        .where(Deck.active == True)  # noqa: E712  archived decks are excluded
         .group_by(Deck.id, Deck.name, Deck.commander)
     )
     rows = db.session.execute(stmt).all()

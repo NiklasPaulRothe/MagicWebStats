@@ -165,6 +165,7 @@ class UserDeckResult(TypedDict):
     win_turns_count: int
     decklist: Optional[str]
     image_uri: Optional[str]
+    elo: Optional[float]  # None while the deck is unrated
     color_imgs: list[str]
     tags: list[str]
 
@@ -182,6 +183,7 @@ class UserDeckArchiveResult(TypedDict):
     win_turns_count: int
     decklist: Optional[str]
     image_uri: Optional[str]
+    elo: Optional[float]  # None while the deck is unrated
     color_imgs: list[str]
     tags: list[str]
 
@@ -286,6 +288,7 @@ def get_user_decks_archive(session: Session, player_id: int) -> list[UserDeckArc
             win_turns_count.label("win_turns_count"),
             Deck.decklist,
             Deck.image_uri,
+            Deck.elo_rating.label("elo"),
         )
         .where(Deck.player_id == player_id)
         .where(Deck.active == False)  # noqa: E712
@@ -322,6 +325,7 @@ def get_user_decks_archive(session: Session, player_id: int) -> list[UserDeckArc
                 win_turns_count=row.win_turns_count or 0,
                 decklist=row.decklist,
                 image_uri=row.image_uri,
+                elo=float(row.elo) if row.elo is not None else None,
                 color_imgs=color_imgs,
                 tags=_get_tags_for_deck(session, row.id),
             )
@@ -890,6 +894,7 @@ def get_user_decks(session: Session, player_id: int) -> list[UserDeckResult]:
             win_turns_count.label("win_turns_count"),
             Deck.decklist,
             Deck.image_uri,
+            Deck.elo_rating.label("elo"),
         )
         .where(Deck.player_id == player_id)
         .where(Deck.active == True)  # noqa: E712
@@ -918,6 +923,7 @@ def get_user_decks(session: Session, player_id: int) -> list[UserDeckResult]:
                 win_turns_count=row.win_turns_count or 0,
                 decklist=row.decklist,
                 image_uri=row.image_uri,
+                elo=float(row.elo) if row.elo is not None else None,
                 color_imgs=color_imgs,
                 tags=tags,
             )

@@ -45,6 +45,17 @@ def test_all_templates_compile(app):
         env.get_template(name)
 
 
+def test_no_nested_template_expressions():
+    """`{{ ... "{{ _('x') }}" ... }}` renders the inner braces literally."""
+    nested = re.compile(r'\{\{[^}]*\{\{')
+    problems = []
+    for path in (i18n_scan.APP / 'templates').rglob('*.html'):
+        for no, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+            if nested.search(line):
+                problems.append(f'{path.relative_to(ROOT).as_posix()}:{no}: {line.strip()[:120]}')
+    assert not problems, 'Nested {{ }}:\n' + '\n'.join(problems)
+
+
 def test_no_german_text_left():
     problems = _unallowed(i18n_scan.find_german(), 'german')
     assert not problems, 'German text found:\n' + '\n'.join(problems)

@@ -20,7 +20,11 @@ from app.services.deck_service import (
     build_game_history,
 )
 from app.services.elo_service import recalculate_all_elo, DECK_OWNER_OVERRIDE_PLAYER_ID
-from app.services.stats_service import compute_participant_averages, compute_deck_performance
+from app.services.stats_service import (
+    compute_participant_averages,
+    compute_deck_performance,
+    compute_deck_removal_stats,
+)
 from app.i18n import _, N_
 from app.formatting import format_date
 
@@ -310,6 +314,10 @@ def deck_show(deck_id):
         sa.select(models.Achievement).where(models.Achievement.deck_id == deck.id)
     ).all()
 
+    # Removal averages over the games where removal was tracked. `participants`
+    # already holds every pilot's row for a shared (precon) deck.
+    removal_stats = compute_deck_removal_stats(participants)
+
     # === Participant field averages (strictly for Player 1 and User ID 1) ===
     show_private_avgs = (deck.player_id == 1 and getattr(current_user, "id", None) == 1)
     participant_avgs = {}
@@ -384,6 +392,7 @@ def deck_show(deck_id):
         is_owner=is_owner,
         is_shared_deck=is_shared_deck,
         pilot_summary=pilot_summary,
+        removal_stats=removal_stats,
         achievements=achievements,
         show_private_avgs=show_private_avgs,
         participant_avgs=participant_avgs,
@@ -640,14 +649,29 @@ _TYPE_PRIORITY = [
 ]
 
 
-def _classify_type(type_line):
+def _has_fuse(card):
+    """True if the card is a split card with the Fuse keyword."""
+    if card is None:
+        return False
+    texts = [card.oracle_text] + [f.oracle_text for f in card.faces]
+    return any(t and 'fuse' in t.lower() for t in texts)
+
+
+def _classify_type(type_line, fuse=False):
     """Map a Scryfall type_line to one group label using the type hierarchy.
 
     When a card has multiple types, the highest-priority type wins
     (Creature > Land > Planeswalker > Artifact > Enchantment, then
     Battle/Sorcery/Instant).
+
+    For a multi-faced card ("Front // Back": transforming/modal double-faced
+    cards, adventures, omens, other split cards) only the front face is
+    considered, so e.g. Westvale Abbey is a Land, not a Creature. Fuse cards
+    are the exception: both halves can be cast together, so both count.
     """
     tl = (type_line or '')
+    if not fuse and '//' in tl:
+        tl = tl.split('//', 1)[0]
     for keyword, label in _TYPE_PRIORITY:
         if keyword in tl:
             return label
@@ -831,7 +855,7 @@ def deck_overview(deck_id):
         all_entries.append(entry)
 
         # By-type grouping.
-        type_label = _COMMANDER_GROUP if is_commander else _classify_type(type_line)
+        type_label = _COMMANDER_GROUP if is_commander else _classify_type(type_line, _has_fuse(card))
         type_groups[type_label].append(entry)
 
         # By-category grouping (main category only for now; falls back when a
@@ -1220,7 +1244,7 @@ def collection_board_fragment(deck_id):
 @login_required
 def reload_deck(deck_id):
     from app.third_party_data.deckbuilder import (
-        load_cards_from_archidekt, load_cards_from_moxfield,
+        load_cards_from_archidekt, load_cards_from_manabox, load_cards_from_moxfield,
     )
 
     deck = db.get_or_404(models.Deck, deck_id)
@@ -1255,6 +1279,8 @@ def reload_deck(deck_id):
             load_cards_from_archidekt(deck.archidekt_id.strip(), deck.id)
         elif 'moxfield' in deck.decksite:
             load_cards_from_moxfield(deck.archidekt_id.strip(), deck.id)
+        elif 'manabox' in deck.decksite:
+            load_cards_from_manabox(deck.archidekt_id.strip(), deck.id)
         else:
             return jsonify({
                 'ok': False,

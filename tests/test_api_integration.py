@@ -471,7 +471,7 @@ class TestUserDecksEndpoint:
             "last_played", "wins", "winrate_pct",
             "decklist", "color_imgs", "tags",
             # My Deck Stats card fields
-            "id", "image_uri", "avg_win_turns", "win_turns_count", "last_played_iso",
+            "id", "image_uri", "elo", "avg_win_turns", "win_turns_count", "last_played_iso",
         }
         assert set(formatted.keys()) == expected_keys
 
@@ -569,7 +569,7 @@ class TestUserDecksArchiveEndpoint:
             "id", "name", "commander", "color_imgs",
             "games", "wins", "winrate_pct", "decklist",
             # My Deck Stats card fields (same shape as the active-deck cards)
-            "tags", "image_uri", "avg_win_turns", "win_turns_count", "last_played_iso",
+            "tags", "image_uri", "elo", "avg_win_turns", "win_turns_count", "last_played_iso",
         }
         assert set(formatted.keys()) == expected_keys
 

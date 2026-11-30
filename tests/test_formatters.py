@@ -193,6 +193,7 @@ class TestFormatUserDeckArchive:
             # Card fields default to null/0/[] when the result omits them.
             "tags": [],
             "image_uri": None,
+            "elo": None,
             "avg_win_turns": None,
             "win_turns_count": 0,
             "last_played_iso": None,
