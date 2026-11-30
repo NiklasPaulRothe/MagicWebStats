@@ -23,10 +23,15 @@ Several pods are suggested at once, under two rules:
 * every two pods differ in at least ``min_seat_diff`` seats (default 2), i.e.
   at least two players bring a different deck.
 
-Among all sets that satisfy the rules, the best set is the one with, in this
-order: the requested number of pods, the most pods inside ``target_spread``
-(so out-of-range pods only appear when no valid set has more in-range ones),
-the smallest total cost. This is an exact search, not a greedy pick.
+The rules may be broken for pods inside ``target_spread``, never for pods
+outside it: an out-of-range pod is only added if it breaks no rule. The best
+set is the one with, in this order: the requested number of pods, the most
+pods inside ``target_spread``, the fewest rule breaks, the smallest total
+cost. So the rules hold whenever that costs no in-range pod, and are broken
+only to keep an out-of-range pod out. Every deck use beyond
+``max_deck_uses`` and every pair of pods differing in fewer than
+``min_seat_diff`` seats counts as one break. This is an exact search, not a
+greedy pick.
 
 Power preference
 ----------------
@@ -120,62 +125,129 @@ def _pod_cost(decks: tuple[DeckOption, ...], balance: float, preference: str) ->
 
 
 def _best_set(cands, k, in_range, exempt, max_deck_uses, need):
-    """Exact search for the best ``k`` compatible candidates.
+    """Exact search for the best set of ``k`` candidates.
 
     ``cands`` is sorted by (out_of_range, cost, stdev, ids), so the first
-    ``in_range`` of them are inside the target spread. A set's score is
-    (pods in range, -total cost). Returns ``(indices, complete)`` where
-    ``complete`` is False only if the node budget ran out. ``indices`` is None
-    when no valid set of size ``k`` exists (or none was found in budget).
+    ``in_range`` of them are inside the target spread. The variety rules are
+    soft for in-range candidates and hard for the others: a set's score is
+    (pods in range, -rule breaks, -total cost), so a rule is broken only when
+    that keeps an out-of-range pod out of the set. Breaks are counted as in
+    the module docstring. Out-of-range candidates are tried after every
+    in-range one, so "adds no break" covers all their pairs and deck uses.
+
+    Returns ``(indices, complete)`` where ``complete`` is False only if the
+    node budget ran out. ``indices`` is None when no set of size ``k`` exists
+    (or none was found in budget).
     """
-    costs = [c[0][1] for c in cands]
-    ids = [c[0][3] for c in cands]
-    n = len(cands)
+    # With at least k in-range candidates the best set lies entirely in range
+    # (rules may be broken for in-range pods), so only those need searching.
+    n = in_range if in_range >= k else len(cands)
+    costs = [c[0][1] for c in cands[:n]]
+    ids = [c[0][3] for c in cands[:n]]
     # Smallest cost from i onward: a lower bound for any remaining pick. Costs
     # restart at the in-range/out-of-range boundary, hence a running minimum.
     suffix_min = costs[:] + [math.inf]
     for i in range(n - 2, -1, -1):
         suffix_min[i] = min(costs[i], suffix_min[i + 1])
+    # Decks per seat, for seats whose player can rotate (exempt decks never
+    # count against max_deck_uses).
+    seat_decks = []
+    for s in range(len(ids[0]) if n else 0):
+        decks = {t[s] for t in ids}
+        if not decks & exempt:
+            seat_decks.append(decks)
     uses: Counter[int] = Counter()
     chosen: list[int] = []
     best: list = [None, None]  # [score, indices]
     nodes = [0]
 
+    def min_breaks(r: int) -> int:
+        """Lower bound on the deck-use breaks that ``r`` more pods must add.
+
+        Every pod uses one deck per seat; a seat's decks have
+        ``sum(max_deck_uses - uses)`` uses left, and every pod beyond that
+        overuses a deck.
+        """
+        lb = 0
+        for decks in seat_decks:
+            left = sum(max_deck_uses - uses[d] for d in decks if uses[d] < max_deck_uses)
+            if r > left:
+                lb += r - left
+        return lb
+
     def compatible(i: int) -> bool:
+        """True if candidate ``i`` adds no rule break (stops at the first)."""
         if any(uses[d] >= max_deck_uses for d in ids[i] if d not in exempt):
             return False
         for j in chosen:
-            diff = sum(1 for a, b in zip(ids[i], ids[j]) if a != b)
-            if diff < need:
+            if sum(1 for a, c in zip(ids[i], ids[j]) if a != c) < need:
                 return False
         return True
 
-    def rec(start: int, inr: int, cost: float) -> None:
+    def breaks(i: int) -> int:
+        """Rule breaks added by putting candidate ``i`` into the set."""
+        b = sum(1 for d in ids[i] if d not in exempt and uses[d] >= max_deck_uses)
+        for j in chosen:
+            if sum(1 for a, c in zip(ids[i], ids[j]) if a != c) < need:
+                b += 1
+        return b
+
+    def rec(start: int, inr: int, brk: int, cost: float, limit: int) -> None:
+        """Best (pods in range, -cost) set with at most ``limit`` breaks."""
         r = k - len(chosen)
         if r == 0:
             score = (inr, -cost)
             if best[0] is None or score > best[0]:
                 best[0], best[1] = score, list(chosen)
             return
+        if brk + min_breaks(r) > limit:
+            return
         for i in range(start, n - r + 1):
-            # Both parts of the bound only get worse as i grows, so the first
-            # failure ends the loop.
+            # The in-range and cost parts of the bound only get worse as i
+            # grows, so the first failure ends the loop.
             ub = (inr + min(r, max(0, in_range - i)), -(cost + r * suffix_min[i]))
             if best[0] is not None and ub <= best[0]:
                 break
             nodes[0] += 1
             if nodes[0] > _NODE_BUDGET:
                 return
-            if not compatible(i):
-                continue
+            if i >= in_range or brk == limit:
+                # Out-of-range pods never break a rule; at the limit no
+                # in-range pod may either.
+                if not compatible(i):
+                    continue
+                b = 0
+            else:
+                b = breaks(i)
+                if brk + b > limit:
+                    continue
             chosen.append(i)
             uses.update(d for d in ids[i] if d not in exempt)
-            rec(i + 1, inr + (1 if i < in_range else 0), cost + costs[i])
+            rec(i + 1, inr + (1 if i < in_range else 0), brk + b, cost + costs[i], limit)
             uses.subtract(d for d in ids[i] if d not in exempt)
             chosen.pop()
 
-    rec(0, 0, 0.0)
-    return best[1], nodes[0] <= _NODE_BUDGET
+    # Allow 0, 1, 2, ... breaks. Limit 0 is the strict search. The in-range
+    # count can only grow with the limit; the first limit that reaches a new
+    # count has the fewest breaks for it, and within that limit the search
+    # picks the cheapest set. Stop once every slot that can be in range is.
+    in_range_cap = min(k, in_range)
+    max_breaks = k * len(ids[0]) + k * (k - 1) // 2 if n else 0
+    result = None
+    for limit in range(max_breaks + 1):
+        best[0], best[1] = None, None
+        rec(0, 0, 0, 0.0, limit)
+        if best[1] is not None and (result is None or best[0][0] > result[0][0]):
+            result = (best[0], best[1])
+        if (result is not None and result[0][0] >= in_range_cap) or nodes[0] > _NODE_BUDGET:
+            break
+        if limit == 0 and in_range == 0:
+            break  # nothing to gain: breaks are only allowed for in-range pods
+    if result is None and in_range >= k:
+        # Out of budget before any set was found. Enough pods are in range,
+        # so take the cheapest k of them rather than returning fewer pods.
+        return list(range(k)), False
+    return (result[1] if result else None), nodes[0] <= _NODE_BUDGET
 
 
 def balance_pod(
@@ -191,10 +263,11 @@ def balance_pod(
     ``decks_by_player`` maps each of 3-5 players to the decks that player may
     bring. Insertion order of the dict is kept in the result.
 
-    The returned pods obey the two rules in the module docstring and form the
-    best valid set: ``top_n`` pods if any valid set that large exists, with as
-    many pods as possible within ``target_spread`` (``None`` means no target),
-    and the smallest total cost. The result is sorted best first.
+    The returned pods form the best set as described in the module docstring:
+    ``top_n`` pods if such a set exists, as many of them within
+    ``target_spread`` as possible (``None`` means no target), then the fewest
+    breaks of the two variety rules (allowed for in-range pods only), then the
+    smallest total cost. The result is sorted best first.
 
     ``preference`` sets the cost of an in-range pod (see ``_pod_cost``):
     ``"balanced"`` uses the balance score (spread + largest neighbour gap),
@@ -205,7 +278,8 @@ def balance_pod(
     A player with only one eligible deck cannot rotate, so that player is
     exempt from ``max_deck_uses`` and does not count as a seat that can differ.
     ``min_seat_diff`` is lowered to the number of players who can rotate.
-    Fewer than ``top_n`` pods are returned if the rules allow no more.
+    Fewer than ``top_n`` pods are returned if no larger set exists, i.e. the
+    in-range pods run out and the rules allow no more out-of-range ones.
 
     Raises ``PodBalancerError`` for fewer than 3 or more than 5 players,
     ``top_n < 1``, a player without any deck, or invalid limits.
@@ -269,9 +343,9 @@ def balance_pod(
         _, _, chosen, _ = best_pods(limit)
         # Candidates outside the window rank behind every candidate inside it.
         # If the window holds an out-of-range pod, every in-range pod is in the
-        # window, so the in-range count is already optimal. Only the tie-break
-        # on total cost is limited to the window. Widen when the rules left
-        # too few pods.
+        # window, so the in-range count is already optimal. Only the
+        # tie-breaks (rule breaks, total cost) are limited to the window.
+        # Widen when the rules left too few pods.
         if len(chosen) >= top_n or limit >= total or limit >= _MAX_WINDOW:
             break
         limit = min(limit * 4, _MAX_WINDOW)
