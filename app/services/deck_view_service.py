@@ -1,0 +1,183 @@
+"""Card data for the deck overview (spec S4a).
+
+`build_deck_entries` returns one plain dict per deck line (``deck_component``
+with ``in_deck = true``). The page embeds the list as JSON and the browser
+groups, sorts and filters it, so everything a view needs is in each entry.
+
+All data is loaded in bulk: the number of database statements does not grow
+with the number of cards in the deck (Requirement 19.1).
+
+The type rules (front face only unless Fuse, commander first) live here so the
+grouping stays in Python and is tested once.
+"""
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Optional
+
+import sqlalchemy as sa
+from sqlalchemy.orm import selectinload
+
+from app import db
+from app.models import Card, DeckComponent
+
+COMMANDER_GROUP = 'Commander'
+OTHER_GROUP = 'Other'
+UNCATEGORIZED_GROUP = 'Uncategorized'
+
+# Display order of the type groups (after the commander group).
+TYPE_GROUP_ORDER = ['Artifact', 'Creature', 'Planeswalker', 'Battle', 'Enchantment',
+                    'Sorcery', 'Instant', 'Land']
+
+# Classification priority when a card has several types: the first match wins
+# (Creature > Land > Planeswalker > Battle > Artifact > Enchantment > Sorcery > Instant).
+TYPE_PRIORITY = ['Creature', 'Land', 'Planeswalker', 'Battle', 'Artifact', 'Enchantment',
+                 'Sorcery', 'Instant']
+
+COLOR_ORDER = 'WUBRG'
+
+# Which price column belongs to which finish (plan D8). Etched has its own price.
+FINISH_PRICE_COLUMN = {
+    'normal': 'price_eur',
+    'foil': 'price_eur_foil',
+    'etched': 'price_eur_etched',
+}
+
+
+def name_keys(name: Optional[str]) -> set[str]:
+    """Comparable keys for a card name: the full name and each face of "A // B"."""
+    if not name:
+        return set()
+    full = name.strip().lower()
+    keys = {full}
+    if '//' in full:
+        keys.update(part.strip() for part in full.split('//') if part.strip())
+    return keys
+
+
+def has_fuse(card: Optional[Card]) -> bool:
+    """True if the card is a split card with the Fuse keyword."""
+    if card is None:
+        return False
+    texts = [card.oracle_text] + [f.oracle_text for f in card.faces]
+    return any(t and 'fuse' in t.lower() for t in texts)
+
+
+def classify_type(type_line: Optional[str], fuse: bool = False) -> str:
+    """One type group for a type line; only the front face counts unless Fuse."""
+    tl = type_line or ''
+    if not fuse and '//' in tl:
+        tl = tl.split('//', 1)[0]
+    for keyword in TYPE_PRIORITY:
+        if keyword in tl:
+            return keyword
+    return OTHER_GROUP
+
+
+def display_price(card: Optional[Card], finish: Optional[str]) -> Optional[float]:
+    """Cardmarket EUR price for the finish (Normal, Foil, Etched), or None.
+
+    A missing price stays None; it is never treated as 0 (plan D8).
+    """
+    if card is None:
+        return None
+    column = FINISH_PRICE_COLUMN.get((finish or 'Normal').strip().lower())
+    if column is None:
+        return None
+    value = getattr(card, column, None)
+    if value is None:
+        return None
+    return float(Decimal(str(value)).quantize(Decimal('0.01')))
+
+
+def _colors(rows) -> str:
+    present = {r.color for r in rows}
+    return ''.join(c for c in COLOR_ORDER if c in present)
+
+
+def build_deck_entries(deck, viewer_player_id: Optional[int] = None) -> list[dict]:
+    """All in-deck lines of ``deck`` as JSON-ready dicts, sorted by name.
+
+    ``collection_status`` is filled for a viewer with a linked player and is
+    None otherwise.
+    """
+    components = db.session.scalars(
+        sa.select(DeckComponent)
+        .where(DeckComponent.deck_id == deck.id, DeckComponent.in_deck.is_(True))
+        .options(selectinload(DeckComponent.categories))
+    ).all()
+
+    card_ids = {c.card_id for c in components if c.card_id}
+    cards: dict[str, Card] = {}
+    if card_ids:
+        cards = {
+            c.id: c for c in db.session.scalars(
+                sa.select(Card)
+                .where(Card.id.in_(card_ids))
+                .options(selectinload(Card.faces), selectinload(Card.colors),
+                         selectinload(Card.color_identity))
+            ).all()
+        }
+
+    statuses: dict[int, dict] = {}
+    if viewer_player_id is not None and components:
+        from app.services.collection_service import compute_deck_collection_status
+        statuses = compute_deck_collection_status(viewer_player_id, deck.id)
+
+    commander_keys = name_keys(deck.commander) | name_keys(deck.partner)
+
+    entries = []
+    for comp in components:
+        card = cards.get(comp.card_id)
+        name = comp.name or (card.name if card else 'Unknown')
+        faces = sorted(card.faces, key=lambda f: f.face_index) if card else []
+        image = faces[0].image_uri if faces else None
+        image_back = faces[1].image_uri if len(faces) > 1 else None
+
+        keys = name_keys(name) | (name_keys(card.name) if card else set())
+        is_commander = bool(keys & commander_keys)
+        if is_commander and deck.image_uri:
+            image = deck.image_uri  # keep the art the owner chose for the deck
+
+        count = comp.count or 1
+        price_each = display_price(card, comp.physical_finish)
+        categories = [c.category for c in sorted(comp.categories, key=lambda c: c.position)]
+        info = statuses.get(comp.id) if viewer_player_id is not None else None
+
+        entries.append({
+            'component_id': comp.id,
+            'card_id': comp.card_id,
+            'oracle_id': card.oracle_id if card else None,
+            'name': name,
+            'count': count,
+            'image': image,
+            'image_back': image_back,
+            'mana_cost': (card.mana_cost if card else None) or (faces[0].mana_cost if faces else None),
+            'cmc': float(card.cmc) if card and card.cmc is not None else None,
+            'type_line': card.type_line if card else '',
+            'type_group': COMMANDER_GROUP if is_commander else classify_type(card.type_line if card else '', has_fuse(card)),
+            'colors': _colors(card.colors) if card else '',
+            'color_identity': _colors(card.color_identity) if card else '',
+            'rarity': card.rarity if card else None,
+            'set_code': card.set_code if card else None,
+            'set_name': card.set_name if card else None,
+            'finish': comp.physical_finish,
+            'language': comp.physical_language,
+            'price_each': price_each,
+            'price_total': round(price_each * count, 2) if price_each is not None else None,
+            'categories': categories,
+            'is_commander': is_commander,
+            'physical_status': comp.physical_status,
+            'collection_status': (info['status'] if info else 'not_owned') if viewer_player_id is not None else None,
+        })
+    entries.sort(key=lambda e: (e['name'].casefold(), e['component_id']))
+    return entries
+
+
+def price_summary(entries: list[dict]) -> dict:
+    """Total of all priced lines and the number of lines without a price."""
+    priced = [e['price_total'] for e in entries if e['price_total'] is not None]
+    return {
+        'total': round(sum(priced), 2),
+        'missing': sum(1 for e in entries if e['price_total'] is None),
+    }
