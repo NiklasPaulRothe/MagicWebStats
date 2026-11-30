@@ -97,18 +97,18 @@
 }
 
 /* The commander sits apart to the left of the deck, separated by extra space
-   and a divider so it reads as its own section. */
+   so it reads as its own section. */
 .stack-column-commander {
-    margin-right: clamp(12px, 2vw, 32px);
-    padding-right: clamp(12px, 2vw, 32px);
-    border-right: 1px solid rgba(244, 196, 48, 0.3);
+    margin-right: clamp(16px, 3vw, 48px);
 }
 
+/* Name and count on the left, group price pushed to the right. When the three
+   don't fit the column width, the price wraps below instead of spilling out. */
 .stack-heading {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 4px 8px;
     margin: 0 0 12px;
     padding-bottom: 6px;
     border-bottom: 1px solid rgba(244, 196, 48, 0.4);
@@ -1099,7 +1099,8 @@ textarea.edit-deck-input {
 .dv-highlight-note { color: #f4c430; margin: 0 0 10px; font-size: 0.9rem; }
 
 .dv-group-price {
-    margin-left: 8px;
+    margin-left: auto;
+    white-space: nowrap;
     color: #9aa0a6;
     font-size: 0.8rem;
     font-weight: 400;
