@@ -221,6 +221,8 @@ JS_MESSAGES = [
     N_('Cardmarket (%(finish)s): no price'),
     N_('Cardmarket (%(finish)s): %(price)s'),
     N_('%(count)s copies: %(total)s'),
+    N_('No rulings for this card.'),
+    N_('Show all %(num)s rulings'),
 ]
 
 

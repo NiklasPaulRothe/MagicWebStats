@@ -455,3 +455,28 @@ def test_overview_without_tokens_says_so(app, setup):
     body = _client(app, 1).get("/decks/overview/1").data.decode("utf-8")
     assert 'id="dv-tokens"' in body
     assert "This deck makes no tokens." in body
+
+
+def test_card_detail_has_rulings_and_oracle_tags(app, setup):
+    # S4a task 8 (Requirement 10.1, 10.2): rulings newest first with D.M.YYYY
+    # dates (undated last), oracle tags sorted, both shared across printings.
+    import datetime as dt
+    from app.models import OracleTag, Ruling
+    with app.app_context():
+        _db.session.add_all([
+            Ruling(oracle_id="SOL", source="wotc", published_at=dt.date(2004, 10, 4), comment="Old ruling."),
+            Ruling(oracle_id="SOL", source="wotc", published_at=dt.date(2021, 3, 9), comment="New ruling."),
+            Ruling(oracle_id="SOL", source="wotc", published_at=None, comment="Undated ruling."),
+            OracleTag(oracle_id="SOL", tag="ramp"),
+            OracleTag(oracle_id="SOL", tag="Mana rock"),
+        ])
+        _db.session.commit()
+    data = _client(app, 1).get("/decks/card/sol-b").get_json()
+    assert [r["text"] for r in data["rulings"]] == ["New ruling.", "Old ruling.", "Undated ruling."]
+    assert [r["date"] for r in data["rulings"]] == ["9.3.2021", "4.10.2004", None]
+    assert data["oracle_tags"] == ["Mana rock", "ramp"]
+
+
+def test_card_detail_without_rulings_or_tags(app, setup):
+    data = _client(app, 1).get("/decks/card/ring").get_json()
+    assert data["rulings"] == [] and data["oracle_tags"] == []

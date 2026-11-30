@@ -1267,3 +1267,32 @@ textarea.edit-deck-input {
 .dv-token-name { font-weight: 600; }
 .dv-token-pt { color: #f4c430; font-weight: 400; }
 .dv-token-type, .dv-token-sources { color: #9aa0a6; font-size: 0.82rem; }
+
+/* Card popup: oracle tags and the "show all" rulings button (S4a, Requirement 10). */
+.card-modal-tags { margin-top: 14px; }
+.card-modal-tags[hidden] { display: none; }
+.card-modal-tags-title {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    color: #f4c430;
+}
+.card-modal-tags-body { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-tag-chip {
+    background: #2a2a2a;
+    border: 1px solid rgba(244, 196, 48, 0.3);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 0.8rem;
+    color: #c9bfa0;
+}
+.card-rulings-more {
+    margin-top: 6px;
+    min-height: 40px;
+    background: none;
+    border: 1px solid rgba(244, 196, 48, 0.4);
+    border-radius: 6px;
+    color: #f4c430;
+    padding: 4px 12px;
+    cursor: pointer;
+}
+.card-modal-rulings-body li[hidden] { display: none; }

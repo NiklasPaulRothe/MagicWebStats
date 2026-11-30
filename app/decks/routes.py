@@ -743,6 +743,28 @@ def card_detail(card_id):
         for d in decks:
             d['same_printing'] = (d['card_id'] == card_id)
 
+    # Rulings (newest first, date as D.M.YYYY) and oracle tags, both by oracle_id
+    # so they cover every printing (spec S4a, Requirement 10.1 and 10.2).
+    from app.formatting import format_date
+    rulings = []
+    tags = []
+    if card.oracle_id:
+        ruling_rows = db.session.scalars(
+            sa.select(models.Ruling)
+            .where(models.Ruling.oracle_id == card.oracle_id)
+            .order_by(models.Ruling.published_at.desc().nulls_last(), models.Ruling.id)
+        ).all()
+        rulings = [
+            {'date': format_date(r.published_at) if r.published_at else None, 'text': r.comment}
+            for r in ruling_rows
+        ]
+        tags = sorted(
+            db.session.scalars(
+                sa.select(models.OracleTag.tag).where(models.OracleTag.oracle_id == card.oracle_id)
+            ).all(),
+            key=str.casefold,
+        )
+
     return jsonify({
         'ok': True,
         'id': card.id,
@@ -752,6 +774,8 @@ def card_detail(card_id):
         'oracle_text': card.oracle_text,
         'faces': faces,
         'decks': decks,
+        'rulings': rulings,
+        'oracle_tags': tags,
     })
 
 

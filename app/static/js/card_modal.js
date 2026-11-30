@@ -21,6 +21,10 @@
     var printingBack = document.getElementById('card-printing-back');
     var modalBody = document.getElementById('card-modal-body');
     var priceEl = document.getElementById('card-modal-price');
+    var tagsSection = document.getElementById('card-modal-tags');
+    var tagsBody = document.getElementById('card-modal-tags-body');
+    var rulingsBody = document.getElementById('card-modal-rulings-body');
+    var RULINGS_SHOWN = 3;
     var FINISH_NAME = { normal: t('Normal'), foil: t('Foil'), etched: t('Etched') };
 
     var lastFocused = null;
@@ -158,6 +162,60 @@
         decksBody.appendChild(list);
     }
 
+    // Oracle tags as chips; the section is hidden when the card has none.
+    function renderTags(tags) {
+        if (!tagsBody || !tagsSection) { return; }
+        clearText(tagsBody);
+        tags = tags || [];
+        tagsSection.hidden = tags.length === 0;
+        tags.forEach(function (tag) {
+            var chip = document.createElement('span');
+            chip.className = 'card-tag-chip';
+            chip.textContent = tag;
+            tagsBody.appendChild(chip);
+        });
+    }
+
+    // Rulings, newest first (the server sorts and formats the date). Only the
+    // first three are shown until "Show all" is pressed.
+    function renderRulings(rulings) {
+        if (!rulingsBody) { return; }
+        clearText(rulingsBody);
+        rulings = rulings || [];
+        if (rulings.length === 0) {
+            var none = document.createElement('p');
+            none.className = 'card-modal-rulings-empty';
+            none.textContent = t('No rulings for this card.');
+            rulingsBody.appendChild(none);
+            return;
+        }
+        var list = document.createElement('ul');
+        rulings.forEach(function (r, i) {
+            var li = document.createElement('li');
+            if (i >= RULINGS_SHOWN) { li.hidden = true; li.className = 'is-extra'; }
+            if (r.date) {
+                var d = document.createElement('span');
+                d.className = 'card-ruling-date';
+                d.textContent = r.date;
+                li.appendChild(d);
+            }
+            li.appendChild(document.createTextNode(r.text || ''));
+            list.appendChild(li);
+        });
+        rulingsBody.appendChild(list);
+        if (rulings.length > RULINGS_SHOWN) {
+            var more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'card-rulings-more';
+            more.textContent = t('Show all %(num)s rulings', { num: rulings.length });
+            more.addEventListener('click', function () {
+                list.querySelectorAll('li.is-extra').forEach(function (li) { li.hidden = false; });
+                more.remove();
+            });
+            rulingsBody.appendChild(more);
+        }
+    }
+
     function openModal() {
         lastFocused = document.activeElement;
         modal.hidden = false;
@@ -189,6 +247,8 @@
         typeEl.textContent = '';
         clearText(textEl);
         if (decksBody) { clearText(decksBody); }
+        if (rulingsBody) { clearText(rulingsBody); }
+        if (tagsSection) { tagsSection.hidden = true; }
         imageEl.src = '';
         imageEl.alt = '';
     }
@@ -226,6 +286,8 @@
 
         renderFaces(data.faces, data.oracle_text);
         renderDecks(data.decks);
+        renderTags(data.oracle_tags);
+        renderRulings(data.rulings);
         renderPrice();
 
         // The printing button only makes sense when we know the deck and the
