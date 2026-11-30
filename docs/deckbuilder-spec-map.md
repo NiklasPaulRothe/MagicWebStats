@@ -72,9 +72,12 @@ S13 later                             (playtester, collaborators, trade lists)
 | S7 `card-search` | done | done | done | done: search page (menu, Tools) and a panel on the card edit page; name, type, text, oracle tag, color and identity (including, exactly, at most), mana value, power, toughness, price, rarity, set, legality; tri-state printing filters (first printing, Universes Beyond from the stored flag, promo, Un-sets, oversized, full art, reprint, frame, border, finish); collection filters; deck filters off by default with warnings for cards outside the colors or not legal; one per card or every printing (owned first); 60 per page; presets for the user or one deck (deck default wins); add with the board choice remembered per session. Migration 013 applied locally, LOSS 0 |
 | S8 `import-export-sync` | done | done | done | done: the nightly reload of linked decks stays (owner answer Q6) and now keeps the collection marks; text import from paste or file (plain, Arena, MTGO, Moxfield, Archidekt forms, section headers) with a preview, add or replace, conflict choice per card, optional snapshot; seven exports (text, Arena, MTGO, Moxfield, Archidekt, CSV, Cardmarket) with set and number, marks and tags for the owner only; linked decks stay first class (owner answer Q1): "Check for changes" shows the difference before anything is saved, applying keeps collection marks; new decks from a link (linked or copied once) or a pasted list; the loaders are split into fetch (no database) and write. No migration |
 | S9 `deck-formats` | draft, Q1 to Q14 answered (`.kiro/specs/deck-formats/requirements.md`) | open | open | open |
-| S10 to S13 | open | open | open | open |
+| S9 `deck-formats` (built) | done | done | done | done: format rules as warnings for Commander, Pauper, Modern, Standard, Value Vintage (USD budget, community bans) and Canadian Highlander (points list fetched nightly); partner, background and companion rules; commander lock after the first game with "new deck with another commander" and a warning; migration 014 applied locally, LOSS 0. Commit `a7df51c`. Later: lock of format and colour identity after the first game; one-click fix for a commander board that differs from the deck's names |
+| S10a `collection-browse` | draft (`.kiro/specs/collection-browse/requirements.md`), questions Q1 to Q8 open | open | open | open |
+| S10b `collection-edit`, S10c `deck-availability` | open | open | open | open |
+| S11 to S13 | open | open | open | open |
 
-Next: S9 (deck formats), requirements are settled, design next. Later: lock of format and colour identity after the first game. Before going live, the owner applies migrations 001 to 013 in order (see `scripts/migrations/deckbuilder/README.md`).
+Next: S10a (collection browse), waiting for the answers to Q1 to Q8. Before going live, the owner applies migrations 001 to 014 in order (see `scripts/migrations/deckbuilder/README.md`).
 
 ## Work not tied to one spec
 
