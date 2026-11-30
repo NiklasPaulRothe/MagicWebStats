@@ -61,9 +61,12 @@ S13 later                             (playtester, collaborators, trade lists)
 | S3 `deck-routes-by-id` | done | done | done | done: deck pages and APIs by id (`/decks/<id>`, `/decks/<id>/edit`, `/decks/<id>/image`, `/decks/<id>/versions`, `/api/decks/<id>/...`), old name URLs redirect (302/307, 404 when the name is unknown or ambiguous), all links by id; owner checks added to achievement add and image routes; no database change |
 | S4a `deck-views-and-folders` (Part A, deck view) | done | done | done | done: page rendered in the browser from embedded JSON (stacks, table, compact list), group and two-key sort, in-deck filter, highlight by category, saved view settings per user and deck plus a personal default (migration 002, LOSS 0), hover preview and long press, Cardmarket prices by finish in header, groups, table, list and popup, tokens and emblems section, rulings and oracle tags in the popup, 40 px touch targets. Visual styling toward the mockups is deferred (owner, 30.11.2026) |
 | S4b `deck-views-and-folders` (Part B, My Decks) | done | done | done | done: folder rename and delete (content moves up, nothing deleted), deck list sort (name, last update, color identity, price, games, Elo) and filter (name, color identity, tag, pinned) with "search all folders", saved per user; pinned decks (first in their folder, strip at the root); select mode with bulk move, archive, add/remove tag, pin/unpin (all-or-nothing owner check); user tags that survive imports, imported tags of linked decks protected (migration 003); folder drag and drop and breadcrumb drops; keyboard navigation; folder summary with price and tokens. Migrations 003 and 004 applied locally, LOSS 0 |
-| S5 to S13 | open | open | open | open |
+| S5a `deck-model-v2` (names, snapshots, visibility) | done | done | done | done: deck names unique per player (005), commander, partner and color identity stored per game row and used by game statistics (006; deck name stays live), deck visibility field `site`/`private`, owner-editable (007; enforcement in S6). Migrations applied locally, LOSS 0 |
+| S5b `deck-model-v2` (boards) | open | open | open | open |
+| S5c `deck-model-v2` (history, versions) | open | open | open | open |
+| S6 to S13 | open | open | open | open |
 
-Next: S5 `deck-model-v2`. Before going live, the owner applies migrations 001 to 004 in order (see `scripts/migrations/deckbuilder/README.md`).
+Next: S5b (boards). Before going live, the owner applies migrations 001 to 007 in order (see `scripts/migrations/deckbuilder/README.md`).
 
 ## Work not tied to one spec
 
