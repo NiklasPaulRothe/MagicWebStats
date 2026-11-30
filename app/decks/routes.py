@@ -262,41 +262,62 @@ def deck_delete(deck_id):
     flash(_('Deck "%(name)s" was deleted.', name=name))
     return redirect(url_for('main.user', identifier=current_user.player_id))
 
+def _cover_card_names(deck):
+    """Names of the cards the cover may come from: the commander, the partner and every card line."""
+    names = {deck.commander}
+    if deck.partner:
+        names.add(deck.partner)
+    names.update(n for (n,) in db.session.execute(
+        sa.select(models.DeckComponent.name).where(models.DeckComponent.deck_id == deck.id)) if n)
+    return names
+
+
+def _card_images(name):
+    """Front-face image of every printing of the card with this name."""
+    images = []
+    for card in db.session.scalars(sa.select(models.Card).where(models.Card.name == name)):
+        front_face = next((f for f in card.faces if f.face_index == 0), None)
+        if front_face and front_face.image_uri:
+            images.append(front_face.image_uri)
+    return images
+
+
 @bp.route('/<int:deck_id>/image', methods=['GET'], strict_slashes=False)
 @login_required
 def choose_commander_image(deck_id):
     deck = db.get_or_404(models.Deck, deck_id)
-    if deck.player_id != getattr(current_user, 'player_id', None):
+    if not can_edit(deck, current_user):
         abort(403)
 
-    # Query the new cards table, get front face images
-    cards = db.session.scalars(sa.select(models.Card).where(models.Card.name == deck.commander)).all()
-    images = []
-    for card in cards:
-        front_face = next((f for f in card.faces if f.face_index == 0), None)
-        if front_face and front_face.image_uri:
-            images.append(front_face.image_uri)
-
+    # The cover is the commander's printing by default; ``?card=`` picks another card of the deck.
+    card_names = _cover_card_names(deck)
+    card = (request.args.get('card') or deck.commander).strip()
+    if card not in card_names:
+        abort(404)
     return render_template('decks/choose_image.html', deck_id=deck.id, deckname=deck.name,
-                           commander=deck.commander, images=images)
+                           commander=card, images=_card_images(card),
+                           card_names=sorted(card_names, key=str.lower), current_card=card)
 
 @bp.route('/<int:deck_id>/image', methods=['POST'])
 @login_required
 def set_commander_image(deck_id):
     image_uri = request.form.get('image_uri')
     deck = db.get_or_404(models.Deck, deck_id)
-    if deck.player_id != getattr(current_user, 'player_id', None):
+    if not can_edit(deck, current_user):
         abort(403)
 
-    if not image_uri:
+    # Only an image of a printing of a card in this deck is accepted, never a free URL.
+    allowed = {uri for name in _cover_card_names(deck) for uri in _card_images(name)}
+    if not image_uri or image_uri not in allowed:
         flash(_("Could not update the image."), "error")
         return redirect(url_for('decks.deck_show', deck_id=deck.id))
     deck.image_uri = image_uri
+    record_event(deck.id, 'cover_image', {'image_uri': image_uri})
+    write_audit_log('deck_cover_image', 'Deck', deck.id, f'Changed the cover image of {deck.name}')
     db.session.commit()
 
     flash(_("Commander image updated."), "success")
     return redirect(url_for('decks.deck_show', deck_id=deck.id))
-
 
 @bp.route('/<int:deck_id>/versions', methods=['GET'], strict_slashes=False)
 @login_required

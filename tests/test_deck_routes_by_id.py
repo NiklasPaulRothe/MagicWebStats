@@ -89,9 +89,21 @@ def test_image_routes_refuse_other_players_deck(app, setup):
 
 
 def test_set_image_redirects_to_deck_page_by_id(app, setup):
-    resp = _client(app, 1).post("/decks/1/image", data={"image_uri": "https://img/x.jpg"})
-    assert resp.status_code == 302 and resp.headers["Location"].endswith("/decks/1")
-    assert _db.session.get(Deck, 1).image_uri == "https://img/x.jpg"
+    # Since S6a only an image of a printing of a card in the deck is accepted.
+    from app.models import Card, CardFace
+    _db.session.add(Card(id="cmd1", oracle_id="o", name="Cmd", type_line="Creature", layout="normal",
+                         set_code="x", set_name="X", rarity="rare"))
+    _db.session.flush()
+    _db.session.add(CardFace(card_id="cmd1", face_index=0, name="Cmd", image_uri="https://img/x.jpg"))
+    _db.session.commit()
+    try:
+        resp = _client(app, 1).post("/decks/1/image", data={"image_uri": "https://img/x.jpg"})
+        assert resp.status_code == 302 and resp.headers["Location"].endswith("/decks/1")
+        assert _db.session.get(Deck, 1).image_uri == "https://img/x.jpg"
+    finally:
+        _db.session.query(CardFace).delete()
+        _db.session.query(Card).delete()
+        _db.session.commit()
 
 
 def test_edit_refuses_other_players_deck(app, setup):

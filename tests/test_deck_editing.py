@@ -297,6 +297,41 @@ def test_card_usage_skips_private_decks_of_others(app, base):
     assert "Forest" not in names(_u(2)) and "Forest" not in names(_u(3))
 
 
+# --- cover image (B11): any printing of any card in the deck ----------------------
+
+def _face(card_id, name, uri):
+    _db.session.add(Card(id=card_id, oracle_id="o" + card_id, name=name, type_line="Land", layout="normal",
+                         set_code="x", set_name="X", rarity="common"))
+    _db.session.flush()
+    _db.session.add(CardFace(card_id=card_id, face_index=0, name=name, image_uri=uri))
+    _db.session.commit()
+
+
+def test_cover_can_come_from_any_card_in_the_deck(app, base):
+    _face("f1", "Forest", "https://img/forest.jpg")
+    _card_line(name="Forest")
+    r = _client(app, 1).post("/decks/1/image", data={"image_uri": "https://img/forest.jpg"})
+    assert r.status_code == 302
+    assert _db.session.get(Deck, 1).image_uri == "https://img/forest.jpg"
+    assert _db.session.scalar(sa.select(DeckEvent.kind).where(DeckEvent.kind == "cover_image")) == "cover_image"
+
+
+def test_cover_refuses_a_card_outside_the_deck_and_free_urls(app, base):
+    _face("f2", "Island", "https://img/island.jpg")           # not in the deck
+    client = _client(app, 1)
+    client.post("/decks/1/image", data={"image_uri": "https://img/island.jpg"})
+    client.post("/decks/1/image", data={"image_uri": "https://evil.example/x.jpg"})
+    assert _db.session.get(Deck, 1).image_uri is None
+
+
+def test_cover_picker_lists_deck_cards_and_rejects_others(app, base):
+    _face("f1", "Forest", "https://img/forest.jpg")
+    _card_line(name="Forest")
+    client = _client(app, 1)
+    assert "https://img/forest.jpg" in client.get("/decks/1/image?card=Forest").get_data(as_text=True)
+    assert client.get("/decks/1/image?card=Island").status_code == 404
+
+
 # --- owner-only writes and authentication (Requirement 7) ------------------------
 
 @pytest.mark.parametrize("path", ["/decks/1/clone", "/decks/1/detach", "/decks/1/delete"])

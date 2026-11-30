@@ -10,6 +10,16 @@
 <main class="image-selection-container">
     <h1>{{ _('Choose an image for %(name)s', name=commander) }}</h1>
 
+    <form method="get" action="{{ url_for('decks.choose_commander_image', deck_id=deck_id) }}">
+        <label for="cover-card">{{ _('Card') }}</label>
+        <select id="cover-card" name="card" onchange="this.form.submit()">
+            {% for name in card_names %}
+            <option value="{{ name }}"{% if name == current_card %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+        </select>
+        <noscript><button type="submit">{{ _('Show') }}</button></noscript>
+    </form>
+
     <div class="image-grid">
         {% for uri in images %}
             <form method="post" action="{{ url_for('decks.set_commander_image', deck_id=deck_id) }}">
