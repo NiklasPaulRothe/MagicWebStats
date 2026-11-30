@@ -63,10 +63,10 @@ S13 later                             (playtester, collaborators, trade lists)
 | S4b `deck-views-and-folders` (Part B, My Decks) | done | done | done | done: folder rename and delete (content moves up, nothing deleted), deck list sort (name, last update, color identity, price, games, Elo) and filter (name, color identity, tag, pinned) with "search all folders", saved per user; pinned decks (first in their folder, strip at the root); select mode with bulk move, archive, add/remove tag, pin/unpin (all-or-nothing owner check); user tags that survive imports, imported tags of linked decks protected (migration 003); folder drag and drop and breadcrumb drops; keyboard navigation; folder summary with price and tokens. Migrations 003 and 004 applied locally, LOSS 0 |
 | S5a `deck-model-v2` (names, snapshots, visibility) | done | done | done | done: deck names unique per player (005), commander, partner and color identity stored per game row and used by game statistics (006; deck name stays live), deck visibility field `site`/`private`, owner-editable (007; enforcement in S6). Migrations applied locally, LOSS 0 |
 | S5b `deck-model-v2` (boards) | done | done | done | done: `deck_boards` (Mainboard, Commander, Companion, Sideboard, Maybeboard per deck, plus custom boards), every card line on a board, `in_deck` kept and always equal to the board's "counts toward deck"; importers now import the sideboard and Moxfield attractions, stickers and tokens. Migration 008 dry-run on a copy, then applied locally (see README) |
-| S5c `deck-model-v2` (history, versions) | open | open | open | open |
+| S5c `deck-model-v2` (history, versions) | done | done | done | done: `deck_events` log (imports with their card diff, printing changes, collection marks, and every audited deck action), versions store the card list and the author, the versions page shows the card changes against the previous version and a "Recent changes" list; old versions show "No card list recorded". "Currently played" version stays in S11. Migration 009 applied locally, LOSS 0 |
 | S6 to S13 | open | open | open | open |
 
-Next: S5c (edit history, versions with card lists). Before going live, the owner applies migrations 001 to 008 in order (see `scripts/migrations/deckbuilder/README.md`).
+Next: S6. Before going live, the owner applies migrations 001 to 009 in order (see `scripts/migrations/deckbuilder/README.md`).
 
 ## Work not tied to one spec
 
