@@ -136,8 +136,8 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None) -> list[dic
 
         keys = name_keys(name) | (name_keys(card.name) if card else set())
         is_commander = bool(keys & commander_keys)
-        if is_commander and deck.image_uri:
-            image = deck.image_uri  # keep the art the owner chose for the deck
+        # The commander shows its own chosen printing like every other card.
+        # deck.image_uri (the deck's cover image) is used for deck tiles only.
 
         count = comp.count or 1
         price_each = display_price(card, comp.physical_finish)

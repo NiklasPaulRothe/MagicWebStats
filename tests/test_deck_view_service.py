@@ -104,7 +104,8 @@ def test_entry_fields(app, deck):
     assert set(entries) == {"Leader", "Llanowar Elves"}  # maybeboard row excluded
     leader, elves = entries["Leader"], entries["Llanowar Elves"]
     assert leader["is_commander"] and leader["type_group"] == COMMANDER_GROUP
-    assert leader["image"] == "https://img/chosen.jpg"
+    # The commander shows its chosen printing, not the deck's cover image.
+    assert leader["image"] == "https://img/cmd.jpg"
     assert elves["type_group"] == "Creature"
     assert elves["categories"] == ["Ramp", "Mana"]
     assert elves["price_each"] == 3.20 and elves["price_total"] == 6.40
