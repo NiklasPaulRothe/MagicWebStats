@@ -1219,3 +1219,51 @@ textarea.edit-deck-input {
     font-size: 0.92rem;
 }
 .card-modal-price[hidden] { display: none; }
+
+/* Tokens and emblems section below the board (S4a, Requirement 9). */
+.dv-tokens {
+    margin-top: 24px;
+    border-top: 1px solid rgba(244, 196, 48, 0.25);
+    padding-top: 10px;
+}
+.dv-tokens-summary {
+    cursor: pointer;
+    color: #f4c430;
+    font-weight: 600;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+}
+.dv-tokens-subtitle {
+    font-size: 0.95rem;
+    color: #f4c430;
+    margin: 14px 0 6px;
+}
+.dv-token-list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+}
+.dv-token {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    background: #1e1e1e;
+    border-radius: 8px;
+    padding: 8px;
+}
+.dv-token-img {
+    width: 64px;
+    aspect-ratio: 488 / 680;
+    border-radius: 4px;
+    flex: none;
+    object-fit: cover;
+}
+.dv-token-placeholder { background: #2a2a2a; }
+.dv-token-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dv-token-name { font-weight: 600; }
+.dv-token-pt { color: #f4c430; font-weight: 400; }
+.dv-token-type, .dv-token-sources { color: #9aa0a6; font-size: 0.82rem; }

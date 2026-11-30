@@ -611,6 +611,12 @@ def deck_overview(deck_id):
     entries = build_deck_entries(deck, viewer_player_id)
     settings, settings_source = load_settings(current_user.id, deck.id)
 
+    # Tokens and emblems the deck makes, each once (Requirement 9).
+    from app.services.token_service import get_tokens_for_cards
+    made = get_tokens_for_cards((e['card_id'] for e in entries), include_emblems=True)
+    tokens = [t for t in made if not t['is_emblem']]
+    emblems = [t for t in made if t['is_emblem']]
+
     # Owner-only extras: collection editor options and the edit-deck modal.
     finish_options = []
     language_options = []
@@ -645,6 +651,9 @@ def deck_overview(deck_id):
         has_cards=bool(entries),
         total_cards=sum(e['count'] for e in entries),
         prices=price_summary(entries),
+        tokens=tokens,
+        emblems=emblems,
+        tokens_open=settings.get('tokens_open', False),
         is_owner=is_owner,
         has_viewer=viewer_player_id is not None,
         finish_options=finish_options,

@@ -102,6 +102,37 @@
     <p class="dv-highlight-note" id="dv-highlight-note" hidden></p>
     <div id="dv-board" class="dv-board" aria-live="polite"></div>
     <p class="deck-overview-empty" id="dv-no-match" hidden>{{ _('No cards match the filter.') }}</p>
+
+    {# Tokens and emblems this deck makes, each once (spec S4a, Requirement 9).
+       Open/closed is part of the saved view settings (deck_view.js). #}
+    {% macro token_item(tk) %}
+    <li class="dv-token" data-preview="{{ tk.image_front or '' }}"{% if tk.image_back %} data-preview-back="{{ tk.image_back }}"{% endif %}>
+        {% if tk.image_front %}
+        <img class="dv-token-img" src="{{ tk.image_front }}" alt="{{ tk.name }}" loading="lazy">
+        {% else %}
+        <div class="dv-token-img dv-token-placeholder" aria-hidden="true"></div>
+        {% endif %}
+        <div class="dv-token-info">
+            <span class="dv-token-name">{{ tk.name }}{% if tk.power is not none and tk.toughness is not none %} <span class="dv-token-pt">{{ tk.power }}/{{ tk.toughness }}</span>{% endif %}</span>
+            <span class="dv-token-type">{{ tk.type_line }}</span>
+            <span class="dv-token-sources">{{ _('Made by: %(cards)s', cards=tk.sources|map(attribute='name')|join(', ')) }}</span>
+        </div>
+    </li>
+    {% endmacro %}
+    <details class="dv-tokens" id="dv-tokens"{% if tokens_open %} open{% endif %}>
+        <summary class="dv-tokens-summary">
+            {{ ngettext('%(num)s token', '%(num)s tokens', tokens|length) }}{% if emblems %} &middot; {{ ngettext('%(num)s emblem', '%(num)s emblems', emblems|length) }}{% endif %}
+        </summary>
+        {% if tokens %}
+        <ul class="dv-token-list">{% for tk in tokens %}{{ token_item(tk) }}{% endfor %}</ul>
+        {% elif not emblems %}
+        <p class="dv-muted">{{ _('This deck makes no tokens.') }}</p>
+        {% endif %}
+        {% if emblems %}
+        <h3 class="dv-tokens-subtitle">{{ _('Emblems') }}</h3>
+        <ul class="dv-token-list">{% for tk in emblems %}{{ token_item(tk) }}{% endfor %}</ul>
+        {% endif %}
+    </details>
     {% else %}
     <p class="deck-overview-empty">{{ _('This deck has no cards to display yet.') }}</p>
     {% endif %}

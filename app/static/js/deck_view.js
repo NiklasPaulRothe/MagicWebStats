@@ -615,6 +615,15 @@
         });
     }
 
+    // Tokens section: open/closed is saved with the view settings (Requirement 9.2).
+    if ($('dv-tokens')) {
+        $('dv-tokens').addEventListener('toggle', function () {
+            if (settings.tokens_open === this.open) { return; }
+            settings.tokens_open = this.open;
+            changed();
+        });
+    }
+
     board.addEventListener('click', function (e) {
         var hl = e.target.closest ? e.target.closest('[data-highlight]') : null;
         if (hl) {

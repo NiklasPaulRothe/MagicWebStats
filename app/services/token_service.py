@@ -15,7 +15,7 @@ from datetime import date
 from typing import Iterable, TypedDict
 
 import sqlalchemy as sa
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, selectinload
 
 from app import db
 from app.models import Card, CardTokenLink
@@ -65,6 +65,9 @@ def get_tokens_for_cards(card_ids: Iterable[str], include_emblems: bool = False)
         .join(source, source.id == CardTokenLink.source_card_id)
         .join(token, token.id == CardTokenLink.resolved_token_card_id)
         .where(CardTokenLink.source_card_id.in_(ids))
+        # Faces and colors in bulk, so the query count does not grow with the
+        # number of tokens (spec S4a, Requirement 19).
+        .options(selectinload(token.faces), selectinload(token.colors))
     ).all()
 
     groups: dict[str, dict] = {}

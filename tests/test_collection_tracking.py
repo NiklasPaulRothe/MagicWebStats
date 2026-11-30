@@ -412,3 +412,46 @@ def test_overview_embeds_lines_and_settings(app, setup):
     assert "card_preview.js" in body
     assert 'id="card-modal-price"' in body
     assert '"price_each"' in body and '"finish"' in body
+
+
+def test_overview_lists_tokens_and_emblems(app, setup):
+    # S4a task 7 (Requirement 9): each token once with P/T, its source card and
+    # a preview image; emblems in their own list; closed by default.
+    from app.models import CardFace, CardTokenLink
+    with app.app_context():
+        _db.session.add_all([
+            Card(id="tok-zombie", oracle_id="TZ", name="Zombie", cmc=0, type_line="Token Creature — Zombie",
+                 layout="token", set_code="TST", set_name="Set", rarity="common", power="2", toughness="2",
+                 token_identity="zombie|B|2|2|"),
+            Card(id="emb-1", oracle_id="EM", name="Liliana Emblem", cmc=0, type_line="Emblem — Liliana",
+                 layout="emblem", set_code="TST", set_name="Set", rarity="common", token_identity="emblem-liliana"),
+        ])
+        _db.session.flush()
+        _db.session.add_all([
+            CardFace(card_id="tok-zombie", face_index=0, name="Zombie", image_uri="https://img/tok-zombie.jpg"),
+            CardFace(card_id="emb-1", face_index=0, name="Liliana Emblem", image_uri="https://img/emb-1.jpg"),
+            CardTokenLink(source_card_id="ring", token_card_id="tok-zombie", token_name="Zombie",
+                          resolved_token_card_id="tok-zombie"),
+            CardTokenLink(source_card_id="ring", token_card_id="emb-1", token_name="Liliana Emblem",
+                          resolved_token_card_id="emb-1"),
+            _comp(1, "ring", status="unset", name="The One Ring"),
+        ])
+        _db.session.commit()
+    body = _client(app, 1).get("/decks/overview/1").data.decode("utf-8")
+    start = body.index('id="dv-tokens"')
+    section = body[start:body.index("</details>", start)]
+    assert " open" not in body[start - 40:start + 40]          # closed by default
+    assert "1 token" in section and "1 emblem" in section
+    assert "Zombie" in section and "2/2" in section
+    assert 'data-preview="https://img/tok-zombie.jpg"' in section
+    assert "Made by: The One Ring" in section
+    assert section.index("Zombie") < section.index("Emblems") < section.index("Liliana Emblem")
+
+
+def test_overview_without_tokens_says_so(app, setup):
+    with app.app_context():
+        _db.session.add(_comp(1, "sol-a", status="unset"))
+        _db.session.commit()
+    body = _client(app, 1).get("/decks/overview/1").data.decode("utf-8")
+    assert 'id="dv-tokens"' in body
+    assert "This deck makes no tokens." in body
