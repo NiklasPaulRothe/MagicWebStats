@@ -10,7 +10,8 @@ from __future__ import annotations
 from sqlalchemy import func
 
 from app import db
-from app.models import Deck, DeckVersionHistory, Game, Participant, Player
+from app.models import (DECK_STATUS_BUILDING, DECK_STATUS_RETIRED, Deck, DeckVersionHistory, Game,
+                        Participant, Player)
 from app.services.deck_history import current_user_id, snapshot_lines, store_version_cards
 from app.third_party_data.deckbuilder import (
     get_id_from_url,
@@ -137,6 +138,7 @@ def archive_deck(deck: Deck) -> None:
         deck: The Deck model instance to archive.
     """
     deck.active = False
+    deck.status = DECK_STATUS_RETIRED
 
 
 def dearchive_deck(deck: Deck) -> None:
@@ -146,6 +148,8 @@ def dearchive_deck(deck: Deck) -> None:
         deck: The Deck model instance to dearchive.
     """
     deck.active = True
+    if deck.status == DECK_STATUS_RETIRED:
+        deck.status = DECK_STATUS_BUILDING
 
 
 def update_decklist(deck: Deck, decklist_url: str) -> None:

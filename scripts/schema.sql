@@ -150,6 +150,11 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.decks (
 ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false;
 -- Deckbuilder (migration deckbuilder/007) for an already-built database.
 ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'site';
+-- Deck details (S6a; migration deckbuilder/010). For an already-built database
+-- the migration adds the columns, fills them and adds the checks.
+ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'building';
+ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS format TEXT NOT NULL DEFAULT 'Commander';
+ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS notes  TEXT;
 -- For an already-built database, migration deckbuilder/005 replaces the old
 -- site-wide UNIQUE (name) with uq_decks_player_name.
 

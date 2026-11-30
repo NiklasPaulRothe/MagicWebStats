@@ -67,6 +67,14 @@ VISIBILITY_SITE = 'site'
 VISIBILITY_PRIVATE = 'private'
 VISIBILITIES = (VISIBILITY_SITE, VISIBILITY_PRIVATE)
 
+DECK_STATUS_BUILDING = 'building'
+DECK_STATUS_FINISHED = 'finished'
+DECK_STATUS_RETIRED = 'retired'
+DECK_STATUS_ON_SHELF = 'on_shelf'
+DECK_STATUSES = (DECK_STATUS_BUILDING, DECK_STATUS_FINISHED, DECK_STATUS_RETIRED, DECK_STATUS_ON_SHELF)
+DECK_FORMAT_COMMANDER = 'Commander'
+DECK_FORMATS = (DECK_FORMAT_COMMANDER, 'Brawl', 'Pauper', 'Modern', 'Standard', 'Other')
+
 
 class Deck(db.Model):
     __tablename__ = 'decks'
@@ -142,6 +150,12 @@ class Deck(db.Model):
     # migration 007). Hiding private card lists from others comes with S6.
     visibility: so.Mapped[str] = so.mapped_column(
         sa.String, nullable=False, default=VISIBILITY_SITE, server_default=VISIBILITY_SITE)
+    # Deck details (S6a, migration 010).
+    status: so.Mapped[str] = so.mapped_column(
+        sa.String, nullable=False, default=DECK_STATUS_BUILDING, server_default=DECK_STATUS_BUILDING)
+    format: so.Mapped[str] = so.mapped_column(
+        sa.String, nullable=False, default=DECK_FORMAT_COMMANDER, server_default=DECK_FORMAT_COMMANDER)
+    notes: so.Mapped[Optional[str]] = so.mapped_column(sa.Text)
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()
     )
