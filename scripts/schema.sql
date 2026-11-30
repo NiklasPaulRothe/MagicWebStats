@@ -479,6 +479,10 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_component (
     -- Cards that are imported but excluded (Maybeboard / "Considered" /
     -- sideboard, etc.) are stored with in_deck = FALSE for later features.
     in_deck BOOLEAN NOT NULL DEFAULT TRUE,
+    -- The board this line sits on (S5b; migration deckbuilder/008). in_deck
+    -- always equals the board's counts_deck. The FK is added after
+    -- deck_boards is created (section 11d).
+    board_id INTEGER NOT NULL,
     -- Owner-managed collection tracking. physical_status marks whether a real
     -- copy of this card is in the deck ('in_deck'), it's a proxy ('proxy'), or
     -- unmarked ('unset', default). An 'in_deck' card claims one collection copy
@@ -621,6 +625,54 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_view_settings (
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_deck_view_settings_user_deck
     ON magic_stats_owner.deck_view_settings (user_id, COALESCE(deck_id, 0));
+
+-- ---------------------------------------------------------------------------
+-- 11d. deck_boards (spec S5b; migration deckbuilder/008)
+-- ---------------------------------------------------------------------------
+-- Boards of a deck. Every deck gets Mainboard, Commander, Companion (count
+-- toward deck and price) and Sideboard, Maybeboard (count toward nothing);
+-- custom boards count toward nothing by default. The app creates the default
+-- boards when a deck is inserted.
+CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_boards (
+    id           SERIAL PRIMARY KEY,
+    deck_id      INTEGER NOT NULL REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL,
+    kind         TEXT NOT NULL
+        CONSTRAINT ck_deck_boards_kind
+        CHECK (kind IN ('main', 'commander', 'companion', 'side', 'maybe', 'custom')),
+    position     INTEGER NOT NULL DEFAULT 0,
+    hidden       BOOLEAN NOT NULL DEFAULT false,
+    counts_deck  BOOLEAN NOT NULL DEFAULT false,
+    counts_price BOOLEAN NOT NULL DEFAULT false,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_deck_boards_name UNIQUE (deck_id, name)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_deck_boards_kind
+    ON magic_stats_owner.deck_boards (deck_id, kind) WHERE kind <> 'custom';
+CREATE INDEX IF NOT EXISTS idx_deck_boards_deck_id ON magic_stats_owner.deck_boards (deck_id);
+CREATE INDEX IF NOT EXISTS idx_deck_component_board_id ON magic_stats_owner.deck_component (board_id);
+
+-- Deferred FK for deck_component.board_id (deck_component is created first).
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.table_constraints
+        WHERE constraint_schema = 'magic_stats_owner'
+          AND table_name = 'deck_component'
+          AND constraint_name = 'fk_deck_component_board_id'
+    ) AND NOT EXISTS (
+        SELECT 1 FROM information_schema.key_column_usage
+        WHERE table_schema = 'magic_stats_owner' AND table_name = 'deck_component'
+          AND column_name = 'board_id' AND position_in_unique_constraint IS NOT NULL
+    ) THEN
+        ALTER TABLE magic_stats_owner.deck_component
+            ADD CONSTRAINT fk_deck_component_board_id
+            FOREIGN KEY (board_id) REFERENCES magic_stats_owner.deck_boards(id);
+    END IF;
+END $$;
+-- For an already-built database, boards and board_id are added and filled by
+-- scripts/migrations/deckbuilder/008_deck_boards.sql.
 
 -- ---------------------------------------------------------------------------
 -- 12. audit_log

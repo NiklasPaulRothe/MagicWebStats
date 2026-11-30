@@ -596,6 +596,52 @@ class Ruling(db.Model):
     comment: so.Mapped[str] = so.mapped_column(sa.Text, nullable=False)
 
 
+BOARD_MAIN = 'main'
+BOARD_COMMANDER = 'commander'
+BOARD_COMPANION = 'companion'
+BOARD_SIDE = 'side'
+BOARD_MAYBE = 'maybe'
+BOARD_CUSTOM = 'custom'
+# (kind, name, position, counts toward deck and price) for every new deck.
+DEFAULT_BOARDS = (
+    (BOARD_MAIN, 'Mainboard', 0, True),
+    (BOARD_COMMANDER, 'Commander', 1, True),
+    (BOARD_COMPANION, 'Companion', 2, True),
+    (BOARD_SIDE, 'Sideboard', 3, False),
+    (BOARD_MAYBE, 'Maybeboard', 4, False),
+)
+
+
+class DeckBoard(db.Model):
+    """A board of a deck (S5b, migration 008): mainboard, commander zone, ...
+
+    ``counts_deck`` decides whether its lines are part of the deck; the lines'
+    ``in_deck`` flag always equals it. Custom boards count toward nothing by
+    default (owner answer C3.1).
+    """
+
+    __tablename__ = 'deck_boards'
+    __table_args__ = (
+        sa.UniqueConstraint('deck_id', 'name', name='uq_deck_boards_name'),
+        sa.CheckConstraint(
+            "kind IN ('main', 'commander', 'companion', 'side', 'maybe', 'custom')",
+            name='ck_deck_boards_kind'),
+        {'schema': DB_SCHEMA},
+    )
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    deck_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'), nullable=False)
+    name: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    kind: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    position: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False, default=0)
+    hidden: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False)
+    counts_deck: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False)
+    counts_price: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False)
+    created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now())
+
+
 class DeckComponent(db.Model):
     __tablename__ = 'deck_component'
     __table_args__ = {'schema': DB_SCHEMA}
@@ -614,6 +660,10 @@ class DeckComponent(db.Model):
     # Whether this card counts as part of the actual deck (vs. imported-but-
     # excluded cards like Maybeboard / "Considered" / sideboard).
     in_deck: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=True)
+    # The board this line sits on (S5b, migration 008). in_deck always equals
+    # the board's counts_deck; the hooks below keep the two in step.
+    board_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.deck_boards.id'), nullable=False)
 
     # --- Collection tracking (owner-managed) --------------------------------
     # physical_status records how the owner has marked this card for collection
@@ -654,6 +704,52 @@ class DeckComponent(db.Model):
     def primary_category(self):
         """The main category (position 0), or None if unset (e.g. Moxfield)."""
         return next((c.category for c in self.categories if c.position == 0), None)
+
+
+def _create_default_boards(connection, deck_id) -> None:
+    boards = DeckBoard.__table__
+    existing = {k for (k,) in connection.execute(
+        sa.select(boards.c.kind).where(boards.c.deck_id == deck_id))}
+    rows = [dict(deck_id=deck_id, name=name, kind=kind, position=pos, hidden=False,
+                 counts_deck=counts, counts_price=counts)
+            for kind, name, pos, counts in DEFAULT_BOARDS if kind not in existing]
+    if rows:
+        connection.execute(boards.insert(), rows)
+
+
+@sa.event.listens_for(Deck, 'after_insert')
+def _deck_default_boards(mapper, connection, target):
+    _create_default_boards(connection, target.id)
+
+
+def _board_row(connection, board_id):
+    boards = DeckBoard.__table__
+    return connection.execute(
+        sa.select(boards.c.deck_id, boards.c.counts_deck).where(boards.c.id == board_id)).first()
+
+
+@sa.event.listens_for(DeckComponent, 'before_insert')
+def _component_board_on_insert(mapper, connection, target):
+    if target.board_id is None:
+        # No board given: the mainboard for a line that counts, else the
+        # maybeboard (the same rule migration 008 used for old lines).
+        _create_default_boards(connection, target.deck_id)
+        kind = BOARD_MAIN if (target.in_deck is None or target.in_deck) else BOARD_MAYBE
+        boards = DeckBoard.__table__
+        target.board_id = connection.execute(
+            sa.select(boards.c.id).where(boards.c.deck_id == target.deck_id, boards.c.kind == kind)
+        ).scalar_one()
+    row = _board_row(connection, target.board_id)
+    if row is not None:
+        target.in_deck = bool(row.counts_deck)
+
+
+@sa.event.listens_for(DeckComponent, 'before_update')
+def _component_board_on_update(mapper, connection, target):
+    if sa.inspect(target).attrs.board_id.history.has_changes():
+        row = _board_row(connection, target.board_id)
+        if row is not None:
+            target.in_deck = bool(row.counts_deck)
 
 
 class DeckComponentCategory(db.Model):

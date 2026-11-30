@@ -56,10 +56,32 @@ database **in number order**.
    It must print `RESULT OK`. About 205 unresolved token links ("The Ring // The Ring Tempts You")
    are expected.
 
+## S5b dry run and restore path (migration 008)
+
+008 moves every existing card line onto a board, so it ran on a copy first
+(`backups/s5b_dryrun.py`: pg_dump of the local database, restore into a
+throwaway database, apply 008 twice, verify, drop the copy). Result on
+30.11.2026: dry run OK — 2.440 boards (5 per deck), 0 lines without a board,
+0 lines on another deck's board, `in_deck` equal to the board's `counts_deck`
+on every line, line counts per deck unchanged, physical marks unchanged.
+Lines: commander 125, mainboard 11.009, sideboard 40, maybeboard 2.511.
+
+**Restore path.** The dump taken before 008, `backups/local_before_s5b.dump`,
+restores the local database to the state before S5b:
+```
+"C:\Program Files\PostgreSQL\18\bin\pg_restore.exe" --clean --if-exists --no-owner -d "%LOCAL_DATABASE_URL%" backups\local_before_s5b.dump
+```
+For production, take a fresh backup first (`python scripts/backup_full_database.py`)
+and check that no line is without a deck before applying 008
+(`SELECT count(*) FROM magic_stats_owner.deck_component WHERE deck_id IS NULL`
+must be 0; otherwise `board_id` cannot become NOT NULL and 008 stops without
+changing anything).
+
 ## Migrations
 
 | No. | File | Spec | Kind | Data-loss check (local) |
 |-----|------|------|------|-------------------------|
+| 008 | `008_deck_boards.sql` | S5b deck-model-v2 | Additive + fill: table `deck_boards` (5 default boards per deck), `deck_component.board_id` NOT NULL, every existing line assigned (commander/partner lines → Commander, other in-deck → Mainboard, not-in-deck with primary category Sideboard → Sideboard, rest → Maybeboard). `in_deck` unchanged. Apply before deploying the S5b code; dry run and restore path above. | Dry run on a copy 30.11.2026: OK (see above). Local apply: `backups/finish_s5b.txt` |
 | 007 | `007_deck_visibility.sql` | S5a deck-model-v2 | Additive: `decks.visibility TEXT NOT NULL DEFAULT 'site'` + check (`private`/`site`). All existing decks become `site`. Apply before deploying the S5a code. | Applied 30.11.2026: LOSS 0, CHANGED 0, ADDED `decks.visibility` (488 values). Second apply: LOSS 0, CHANGED 0, ADDED 0 |
 | 006 | `006_participant_snapshots.sql` | S5a deck-model-v2 | Additive + fill: `participants.commander`, `partner`, `color_identity` filled once from each game's deck, then commander and color identity `NOT NULL`; index on color identity; `v_color_usage` reads the snapshot. Apply before deploying the S5a code. | First attempt failed and rolled back (pending deferred seat-trigger events blocked `ALTER TABLE`); fixed with `SET CONSTRAINTS ALL IMMEDIATE` after the fill. Applied 30.11.2026: LOSS 0, CHANGED 0, ADDED 3 columns (commander 3.425, partner 185, color identity 3.425 values; participants still 3.425 rows). Second apply: LOSS 0, CHANGED 0, ADDED 0 |
 | 005 | `005_deck_name_per_player.sql` | S5a deck-model-v2 | Constraint change only: drops the site-wide `UNIQUE (name)` (`decks_name_key`), adds `uq_decks_player_name UNIQUE (player_id, name)`. No row or value changes. | Applied 30.11.2026: LOSS 0, CHANGED 0, ADDED 0. Second apply: LOSS 0, CHANGED 0, ADDED 0 |

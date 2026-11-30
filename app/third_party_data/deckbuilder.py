@@ -81,9 +81,8 @@ def moxfield_entry_finish(entry: dict) -> str:
     return _FINISH_NORMAL
 
 
-# Archidekt primary category whose cards are not imported (compared
-# lower-case). Sideboard cards are skipped until the deckbuilder feature
-# brings them back.
+# Archidekt primary category of sideboard cards (compared lower-case). Since
+# S5b these are imported onto the sideboard board instead of being skipped.
 SKIPPED_ARCHIDEKT_CATEGORY = 'sideboard'
 
 
@@ -155,6 +154,63 @@ def get_id_from_url(url):
 
     return None
 
+# --- Boards (spec S5b) -------------------------------------------------------
+# Each source's own grouping is mapped to a board kind; custom boards are
+# (kind 'custom', name). Mapping helpers are pure so they can be tested.
+
+def archidekt_board(primary_category, included: bool):
+    """Board for an Archidekt card from its primary category and inclusion flag."""
+    from app.models import BOARD_COMMANDER, BOARD_MAIN, BOARD_MAYBE, BOARD_SIDE
+    cat = (primary_category or '').strip().lower()
+    if cat == 'commander':
+        return BOARD_COMMANDER, None
+    if cat == SKIPPED_ARCHIDEKT_CATEGORY:
+        return BOARD_SIDE, None
+    return (BOARD_MAIN if included else BOARD_MAYBE), None
+
+
+MOXFIELD_BOARDS = {
+    'commanders': ('commander', None),
+    'companions': ('companion', None),
+    'mainboard': ('main', None),
+    'signatureSpells': ('main', None),
+    'sideboard': ('side', None),
+    'maybeboard': ('maybe', None),
+    'attractions': ('custom', 'Attractions'),
+    'stickers': ('custom', 'Stickers'),
+    'tokens': ('custom', 'Tokens'),
+}
+
+
+def manabox_board(code):
+    """Board for a ManaBox boardCategory code, or None for an unknown code."""
+    return {0: ('commander', None), 1: ('commander', None), 2: ('main', None), 3: ('main', None),
+            MANABOX_SIDEBOARD: ('side', None), MANABOX_MAYBEBOARD: ('maybe', None)}.get(code)
+
+
+def board_for(deck_id, kind, name=None):
+    """The DeckBoard of this kind (custom: by name), created when missing."""
+    from app.models import BOARD_CUSTOM, DeckBoard, _create_default_boards
+    if kind == BOARD_CUSTOM:
+        board = db.session.scalar(sa.select(DeckBoard).where(
+            DeckBoard.deck_id == deck_id, DeckBoard.kind == BOARD_CUSTOM, DeckBoard.name == name))
+        if board is None:
+            last = db.session.scalar(
+                sa.select(sa.func.max(DeckBoard.position)).where(DeckBoard.deck_id == deck_id)) or 0
+            board = DeckBoard(deck_id=deck_id, name=name, kind=BOARD_CUSTOM, position=last + 1,
+                              counts_deck=False, counts_price=False)
+            db.session.add(board)
+            db.session.flush()
+        return board
+    board = db.session.scalar(sa.select(DeckBoard).where(
+        DeckBoard.deck_id == deck_id, DeckBoard.kind == kind))
+    if board is None:
+        _create_default_boards(db.session.connection(), deck_id)
+        board = db.session.scalar(sa.select(DeckBoard).where(
+            DeckBoard.deck_id == deck_id, DeckBoard.kind == kind))
+    return board
+
+
 def replace_import_tags(deck_id, names) -> int:
     """Replace the deck's imported tags with ``names`` (S4b, Requirement 15.2).
 
@@ -217,20 +273,18 @@ def load_cards_from_archidekt(archidekt_id, deck_id):
             # (deck_component_id, category) primary key and abort the import.
             categories = list(dict.fromkeys(card.categories))
             primary_category = categories[0] if categories else None
-            # Sideboard cards are not imported for now (they confuse the
-            # current deck view; Archidekt may even mark the Sideboard
-            # category as "included in deck"). To be reintroduced with the
-            # deckbuilder feature.
-            if (primary_category or '').strip().lower() == SKIPPED_ARCHIDEKT_CATEGORY:
-                continue
-            in_deck = primary_category in included_categories
+            # Board by primary category (spec S5b). The sideboard is now
+            # imported onto its own board, which does not count toward the
+            # deck, even when Archidekt marks it "included in deck".
+            kind, board_name = archidekt_board(primary_category, primary_category in included_categories)
+            board = board_for(deck_id, kind, board_name)
 
             # Resolve to a card_id that exists in our DB (falls back to another
             # printing by name when the exact printing isn't stored).
             card_id = resolve_card_id(card.card.uid, name)
 
-            # Import all non-sideboard cards (in-deck and excluded alike); the in_deck flag
-            # records which ones are part of the actual deck. The finish comes
+            # Import every card; its board (and in_deck, which follows the
+            # board) records whether it is part of the actual deck. The finish comes
             # from Archidekt's per-card `modifier` (Normal/Foil/Etched); set it
             # so the collection match targets the right printing+finish.
             # Each card gets its own SAVEPOINT: if this card fails to save, only
@@ -242,7 +296,8 @@ def load_cards_from_archidekt(archidekt_id, deck_id):
                     card_id=card_id,
                     name=name,
                     count=card.quantity,
-                    in_deck=in_deck,
+                    board_id=board.id,
+                    in_deck=board.counts_deck,
                     physical_finish=normalize_finish(getattr(card, 'modifier', None)),
                 )
                 db.session.add(component)
@@ -309,17 +364,15 @@ def load_cards_from_moxfield(moxfield_id, deck_id):
     # card name whose value holds `quantity` and a nested `card` object. The
     # boards that make up the actual deck are commanders, mainboard, companions
     # and signatureSpells; sideboard, maybeboard, attractions, stickers and
-    # tokens are NOT part of the deck. We import every board except the
-    # sideboard (so other excluded cards still land in the DB for later
-    # features) and record which ones are in the deck via the in_deck flag.
-    # The sideboard is skipped for now; it returns with the deckbuilder feature.
-    in_deck_boards = {'commanders', 'mainboard', 'companions', 'signatureSpells'}
-    other_boards = {'maybeboard', 'attractions', 'stickers', 'tokens'}
-
-    for board_name in in_deck_boards | other_boards:
-        board = deck.get(board_name) or {}
-        is_in_deck = board_name in in_deck_boards
-        for card_name, entry in board.items():
+    # tokens are NOT part of the deck.
+    # Every Moxfield board maps to one of ours (spec S5b), the sideboard and
+    # the attractions, stickers and tokens boards included.
+    for source_board, (kind, custom_name) in MOXFIELD_BOARDS.items():
+        cards = deck.get(source_board) or {}
+        if not cards:
+            continue
+        target = board_for(deck_id, kind, custom_name)
+        for card_name, entry in cards.items():
             try:
                 card = entry.get('card', {})
                 name = card.get('name', card_name)
@@ -331,7 +384,8 @@ def load_cards_from_moxfield(moxfield_id, deck_id):
                         card_id=card_id,
                         name=name,
                         count=entry.get('quantity', 1),
-                        in_deck=is_in_deck,
+                        board_id=target.id,
+                        in_deck=target.counts_deck,
                         physical_finish=moxfield_entry_finish(entry),
                     )
                     db.session.add(component)
@@ -448,8 +502,9 @@ def load_cards_from_manabox(manabox_id, deck_id):
     """Replace the deck's cards with the ManaBox deck's cards.
 
     Mirrors load_cards_from_moxfield: commander, oathbreaker, signature spell
-    and mainboard cards are in the deck, the maybeboard is imported with
-    in_deck=False, the sideboard is skipped. The finish comes from ManaBox's
+    and mainboard cards are in the deck (commander and oathbreaker on the
+    commander zone); sideboard and maybeboard cards go to their own boards,
+    which do not count toward the deck (spec S5b). The finish comes from ManaBox's
     `variant` ('Normal'/'Foil'/'Etched'). ManaBox decks have no deck tags, so
     the deck's existing tags are left as they are.
     """
@@ -468,12 +523,12 @@ def load_cards_from_manabox(manabox_id, deck_id):
     for card in deck['cards']:
         name = card.get('name') if isinstance(card, dict) else None
         try:
-            board = card.get('boardCategory')
-            if board == MANABOX_SIDEBOARD:
+            code = card.get('boardCategory')
+            mapped = manabox_board(code)
+            if mapped is None:
+                logger.warning('Skipping %s: unknown ManaBox board %r', name, code)
                 continue
-            if board not in MANABOX_IN_DECK_BOARDS and board != MANABOX_MAYBEBOARD:
-                logger.warning('Skipping %s: unknown ManaBox board %r', name, board)
-                continue
+            target = board_for(deck_id, *mapped)
             card_id = resolve_card_id(manabox_scryfall_id(card), name)
             # Own SAVEPOINT per card (see load_cards_from_archidekt).
             with db.session.begin_nested():
@@ -482,7 +537,8 @@ def load_cards_from_manabox(manabox_id, deck_id):
                     card_id=card_id,
                     name=name,
                     count=card.get('quantity', 1),
-                    in_deck=board in MANABOX_IN_DECK_BOARDS,
+                    board_id=target.id,
+                    in_deck=target.counts_deck,
                     physical_finish=normalize_finish(card.get('variant')),
                 ))
                 db.session.flush()
