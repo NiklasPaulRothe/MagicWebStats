@@ -130,11 +130,6 @@ def quick_add_deck():
     if not color_identity:
         return jsonify({'error': _('Color Identity is required')}), 400
 
-    # Check deck name uniqueness
-    existing_deck = db.session.scalar(sa.select(Deck).where(Deck.name == name))
-    if existing_deck:
-        return jsonify({'error': _('A deck with this name already exists.')}), 409
-
     # Validate commander exists in card database
     card = db.session.scalar(sa.select(Card).where(Card.name == commander))
     if not card:
@@ -144,6 +139,12 @@ def quick_add_deck():
     player = db.session.scalar(sa.select(Player).where(Player.name == player_name))
     if not player:
         return jsonify({'error': _('Player does not exist.')}), 400
+
+    # Deck names are unique per player (spec S5a).
+    existing_deck = db.session.scalar(
+        sa.select(Deck.id).where(Deck.name == name, Deck.player_id == player.id))
+    if existing_deck:
+        return jsonify({'error': _('This player already has a deck with this name.')}), 409
 
     # Validate color identity exists
     ci = db.session.scalar(sa.select(ColorIdentity).where(ColorIdentity.name == color_identity))

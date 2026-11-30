@@ -89,6 +89,7 @@ def deck_edit(deck_id):
         return redirect(url_for('main.index'))
 
     form = DeckEditForm()
+    form.deck = deck   # names are unique per owner (spec S5a)
 
     deckname = deck.name + " (" + deck.commander + ")"
 
@@ -141,6 +142,10 @@ def deck_edit(deck_id):
 
     if form.validate_on_submit():
             deck.name = form.name.data
+            # Only when the form actually sent the field: a missing field gets
+            # the form default ('site') and must not reset a private deck.
+            if 'visibility' in request.form and form.visibility.data in models.VISIBILITIES:
+                deck.visibility = form.visibility.data
             if (form.decklist.data != ""):
                 try:
                     update_decklist(deck, form.decklist.data)
@@ -153,6 +158,7 @@ def deck_edit(deck_id):
     form.name.default = deck.name
     form.decklist.default = deck.decklist
     form.current_name.default = deck.name
+    form.visibility.default = deck.visibility
     form.process()
 
     current_version = f"{deck.version}.{deck.patch}.{deck.change}"
@@ -630,6 +636,7 @@ def deck_overview(deck_id):
         edit_form.name.default = deck.name
         edit_form.decklist.default = deck.decklist
         edit_form.current_name.default = deck.name
+        edit_form.visibility.default = deck.visibility
         edit_form.process()
 
     payload = {

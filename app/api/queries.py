@@ -488,13 +488,16 @@ def get_color_data(session: Session) -> list[ColorDataResult]:
     Excludes color identities with zero qualifying (non-cEDH) games.
     """
 
+    # The color identity is the one the deck had at game time (participant
+    # snapshot, spec S5a); the deck's cEDH flag stays live.
+
     # Correlated subquery: count of non-cEDH games for each color identity
     game_count = (
         select(func.count())
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
         .join(Deck, Deck.id == Participant.deck_id)
-        .where(Deck.color_identity == ColorIdentity.name)
+        .where(Participant.color_identity == ColorIdentity.name)
         .where(Deck.cedh == False)
         .correlate(ColorIdentity)
         .scalar_subquery()
@@ -507,7 +510,7 @@ def get_color_data(session: Session) -> list[ColorDataResult]:
         .join(Game, Game.id == Participant.game_id)
         .join(Deck, Deck.id == Participant.deck_id)
         .where(Game.winner_id == Participant.player_id)
-        .where(Deck.color_identity == ColorIdentity.name)
+        .where(Participant.color_identity == ColorIdentity.name)
         .where(Deck.cedh == False)
         .correlate(ColorIdentity)
         .scalar_subquery()

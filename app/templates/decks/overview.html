@@ -168,6 +168,9 @@
             <label class="edit-deck-label">{{ edit_form.decklist.label.text }}
                 {{ edit_form.decklist(class="edit-deck-input", placeholder=_('Archidekt / Moxfield / ManaBox URL (optional)')) }}
             </label>
+            <label class="edit-deck-label">{{ edit_form.visibility.label.text }}
+                {{ edit_form.visibility(class="edit-deck-input") }}
+            </label>
             <div class="edit-deck-actions">
                 {{ edit_form.submit(class="btn btn-primary") }}
             </div>

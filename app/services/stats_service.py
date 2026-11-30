@@ -1392,13 +1392,15 @@ def get_color_identity_detail(name: str) -> dict | None:
     ) or 0
     archived_decks_count = total_decks - active_decks_count
 
-    # --- Overall performance across all decks of this color (non-cEDH) ---
+    # --- Overall performance with this color at game time (non-cEDH) ---
+    # Games count by the participant snapshot (spec S5a): a deck that changed
+    # colors later keeps its old games under the old color identity.
     games = db.session.scalar(
         sa.select(func.count())
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
         .join(Deck, Deck.id == Participant.deck_id)
-        .where(Deck.color_identity == name)
+        .where(Participant.color_identity == name)
         .where(Deck.cedh == False)  # noqa: E712
     ) or 0
     wins = db.session.scalar(
@@ -1406,7 +1408,7 @@ def get_color_identity_detail(name: str) -> dict | None:
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
         .join(Deck, Deck.id == Participant.deck_id)
-        .where(Deck.color_identity == name)
+        .where(Participant.color_identity == name)
         .where(Deck.cedh == False)  # noqa: E712
         .where(Game.winner_id == Participant.player_id)
     ) or 0
@@ -1423,7 +1425,7 @@ def get_color_identity_detail(name: str) -> dict | None:
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
         .join(Deck, Deck.id == Participant.deck_id)
-        .where(Deck.color_identity == name)
+        .where(Participant.color_identity == name)
         .where(Deck.cedh == False)  # noqa: E712
     ) or 0
     games_share_pct = round((games_with_color / total_games) * 100, 1) if total_games else 0.0
@@ -1566,11 +1568,11 @@ def compute_cedh_commander_ranking(min_games: int = MIN_COMMANDER_RANKING_GAMES)
     ``min_games`` cEDH games are included. Ordered by winrate desc, then games
     desc, then name. Each row: rank, commander, games, wins, winrate (1 dec).
     """
+    # Commander at game time (participant snapshot, spec S5a).
     rows = db.session.execute(
-        sa.select(Deck.commander, Deck.partner, Game.winner_id, Participant.player_id)
+        sa.select(Participant.commander, Participant.partner, Game.winner_id, Participant.player_id)
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
-        .join(Deck, Deck.id == Participant.deck_id)
         .where(Game.cedh.is_(True))
     ).all()
     tally: dict[str, list[int]] = defaultdict(lambda: [0, 0])  # label -> [games, wins]
@@ -1733,8 +1735,8 @@ def compute_playgroup_dashboard(cedh: bool = False) -> dict:
         color_rows = db.session.execute(
             sa.select(Participant.game_id, ColorComponent.color, func.count().label('n'))
             .join(Game, Game.id == Participant.game_id)
-            .join(Deck, Deck.id == Participant.deck_id)
-            .join(ColorComponent, ColorComponent.color_identity == Deck.color_identity)
+            # Color identity at game time (participant snapshot, spec S5a).
+            .join(ColorComponent, ColorComponent.color_identity == Participant.color_identity)
             .where(in_mode)
             .group_by(Participant.game_id, ColorComponent.color)
         ).all()

@@ -104,7 +104,9 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.color_components (
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.decks (
     id             SERIAL PRIMARY KEY,
-    name           TEXT NOT NULL UNIQUE,
+    -- Unique per player, not site-wide (S5a; migration deckbuilder/005):
+    -- see uq_decks_player_name below.
+    name           TEXT NOT NULL,
     active         BOOLEAN NOT NULL DEFAULT true,
     commander      TEXT NOT NULL,
     partner        TEXT,
@@ -135,12 +137,21 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.decks (
     change         INTEGER NOT NULL DEFAULT 0 CHECK (change >= 0),
     -- Pinned decks are listed first on My Decks (S4b; migration deckbuilder/004).
     pinned         BOOLEAN NOT NULL DEFAULT false,
+    -- 'site' = every logged-in user, 'private' = owner and admins
+    -- (S5a; migration deckbuilder/007).
+    visibility     TEXT NOT NULL DEFAULT 'site'
+        CONSTRAINT ck_decks_visibility CHECK (visibility IN ('private', 'site')),
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_decks_player_name UNIQUE (player_id, name)
 );
 
 -- Deckbuilder (migration deckbuilder/004) for an already-built database.
 ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false;
+-- Deckbuilder (migration deckbuilder/007) for an already-built database.
+ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'site';
+-- For an already-built database, migration deckbuilder/005 replaces the old
+-- site-wide UNIQUE (name) with uq_decks_player_name.
 
 -- Indexes for the owner/active filters used on every deck listing (my_decks,
 -- user decks, highlights, elo) and the color-usage views.
@@ -199,6 +210,12 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.participants (
     removal_played      INTEGER,
     targeted_by_removal INTEGER,
     protection_played   INTEGER,
+    -- The deck's commander, partner and color identity at game time
+    -- (S5a; migration deckbuilder/006). Statistics about past games read
+    -- these; the app fills them on insert and when the deck changes.
+    commander           TEXT NOT NULL,
+    partner             TEXT,
+    color_identity      TEXT NOT NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (game_id, player_id),
@@ -207,6 +224,9 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.participants (
 
 CREATE INDEX IF NOT EXISTS idx_participants_player_id ON magic_stats_owner.participants (player_id);
 CREATE INDEX IF NOT EXISTS idx_participants_deck_id ON magic_stats_owner.participants (deck_id);
+CREATE INDEX IF NOT EXISTS idx_participants_color_identity ON magic_stats_owner.participants (color_identity);
+-- For an already-built database the columns are added and filled by
+-- scripts/migrations/deckbuilder/006_participant_snapshots.sql.
 
 -- Deferred constraint trigger: a participant's seat can never exceed the
 -- number of players already recorded for that game. Must be deferred to
@@ -676,8 +696,7 @@ SELECT
                    COUNT(c_1.name) AS color_count
             FROM magic_stats_owner.games g_1
             JOIN magic_stats_owner.participants p_1 ON g_1.id = p_1.game_id
-            JOIN magic_stats_owner.decks d_1 ON p_1.deck_id = d_1.id
-            JOIN magic_stats_owner.color_identities ci_1 ON d_1.color_identity = ci_1.name
+            JOIN magic_stats_owner.color_identities ci_1 ON p_1.color_identity = ci_1.name
             JOIN magic_stats_owner.color_components cic_1 ON ci_1.name = cic_1.color_identity
             JOIN magic_stats_owner.colors c_1 ON cic_1.color = c_1.name
             WHERE c_1.name = c.name AND g_1.cedh = false
@@ -692,7 +711,8 @@ SELECT
 FROM magic_stats_owner.games g
 JOIN magic_stats_owner.participants p ON g.id = p.game_id
 JOIN magic_stats_owner.decks d ON p.deck_id = d.id
-JOIN magic_stats_owner.color_identities ci ON d.color_identity = ci.name
+-- Color identity at game time (participant snapshot, S5a; migration deckbuilder/006).
+JOIN magic_stats_owner.color_identities ci ON p.color_identity = ci.name
 JOIN magic_stats_owner.color_components cic ON ci.name = cic.color_identity
 JOIN magic_stats_owner.colors c ON cic.color = c.name
 WHERE g.cedh = false AND d.cedh = false

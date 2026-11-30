@@ -44,12 +44,15 @@ def deck_and_player_data(draw):
     )
     players = [{'id': i + 1, 'name': name} for i, name in enumerate(player_names)]
 
-    # Generate 0-10 decks, each assigned to a random player
+    # Generate 0-10 decks, each assigned to a random player. Deck names are
+    # unique (spec S5a: unique per player; unique overall is the simple way
+    # to satisfy that).
     num_decks = draw(st.integers(min_value=0, max_value=10))
+    deck_names = draw(st.lists(name_strategy, min_size=num_decks, max_size=num_decks, unique=True))
     decks = []
     for i in range(num_decks):
         player_id = draw(st.sampled_from([p['id'] for p in players]))
-        deck_name = draw(name_strategy)
+        deck_name = deck_names[i]
         commander = draw(name_strategy)
         active = draw(st.booleans())
         decks.append({

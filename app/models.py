@@ -63,6 +63,11 @@ class Color(db.Model):
     abbreviation: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
     img: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
 
+VISIBILITY_SITE = 'site'
+VISIBILITY_PRIVATE = 'private'
+VISIBILITIES = (VISIBILITY_SITE, VISIBILITY_PRIVATE)
+
+
 class Deck(db.Model):
     __tablename__ = 'decks'
     __table_args__ = (
@@ -72,6 +77,9 @@ class Deck(db.Model):
         sa.CheckConstraint('version >= 0', name='ck_deck_version'),
         sa.CheckConstraint('patch >= 0', name='ck_deck_patch'),
         sa.CheckConstraint('change >= 0', name='ck_deck_change'),
+        # Deck names are unique per player, not site-wide (S5a, migration 005).
+        sa.UniqueConstraint('player_id', 'name', name='uq_decks_player_name'),
+        sa.CheckConstraint("visibility IN ('private', 'site')", name='ck_decks_visibility'),
         {'schema': DB_SCHEMA}
     )
 
@@ -130,6 +138,10 @@ class Deck(db.Model):
     # Listed first on My Decks (S4b, migration 004).
     pinned: so.Mapped[bool] = so.mapped_column(
         sa.Boolean, nullable=False, default=False, server_default=sa.false())
+    # 'site' = every logged-in user, 'private' = owner and admins (S5a,
+    # migration 007). Hiding private card lists from others comes with S6.
+    visibility: so.Mapped[str] = so.mapped_column(
+        sa.String, nullable=False, default=VISIBILITY_SITE, server_default=VISIBILITY_SITE)
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()
     )
@@ -222,6 +234,13 @@ class Participant(db.Model):
     removal_played: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer)
     targeted_by_removal: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer)
     protection_played: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer)
+    # Snapshot of the deck at game time (S5a, migration 006). Filled by the
+    # hooks below on insert and whenever deck_id changes; statistics about past
+    # games read these instead of the deck's current values. The deck NAME is
+    # not snapshotted (owner decision: always the current name).
+    commander: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    partner: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    color_identity: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()
     )
@@ -233,6 +252,35 @@ class Participant(db.Model):
     game: so.Mapped['Game'] = so.relationship(back_populates='participants')
     player_rel: so.Mapped['Player'] = so.relationship(back_populates='participations')
     deck: so.Mapped['Deck'] = so.relationship(back_populates='participations')
+
+def _fill_participant_snapshot(connection, participant) -> None:
+    """Copy commander, partner and color identity from the participant's deck."""
+    decks = Deck.__table__
+    row = connection.execute(
+        sa.select(decks.c.commander, decks.c.partner, decks.c.color_identity)
+        .where(decks.c.id == participant.deck_id)
+    ).first()
+    if row is not None:
+        participant.commander = row.commander
+        participant.partner = row.partner
+        participant.color_identity = row.color_identity
+
+
+@sa.event.listens_for(Participant, 'before_insert')
+def _participant_snapshot_on_insert(mapper, connection, target):
+    # A row that already carries a snapshot (update_game re-inserting a
+    # participant who kept the same deck) keeps it (owner decision Q2).
+    if target.commander is None or target.color_identity is None:
+        _fill_participant_snapshot(connection, target)
+
+
+@sa.event.listens_for(Participant, 'before_update')
+def _participant_snapshot_on_deck_change(mapper, connection, target):
+    # A changed deck means the participant played a different deck: take that
+    # deck's current values. Any other edit keeps the stored snapshot.
+    if sa.inspect(target).attrs.deck_id.history.has_changes():
+        _fill_participant_snapshot(connection, target)
+
 
 class Player(db.Model):
     __tablename__ = 'players'

@@ -31,10 +31,15 @@ class DeckAddForm(FlaskForm):
     submit = SubmitField(_l('Add Deck'))
 
     def validate_name(self, name):
-        name = db.session.scalar(sa.select(Deck).where(
-            Deck.name == name.data))
-        if name is not None:
-            raise ValidationError(_('A deck with this name already exists.'))
+        # Names are unique per player (spec S5a): only the chosen player's
+        # decks count.
+        existing = db.session.scalar(
+            sa.select(Deck.id)
+            .join(Player, Player.id == Deck.player_id)
+            .where(Deck.name == name.data, Player.name == self.player.data)
+        )
+        if existing is not None:
+            raise ValidationError(_('This player already has a deck with this name.'))
 
     def validate_commander(self, commander):
         commander = db.session.scalar(sa.select(Card).where(Card.name == commander.data))

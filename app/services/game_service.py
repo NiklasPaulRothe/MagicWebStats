@@ -219,6 +219,18 @@ def update_game(game: Game, **kwargs) -> None:
 
         # Replace participants if provided
         if participants_input is not None:
+            # Keep each participant's deck snapshot when they keep the same
+            # deck (S5a, owner decision Q2); a changed deck takes the new
+            # deck's current values (filled by the Participant insert hook).
+            old_snapshots = {
+                row.player_id: row
+                for row in db.session.execute(
+                    sa.select(Participant.player_id, Participant.deck_id, Participant.commander,
+                              Participant.partner, Participant.color_identity)
+                    .where(Participant.game_id == game.id)
+                ).all()
+            }
+
             # Remove existing participants
             db.session.execute(
                 sa.delete(Participant).where(Participant.game_id == game.id)
@@ -226,10 +238,15 @@ def update_game(game: Game, **kwargs) -> None:
 
             # Insert new participants
             for p in participants_input:
+                old = old_snapshots.get(p.player_id)
+                keep = old is not None and old.deck_id == p.deck_id
                 participant = Participant(
                     game_id=game.id,
                     player_id=p.player_id,
                     deck_id=p.deck_id,
+                    commander=old.commander if keep else None,
+                    partner=old.partner if keep else None,
+                    color_identity=old.color_identity if keep else None,
                     seat=p.seat,
                     early_sol_ring=p.early_sol_ring,
                     mulligans=p.mulligans,
