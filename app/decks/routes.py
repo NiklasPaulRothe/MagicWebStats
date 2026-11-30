@@ -969,6 +969,36 @@ def deck_overview(deck_id):
     )
 
 
+# --- Saved overview settings (spec S4a, Requirement 7) ---
+# Per user: every logged-in viewer of a deck has their own settings for it, so
+# viewing never changes the owner's view. CSRF via the X-CSRFToken header.
+
+@bp.route('/<int:deck_id>/view-settings', methods=['GET', 'PUT'], strict_slashes=False)
+@login_required
+def deck_view_settings(deck_id):
+    from app.services.view_settings import load_settings, save_settings, too_large
+
+    db.get_or_404(models.Deck, deck_id)
+    if request.method == 'GET':
+        settings, source = load_settings(current_user.id, deck_id)
+        return jsonify({'ok': True, 'settings': settings, 'source': source})
+    raw = request.get_json(silent=True)
+    if not isinstance(raw, dict) or too_large(raw):
+        return jsonify({'ok': False, 'message': _('Invalid view settings.')}), 400
+    return jsonify({'ok': True, 'settings': save_settings(current_user.id, deck_id, raw)})
+
+
+@bp.route('/view-settings/default', methods=['PUT'], strict_slashes=False)
+@login_required
+def default_view_settings():
+    from app.services.view_settings import save_settings, too_large
+
+    raw = request.get_json(silent=True)
+    if not isinstance(raw, dict) or too_large(raw):
+        return jsonify({'ok': False, 'message': _('Invalid view settings.')}), 400
+    return jsonify({'ok': True, 'settings': save_settings(current_user.id, None, raw)})
+
+
 # --- Card detail JSON (powers the overview's card popup) ---
 # Login required, like the overview it serves: returns a card's image(s), faces with
 # readable oracle text, and its rulings (by oracle_id). Rulings are empty until

@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Optional
 import sqlalchemy as sa
 import sqlalchemy.orm as so
+from sqlalchemy.dialects.postgresql import JSONB
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -724,6 +725,27 @@ class DeckFolder(db.Model):
         back_populates='parent', cascade='all, delete-orphan'
     )
     decks: so.Mapped[list['Deck']] = so.relationship(back_populates='folder')
+
+
+class DeckViewSettings(db.Model):
+    """Saved deck overview settings per user and deck (spec S4a, migration 002).
+
+    ``deck_id`` NULL is the user's default for decks without saved settings.
+    ``settings`` holds the validated choices (see app/services/view_settings.py).
+    """
+
+    __tablename__ = 'deck_view_settings'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    user_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='CASCADE'), nullable=False)
+    deck_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'))
+    settings: so.Mapped[dict] = so.mapped_column(
+        sa.JSON().with_variant(JSONB(), 'postgresql'), nullable=False)
+    updated_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now(), onupdate=sa.func.now())
 
 
 class AuditLog(db.Model):

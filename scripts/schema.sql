@@ -573,6 +573,22 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------
+-- 11c. deck_view_settings (spec S4a; migration deckbuilder/002)
+-- ---------------------------------------------------------------------------
+-- Saved deck overview settings per user and deck. deck_id NULL = the user's
+-- default for decks without saved settings.
+CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_view_settings (
+    id         SERIAL PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES magic_stats_owner.users(id) ON DELETE CASCADE,
+    deck_id    INTEGER REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    settings   JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_deck_view_settings_user_deck
+    ON magic_stats_owner.deck_view_settings (user_id, COALESCE(deck_id, 0));
+
+-- ---------------------------------------------------------------------------
 -- 12. audit_log
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.audit_log (

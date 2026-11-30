@@ -58,6 +58,7 @@ database **in number order**.
 
 | No. | File | Spec | Kind | Data-loss check (local) |
 |-----|------|------|------|-------------------------|
+| 002 | `002_deck_view_settings.sql` | S4a deck-views-and-folders | Additive: 1 table (`deck_view_settings`), 1 unique index. Empty until users change a deck view. | Applied 30.11.2026: LOSS 0, CHANGED 0, ADDED 1 (new table, 0 rows). Second apply: LOSS 0, CHANGED 0, ADDED 0 (idempotent) |
 | 001 | `001_card_data_foundation.sql` | S1 deckbuilder-card-data | Additive: 27 columns (`cards` 25, `card_faces` 2), 5 tables (`card_promo_types`, `card_frame_effects`, `card_produced_mana`, `card_token_links`, `sets`), 7 indexes. Filled by the next card import. | Applied 27.11.2026: LOSS 0, CHANGED 0, ADDED 32. Second apply: LOSS 0, CHANGED 0, ADDED 0 (idempotent) |
 
 Apply one migration locally with the check around it:
@@ -86,5 +87,7 @@ Apply one migration locally with the check around it:
 
 | 27.11.2026 | S2 english-and-translation (code only, no schema change): local snapshot `after_s2_20261128.json` compared with `after_s1import_20261127_200941.json` | LOSS 0, CHANGED 0, ADDED 0. This snapshot is also the "before" snapshot for S3 |
 | 27.11.2026 | S3 deck-routes-by-id (code only, no schema change): `after_s3_20261128.json` compared with `after_s2_20261128.json` | LOSS 0, CHANGED 0, ADDED 0 |
+| 30.11.2026 | S4a start: local snapshot `before_s4a_20261128.json` | baseline for S4a (29 tables) |
+| 30.11.2026 | Migration 002 applied to the local database (`apply_local.py`) | LOSS 0, CHANGED 0, ADDED 1 (`deck_view_settings`, 0 rows); re-run changed nothing |
 
 Note on the check: CHANGED is only reported for columns of tables whose row count did not change. In the baseline run the `cards` table gained one row, so updated prices on existing cards were not listed as CHANGED. LOSS detection (fewer rows, fewer non-NULL values, missing tables or columns) is not affected.
