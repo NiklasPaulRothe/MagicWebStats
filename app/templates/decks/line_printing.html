@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gamead.css') }}">{% endblock %}
+
+{% block content %}
+<main>
+    <h1 style="margin-bottom: 5px;">{{ _('Printing of %(name)s', name=line.name) }}</h1>
+    <p><a href="{{ url_for('decks.deck_cards_edit', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a></p>
+    {% if linked %}
+    <p>{{ _('This deck is linked to its source. Detach it to edit its cards.') }}</p>
+    {% endif %}
+    <table class="deck-games-table" id="printings-table">
+        <thead>
+            <tr><th>{{ _('Set') }}</th><th>{{ _('Number') }}</th><th>{{ _('Released') }}</th><th>{{ _('Price') }}</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for p in printings %}
+            <tr{% if current and p.id == current.id %} class="current-printing"{% endif %}>
+                <td>{{ p.set_name }} ({{ p.set_code|upper }})</td>
+                <td>{{ p.collector_number or '' }}</td>
+                <td>{{ p.released_at or '' }}</td>
+                <td>{{ p.price_eur|eur if p.price_eur is not none else '' }}</td>
+                <td>
+                    {% if not linked %}
+                    <form method="post" action="{{ url_for('decks.deck_line_printing_set', deck_id=deck.id, line_id=line.id) }}" style="display: inline;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="card_id" value="{{ p.id }}">
+                        {% if current and p.id == current.id %}
+                        <span>{{ _('Current') }}</span>
+                        {% else %}
+                        <button type="submit" name="mode" value="change" class="btn">{{ _('Use this printing') }}</button>
+                        <button type="submit" name="mode" value="add" class="btn">{{ _('Add as another line') }}</button>
+                        {% endif %}
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+        {% else %}
+        <tr><td colspan="5">{{ _('No printings found.') }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</main>
+{% endblock %}

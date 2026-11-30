@@ -12,6 +12,10 @@ DECK_EVENT_SKIP_ACTIONS = frozenset({
 })
 
 
+# Card and board edits (S6b, S6c) record their own events with the data an undo needs.
+DECK_EVENT_SKIP_PREFIXES = ('deck_card_', 'deck_cards_', 'deck_printing_', 'deck_board_')
+
+
 def write_audit_log(
     action: str,
     entity_type: str,
@@ -37,6 +41,7 @@ def write_audit_log(
     # Every audited change to a deck also goes into that deck's own history
     # (S5c). Versions and imports record their own, richer events.
     if (entity_type == 'Deck' and entity_id is not None
-            and action not in DECK_EVENT_SKIP_ACTIONS):
+            and action not in DECK_EVENT_SKIP_ACTIONS
+            and not action.startswith(DECK_EVENT_SKIP_PREFIXES)):
         from app.services.deck_history import record_event
         record_event(int(entity_id), action[:40], {'details': details})

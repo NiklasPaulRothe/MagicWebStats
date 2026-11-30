@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gamead.css') }}">{% endblock %}
+
+{% block content %}
+<main>
+    <h1 style="margin-bottom: 5px;">{{ _('Edit cards of %(name)s', name=deck.name) }}</h1>
+    <p>
+        <a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a>
+        &middot; <a href="{{ url_for('decks.deck_boards', deck_id=deck.id) }}">{{ _('Manage boards') }}</a>
+    </p>
+
+    {% if linked %}
+    <p class="flash" id="linked-notice">
+        {{ _('This deck is linked to its source, so its cards are locked. Detach it on the edit page to edit the cards. Collection status, finish and language can still be changed.') }}
+        <a href="{{ url_for('decks.deck_edit', deck_id=deck.id) }}">{{ _('Edit deck') }}</a>
+    </p>
+    {% else %}
+    <section class="form-section">
+        <h2 class="section-header">{{ _('Add a card') }}</h2>
+        <form method="post" action="{{ url_for('decks.deck_card_add', deck_id=deck.id) }}" id="add-card-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="name" id="add-card-name" list="add-card-suggestions" maxlength="255"
+                   autocomplete="off" required placeholder="{{ _('Card name') }}">
+            <datalist id="add-card-suggestions"></datalist>
+            <input type="number" name="quantity" value="1" min="1" max="999" style="width: 5em;">
+            <select name="board_id">
+                {% for board in boards %}<option value="{{ board.id }}"{% if board.kind == 'main' %} selected{% endif %}>{{ board.name }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn">{{ _('Add') }}</button>
+        </form>
+    </section>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('decks.deck_cards_bulk', deck_id=deck.id) }}" id="cards-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <section class="form-section" style="margin-top: 20px;">
+            <h2 class="section-header">{{ _('Cards') }} ({{ lines|length }})</h2>
+            <table class="deck-games-table" id="cards-table">
+                <thead>
+                    <tr>
+                        <th></th><th>{{ _('Quantity') }}</th><th>{{ _('Card') }}</th><th>{{ _('Board') }}</th>
+                        <th>{{ _('Set') }}</th><th>{{ _('Finish') }}</th><th>{{ _('Language') }}</th>
+                        <th>{{ _('Categories') }}</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for line in lines %}
+                    <tr data-line-id="{{ line.id }}">
+                        <td><input type="checkbox" name="line_id" value="{{ line.id }}" aria-label="{{ _('Select %(name)s', name=line.name) }}"></td>
+                        <td><input type="number" name="qty_{{ line.id }}" value="{{ line.count }}" min="1" max="999" style="width: 5em;"{% if linked %} disabled{% endif %}></td>
+                        <td>{{ line.name }}</td>
+                        <td>{{ line.board }}</td>
+                        <td>{{ line.set_code|upper }}</td>
+                        <td>{{ line.finish }}</td>
+                        <td>{{ line.language }}</td>
+                        <td>{{ line.categories }}</td>
+                        <td>{% if not linked %}<a href="{{ url_for('decks.deck_line_printing', deck_id=deck.id, line_id=line.id) }}">{{ _('Printing') }}</a>{% endif %}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="9">{{ _('This deck has no cards yet.') }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <section class="form-section" style="margin-top: 20px;">
+            <h2 class="section-header">{{ _('Apply to the selected cards') }}</h2>
+            {% if not linked %}
+            <p>
+                <button type="submit" name="action" value="quantity" class="btn">{{ _('Save quantities') }}</button>
+                <button type="submit" name="action" value="remove" class="btn-danger"
+                        style="background-color: #dc3545; color: white; border-radius: 6px;"
+                        onclick="return confirm({{ _('Remove the selected cards?')|tojson }});">{{ _('Remove') }}</button>
+            </p>
+            <p>
+                <select name="target_board_id">
+                    {% for board in boards %}<option value="{{ board.id }}">{{ board.name }}</option>{% endfor %}
+                </select>
+                <button type="submit" name="action" value="move" class="btn">{{ _('Move to this board') }}</button>
+            </p>
+            <p>
+                <input type="text" name="category" maxlength="60" list="category-list" placeholder="{{ _('Category') }}">
+                <button type="submit" name="action" value="category" class="btn">{{ _('Set category') }}</button>
+                <datalist id="category-list">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+            </p>
+            <p>
+                <select name="old_category">
+                    {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                </select>
+                <input type="text" name="new_category" maxlength="60" placeholder="{{ _('New name') }}">
+                <button type="submit" name="action" value="rename_category" class="btn">{{ _('Rename category') }}</button>
+                <button type="submit" name="action" value="remove_category" class="btn">{{ _('Remove category from all cards') }}</button>
+            </p>
+            {% endif %}
+            <p>
+                <input type="text" name="finish" maxlength="20" placeholder="{{ _('Finish') }}" style="width: 8em;">
+                <input type="text" name="language" maxlength="10" placeholder="{{ _('Language') }}" style="width: 6em;">
+                <button type="submit" name="action" value="finish_language" class="btn">{{ _('Set finish and language') }}</button>
+            </p>
+        </section>
+    </form>
+</main>
+<script>
+(function () {
+    var input = document.getElementById('add-card-name');
+    var list = document.getElementById('add-card-suggestions');
+    if (!input || !list) { return; }
+    var timer = null;
+    input.addEventListener('input', function () {
+        clearTimeout(timer);
+        var q = input.value.trim();
+        if (q.length < 2) { return; }
+        timer = setTimeout(function () {
+            fetch('/api/cards/autocomplete?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
+                .then(function (r) { return r.ok ? r.json() : []; })
+                .then(function (names) {
+                    list.innerHTML = '';
+                    names.forEach(function (n) { var o = document.createElement('option'); o.value = n; list.appendChild(o); });
+                })
+                .catch(function () { /* suggestions are optional */ });
+        }, 200);
+    });
+})();
+</script>
+{% endblock %}

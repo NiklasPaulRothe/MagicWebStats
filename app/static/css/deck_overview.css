@@ -1333,3 +1333,11 @@ textarea.edit-deck-input {
 
 /* Compact list at 375 px: long names wrap instead of widening the row. */
 .dv-list-item .dv-name-btn { min-width: 0; overflow-wrap: anywhere; }
+
+/* Card outside the commander's colors (spec S6c): a warning mark, never a block. */
+.dv-warn { color: #f4c430; margin-left: 6px; cursor: help; }
+.stack-card { position: relative; }
+.stack-card > .dv-warn {
+    position: absolute; top: 4px; left: 4px; margin: 0; padding: 0 4px;
+    background: rgba(20, 20, 20, 0.85); border-radius: 4px; font-size: 14px; line-height: 1.3;
+}

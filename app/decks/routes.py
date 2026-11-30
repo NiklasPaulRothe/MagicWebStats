@@ -841,6 +841,7 @@ def deck_overview(deck_id):
         edit_form=edit_form,
         deck_version=f"{deck.version}.{deck.patch}.{deck.change}",
         deck_has_source=bool(deck.decksite and deck.archidekt_id),
+        deck_linked=bool(deck.decklist or deck.archidekt_id),
     )
 
 
@@ -1027,6 +1028,10 @@ def set_card_printing(deck_id, card_id):
     ).scalar_one()
     if deck.player_id != user.player_id:
         return jsonify({'ok': False, 'message': _('Not allowed.')}), 403
+    from app.services.deck_card_service import is_linked
+    if is_linked(deck):   # S6c: a linked deck is locked for card edits until it is detached
+        return jsonify({'ok': False, 'message': _(
+            'This deck is linked to its source. Detach it to edit its cards.')}), 403
 
     payload = request.get_json(silent=True) or {}
     new_card_id = (payload.get('printing_id') or '').strip()
@@ -1058,7 +1063,8 @@ def set_card_printing(deck_id, card_id):
 
     component.card_id = new_card_id
     record_event(deck.id, 'printing_change', {
-        'name': component.name, 'old_card_id': card_id, 'new_card_id': new_card_id})
+        'line_id': component.id, 'name': component.name, 'old_card_id': card_id,
+        'new_card_id': new_card_id})
     db.session.commit()
 
     # Changing the printing changes the card's collection pool, so recompute
@@ -1112,6 +1118,14 @@ def set_component_collection(deck_id, component_id):
     # "leave it". Validate a provided printing is the same card (same oracle).
     set_card_id = 'printing_id' in payload
     new_card_id = (payload.get('printing_id') or None)
+    if set_card_id:
+        # Changing the printing is a card edit: locked on a linked deck (S6c). Status, finish
+        # and language are collection fields and stay editable.
+        from app.services.deck_card_service import is_linked
+        locked_deck = db.session.get(models.Deck, deck_id)
+        if locked_deck is not None and is_linked(locked_deck):
+            return jsonify({'ok': False, 'message': _(
+                'This deck is linked to its source. Detach it to edit its cards.')}), 403
 
     finish = payload.get('finish')      # None -> leave unchanged
     language = payload.get('language')  # None -> leave unchanged
@@ -1759,3 +1773,160 @@ def deck_board_move(deck_id):
         db.session.rollback()
         flash(str(error))
     return _boards_redirect(deck_id)
+
+
+# --- Card edits (spec S6c): one server-rendered page for the owner, plus an add box on the
+# overview. A linked deck is locked for card edits (collection status, finish and language stay
+# editable). Every route is login-protected; the service checks ownership. ---
+
+def _cards_redirect(deck_id):
+    if (request.form.get('next') or '') == 'overview':
+        return redirect(url_for('decks.deck_overview', deck_id=deck_id))
+    return redirect(url_for('decks.deck_cards_edit', deck_id=deck_id))
+
+
+def _run_card_edit(deck_id, action, audit_action, message=None):
+    """Run ``action(deck)`` for the owner; commit and audit on success, flash the error otherwise."""
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    try:
+        result = action(deck)
+        write_audit_log(audit_action, 'Deck', deck.id, f'{audit_action}: {deck.name}')
+        db.session.commit()
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+        return None
+    if message is not None:
+        flash(message(result))
+    return result
+
+
+@bp.route('/<int:deck_id>/cards/edit', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_cards_edit(deck_id):
+    from sqlalchemy.orm import selectinload
+    from app.services.deck_board_service import deck_boards as list_boards
+    from app.services.deck_card_service import is_linked
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    rows = db.session.execute(
+        sa.select(models.DeckComponent, models.DeckBoard, models.Card)
+        .join(models.DeckBoard, models.DeckBoard.id == models.DeckComponent.board_id)
+        .outerjoin(models.Card, models.Card.id == models.DeckComponent.card_id)
+        .where(models.DeckComponent.deck_id == deck.id)
+        .options(selectinload(models.DeckComponent.categories))
+        .order_by(models.DeckBoard.position, models.DeckComponent.name, models.DeckComponent.id)).all()
+    lines = [{
+        'id': line.id, 'name': line.name, 'count': line.count or 1, 'board': board.name,
+        'set_code': (card.set_code if card else '') or '', 'finish': line.physical_finish,
+        'language': line.physical_language,
+        'categories': ', '.join(c.category for c in sorted(line.categories, key=lambda c: c.position)),
+    } for line, board, card in rows]
+    all_categories = sorted({c.strip() for row in lines for c in row['categories'].split(',') if c.strip()},
+                            key=str.lower)
+    return render_template('decks/cards_edit.html', deck=deck, lines=lines, boards=list_boards(deck.id),
+                           linked=is_linked(deck), categories=all_categories)
+
+
+@bp.route('/<int:deck_id>/cards', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_card_add(deck_id):
+    from app.services.deck_board_service import get_board
+    from app.services.deck_card_service import add_card
+
+    def action(deck):
+        board_id = request.form.get('board_id', type=int)
+        board = get_board(deck, board_id) if board_id is not None else None
+        line = add_card(deck, current_user, request.form.get('name'), board=board,
+                        quantity=request.form.get('quantity', 1))
+        return line
+
+    line = _run_card_edit(deck_id, action, 'deck_card_add',
+                          lambda l: _('Added %(name)s.', name=l.name))
+    return _cards_redirect(deck_id)
+
+
+@bp.route('/<int:deck_id>/cards/bulk', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_cards_bulk(deck_id):
+    """Apply one action to the checked lines (or, for quantity, to every changed row)."""
+    from app.services.deck_board_service import get_board, move_lines
+    from app.services import deck_card_service as cards
+
+    action_name = request.form.get('action', '')
+    line_ids = [i for i in request.form.getlist('line_id') if i.isdigit()]
+
+    def action(deck):
+        if action_name == 'quantity':
+            changed = 0
+            current = {l.id: (l.count or 1) for l in db.session.scalars(
+                sa.select(models.DeckComponent).where(models.DeckComponent.deck_id == deck.id))}
+            for key, value in request.form.items():
+                if key.startswith('qty_') and key[4:].isdigit() and int(key[4:]) in current:
+                    if str(current[int(key[4:])]) != value.strip():
+                        cards.set_quantity(deck, current_user, int(key[4:]), value)
+                        changed += 1
+            return changed
+        if action_name == 'remove':
+            return cards.remove_lines(deck, current_user, line_ids)
+        if action_name == 'move':
+            return move_lines(deck, current_user, line_ids,
+                              get_board(deck, request.form.get('target_board_id', type=int)))
+        if action_name == 'category':
+            return cards.set_categories(deck, current_user, line_ids,
+                                        [request.form.get('category', '')])
+        if action_name == 'rename_category':
+            return cards.rename_category(deck, current_user, request.form.get('old_category'),
+                                         request.form.get('new_category'))
+        if action_name == 'remove_category':
+            return cards.remove_category(deck, current_user, request.form.get('old_category'))
+        if action_name == 'finish_language':
+            return cards.set_finish_language(deck, current_user, line_ids,
+                                             finish=request.form.get('finish'),
+                                             language=request.form.get('language'))
+        raise DeckEditError(_('Unknown action.'))
+
+    _run_card_edit(deck_id, action, 'deck_cards_' + (action_name or 'none'),
+                   lambda n: ngettext('%(num)s card changed.', '%(num)s cards changed.', n))
+    return _cards_redirect(deck_id)
+
+
+@bp.route('/<int:deck_id>/lines/<int:line_id>/printing', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_line_printing(deck_id, line_id):
+    """Pick the printing of ONE line (the same card on two lines keeps two printings)."""
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    line = db.session.get(models.DeckComponent, line_id)
+    if line is None or line.deck_id != deck.id:
+        abort(404)
+    card = db.session.get(models.Card, line.card_id) if line.card_id else None
+    printings = []
+    if card is not None:
+        printings = db.session.scalars(
+            sa.select(models.Card).where(models.Card.oracle_id == card.oracle_id)
+            .order_by(models.Card.released_at.desc(), models.Card.id)).all()
+    from app.services.deck_card_service import is_linked
+    return render_template('decks/line_printing.html', deck=deck, line=line, current=card,
+                           printings=printings, linked=is_linked(deck))
+
+
+@bp.route('/<int:deck_id>/lines/<int:line_id>/printing', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_line_printing_set(deck_id, line_id):
+    from app.services.deck_card_service import add_printing, change_printing
+    mode = request.form.get('mode', 'change')
+    card_id = request.form.get('card_id')
+
+    def action(deck):
+        if mode == 'add':
+            return add_printing(deck, current_user, line_id, card_id)
+        return change_printing(deck, current_user, line_id, card_id)
+
+    _run_card_edit(deck_id, action, 'deck_printing_' + ('add' if mode == 'add' else 'change'),
+                   lambda _r: _('Printing saved.'))
+    return redirect(url_for('decks.deck_cards_edit', deck_id=deck_id))

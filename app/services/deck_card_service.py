@@ -1,0 +1,368 @@
+"""Editing the cards of a deck (S6c): add, quantity, remove, printing, categories, bulk edits.
+
+Nothing here commits; the caller owns the transaction. Every change writes a deck event that
+holds the state of the touched lines *before* the change, so S6d can undo it.
+
+Rules (owner answers): only the owner edits; a deck that is linked to an external source is
+locked for card edits until it is detached (collection status, finish and language stay
+editable); the same card may be on several lines with different printings; the owned-first
+rule picks the printing only when a card is added.
+"""
+
+from __future__ import annotations
+
+import sqlalchemy as sa
+
+from app import db
+from app.models import (BOARD_MAIN, Card, DeckBoard, DeckComponent, DeckComponentCategory)
+from app.services.deck_edit_service import DeckEditError, can_edit
+from app.services.deck_history import record_event
+
+MAX_LINES_PER_DECK = 5000
+MAX_QUANTITY = 999
+MAX_BULK_LINES = 500
+CATEGORY_MAX_LENGTH = 60
+MAX_CATEGORIES_PER_CARD = 10
+EVENT_LINE_LIMIT = 200
+DEFAULT_FINISH = 'Normal'
+DEFAULT_LANGUAGE = 'EN'
+
+
+def is_linked(deck) -> bool:
+    """True when the deck is linked to an external source (its cards come from there)."""
+    return bool(deck.decklist or deck.archidekt_id)
+
+
+def _check_owner(deck, user) -> None:
+    from app.i18n import _
+    if not can_edit(deck, user):
+        raise DeckEditError(_('You are not allowed to edit this deck.'))
+
+
+def check_cards_editable(deck, user) -> None:
+    """Owner only, and not while the deck is linked (owner answer Q3)."""
+    from app.i18n import _
+    _check_owner(deck, user)
+    if is_linked(deck):
+        raise DeckEditError(_('This deck is linked to its source. Detach it to edit its cards.'))
+
+
+# --- line state for events ---------------------------------------------------------------
+
+def line_state(line: DeckComponent, board_name: str | None = None) -> dict:
+    """What an undo needs to rebuild a line."""
+    return {
+        'line_id': line.id, 'card_id': line.card_id, 'name': line.name, 'count': line.count,
+        'board_id': line.board_id, 'board': board_name,
+        'finish': line.physical_finish, 'language': line.physical_language,
+        'status': line.physical_status,
+        'categories': [c.category for c in sorted(line.categories, key=lambda c: c.position)],
+    }
+
+
+def _states(lines) -> list[dict]:
+    names = {b.id: b.name for b in db.session.scalars(
+        sa.select(DeckBoard).where(DeckBoard.id.in_({line.board_id for line in lines})))} if lines else {}
+    return [line_state(line, names.get(line.board_id)) for line in lines]
+
+
+def _event_lines(states: list[dict]) -> dict:
+    return {'lines': states[:EVENT_LINE_LIMIT], 'total': len(states)}
+
+
+# --- looking lines and boards up ----------------------------------------------------------
+
+def _get_lines(deck, line_ids) -> list[DeckComponent]:
+    """The lines (all of this deck), or a DeckEditError. All or nothing."""
+    from app.i18n import _
+    try:
+        ids = sorted({int(i) for i in line_ids})
+    except (TypeError, ValueError):
+        raise DeckEditError(_('Card not found in this deck.'))
+    if not ids:
+        raise DeckEditError(_('No cards selected.'))
+    if len(ids) > MAX_BULK_LINES:
+        raise DeckEditError(_('At most %(max)s cards can be edited at once.', max=MAX_BULK_LINES))
+    lines = list(db.session.scalars(
+        sa.select(DeckComponent).where(DeckComponent.id.in_(ids), DeckComponent.deck_id == deck.id)))
+    if len(lines) != len(ids):
+        raise DeckEditError(_('Card not found in this deck.'))
+    return lines
+
+
+def _main_board(deck) -> DeckBoard:
+    return db.session.scalar(sa.select(DeckBoard).where(
+        DeckBoard.deck_id == deck.id, DeckBoard.kind == BOARD_MAIN))
+
+
+def _line_count(deck) -> int:
+    return db.session.scalar(
+        sa.select(sa.func.count()).select_from(DeckComponent).where(DeckComponent.deck_id == deck.id)) or 0
+
+
+def _check_quantity(quantity) -> int:
+    from app.i18n import _
+    try:
+        quantity = int(quantity)
+    except (TypeError, ValueError):
+        raise DeckEditError(_('The quantity must be a number from 1 to %(max)s.', max=MAX_QUANTITY))
+    if not 1 <= quantity <= MAX_QUANTITY:
+        raise DeckEditError(_('The quantity must be a number from 1 to %(max)s.', max=MAX_QUANTITY))
+    return quantity
+
+
+# --- default printing (C5, owned first) ---------------------------------------------------
+
+def choose_default_printing(player_id: int | None, printings: list[Card]) -> Card:
+    """Owned-first rule: an owned copy not assigned to another deck (oldest first), then the
+    oldest owned printing, then the newest non-promo printing when nothing is owned."""
+    owned_free, owned_any = [], []
+    if player_id is not None:
+        from app.services.collection_service import _player_claimed_pools, _player_owned_pools
+        owned, claimed = _player_owned_pools(player_id), _player_claimed_pools(player_id)
+        for card in printings:
+            have = sum(n for key, n in owned.items() if key[0] == card.id)
+            used = sum(n for key, n in claimed.items() if key[0] == card.id)
+            if have > 0:
+                owned_any.append(card)
+                if have > used:
+                    owned_free.append(card)
+
+    def oldest(cards):
+        return min(cards, key=lambda c: (c.released_at is None, c.released_at or 0, c.id))
+
+    if owned_free:
+        return oldest(owned_free)
+    if owned_any:
+        return oldest(owned_any)
+    english = [c for c in printings if (c.lang or 'en').lower() == 'en'] or printings
+    regular = [c for c in english if not c.promo] or english
+    return max(regular, key=lambda c: (c.released_at is not None, c.released_at or 0, c.id))
+
+
+# --- add, quantity, remove ---------------------------------------------------------------
+
+def add_card(deck, user, name, *, board=None, quantity=1) -> DeckComponent:
+    """Add a card by name. A line with the same printing, finish, language and board gets the
+    quantity added; otherwise a new line is created. Does not commit."""
+    from app.i18n import _
+    check_cards_editable(deck, user)
+    quantity = _check_quantity(quantity)
+    name = (name or '').strip()
+    if not name:
+        raise DeckEditError(_('Name is required.'))
+    printings = list(db.session.scalars(
+        sa.select(Card).where(sa.func.lower(Card.name) == name.lower())))
+    if not printings:
+        raise DeckEditError(_('This card does not exist in the database.'))
+    board = board or _main_board(deck)
+    if board is None or board.deck_id != deck.id:
+        raise DeckEditError(_('Board not found.'))
+
+    card = choose_default_printing(getattr(user, 'player_id', None), printings)
+    same = db.session.scalar(sa.select(DeckComponent).where(
+        DeckComponent.deck_id == deck.id, DeckComponent.card_id == card.id,
+        DeckComponent.board_id == board.id,
+        sa.func.lower(DeckComponent.physical_finish) == DEFAULT_FINISH.lower(),
+        sa.func.lower(DeckComponent.physical_language) == DEFAULT_LANGUAGE.lower()).limit(1))
+    if same is not None:
+        before = _states([same])
+        same.count = min((same.count or 0) + quantity, MAX_QUANTITY)
+        record_event(deck.id, 'card_add', {'merged': True, 'name': same.name, 'card_id': card.id,
+                                           'board': board.name, 'quantity': quantity,
+                                           'before': _event_lines(before)})
+        return same
+    if _line_count(deck) >= MAX_LINES_PER_DECK:
+        raise DeckEditError(_('A deck can have at most %(max)s card lines.', max=MAX_LINES_PER_DECK))
+    line = DeckComponent(
+        deck_id=deck.id, card_id=card.id, name=card.name, count=quantity, board_id=board.id,
+        in_deck=board.counts_deck,   # a write: the hook keeps in_deck equal to the board's flag
+        physical_status='unset', physical_finish=DEFAULT_FINISH, physical_language=DEFAULT_LANGUAGE)
+    db.session.add(line)
+    db.session.flush()
+    record_event(deck.id, 'card_add', {'merged': False, 'line_id': line.id, 'name': card.name,
+                                       'card_id': card.id, 'board': board.name, 'quantity': quantity})
+    return line
+
+
+def set_quantity(deck, user, line_id, quantity) -> None:
+    """Change one line's quantity. Does not commit."""
+    check_cards_editable(deck, user)
+    quantity = _check_quantity(quantity)
+    line = _get_lines(deck, [line_id])[0]
+    if line.count == quantity:
+        return
+    before = _states([line])
+    line.count = quantity
+    record_event(deck.id, 'card_quantity', {'name': line.name, 'old': before[0]['count'],
+                                            'new': quantity, 'before': _event_lines(before)})
+
+
+def remove_lines(deck, user, line_ids) -> int:
+    """Remove lines (their categories and collection marks go with them). Returns how many."""
+    check_cards_editable(deck, user)
+    lines = _get_lines(deck, line_ids)
+    before = _states(lines)
+    names = [line.name for line in lines]
+    for line in lines:
+        db.session.delete(line)
+    db.session.flush()
+    record_event(deck.id, 'card_remove', {'count': len(lines), 'cards': names[:EVENT_LINE_LIMIT],
+                                          'before': _event_lines(before)})
+    return len(lines)
+
+
+# --- printing per line (C4) ---------------------------------------------------------------
+
+def _same_card_printing(line: DeckComponent, card_id) -> Card:
+    from app.i18n import _
+    new = db.session.get(Card, card_id) if card_id else None
+    if new is None:
+        raise DeckEditError(_('Chosen printing not found.'))
+    old = db.session.get(Card, line.card_id) if line.card_id else None
+    if old is not None and new.oracle_id != old.oracle_id:
+        raise DeckEditError(_('Printing does not match the card.'))
+    return new
+
+
+def change_printing(deck, user, line_id, card_id) -> None:
+    """Choose the printing of ONE line. Quantity, board, categories and mark stay. No commit."""
+    check_cards_editable(deck, user)
+    line = _get_lines(deck, [line_id])[0]
+    new = _same_card_printing(line, card_id)
+    if line.card_id == new.id:
+        return
+    old_id = line.card_id
+    line.card_id = new.id
+    record_event(deck.id, 'printing_change', {'line_id': line.id, 'name': line.name,
+                                              'old_card_id': old_id, 'new_card_id': new.id})
+
+
+def add_printing(deck, user, line_id, card_id) -> DeckComponent:
+    """Add another printing of the same card: a new line with quantity 1 on the same board,
+    with the same categories. Does not commit."""
+    from app.i18n import _
+    check_cards_editable(deck, user)
+    line = _get_lines(deck, [line_id])[0]
+    new = _same_card_printing(line, card_id)
+    if _line_count(deck) >= MAX_LINES_PER_DECK:
+        raise DeckEditError(_('A deck can have at most %(max)s card lines.', max=MAX_LINES_PER_DECK))
+    copy = DeckComponent(
+        deck_id=deck.id, card_id=new.id, name=line.name, count=1, board_id=line.board_id,
+        physical_status='unset', physical_finish=line.physical_finish,
+        physical_language=line.physical_language)
+    copy.categories = [DeckComponentCategory(category=c.category, position=c.position)
+                       for c in line.categories]
+    db.session.add(copy)
+    db.session.flush()
+    record_event(deck.id, 'card_add', {'merged': False, 'line_id': copy.id, 'name': copy.name,
+                                       'card_id': new.id, 'board': None, 'quantity': 1,
+                                       'from_line_id': line.id})
+    return copy
+
+
+# --- categories (C6) ----------------------------------------------------------------------
+
+def clean_categories(categories) -> list[str]:
+    """Trimmed, de-duplicated (case-insensitive) categories; at most 10, 1 to 60 characters each."""
+    from app.i18n import _
+    seen, result = set(), []
+    for raw in categories or []:
+        name = (raw or '').strip()
+        if not name:
+            continue
+        if len(name) > CATEGORY_MAX_LENGTH:
+            raise DeckEditError(_('A category name can have at most %(max)s characters.',
+                                  max=CATEGORY_MAX_LENGTH))
+        if name.lower() not in seen:
+            seen.add(name.lower())
+            result.append(name)
+    if len(result) > MAX_CATEGORIES_PER_CARD:
+        raise DeckEditError(_('A card can have at most %(max)s categories.', max=MAX_CATEGORIES_PER_CARD))
+    return result
+
+
+def _write_categories(line: DeckComponent, categories: list[str]) -> None:
+    line.categories = [DeckComponentCategory(category=name, position=index)
+                       for index, name in enumerate(categories)]
+
+
+def set_categories(deck, user, line_ids, categories) -> int:
+    """Replace the categories of the lines (first = primary). Returns the number of lines."""
+    check_cards_editable(deck, user)
+    categories = clean_categories(categories)
+    lines = _get_lines(deck, line_ids)
+    before = _states(lines)
+    for line in lines:
+        _write_categories(line, categories)
+    db.session.flush()
+    record_event(deck.id, 'category_set', {'categories': categories, 'count': len(lines),
+                                           'before': _event_lines(before)})
+    return len(lines)
+
+
+def rename_category(deck, user, old, new) -> int:
+    """Rename a category on every line of the deck. A line that already has the new name
+    just loses the old one. Returns the number of lines changed."""
+    from app.i18n import _
+    check_cards_editable(deck, user)
+    old = (old or '').strip()
+    new = clean_categories([new])
+    if not old or not new:
+        raise DeckEditError(_('Name is required.'))
+    new = new[0]
+    lines = [line for line in db.session.scalars(
+        sa.select(DeckComponent).where(DeckComponent.deck_id == deck.id))
+        if any(c.category == old for c in line.categories)]
+    before = _states(lines)
+    for line in lines:
+        names = [c.category for c in sorted(line.categories, key=lambda c: c.position)]
+        renamed = [new if n == old else n for n in names]
+        _write_categories(line, clean_categories(renamed))
+    db.session.flush()
+    if lines:
+        record_event(deck.id, 'category_rename', {'old': old, 'new': new, 'count': len(lines),
+                                                  'before': _event_lines(before)})
+    return len(lines)
+
+
+def remove_category(deck, user, name) -> int:
+    """Remove a category from every line of the deck. Returns the number of lines changed."""
+    check_cards_editable(deck, user)
+    name = (name or '').strip()
+    lines = [line for line in db.session.scalars(
+        sa.select(DeckComponent).where(DeckComponent.deck_id == deck.id))
+        if any(c.category == name for c in line.categories)]
+    before = _states(lines)
+    for line in lines:
+        names = [c.category for c in sorted(line.categories, key=lambda c: c.position) if c.category != name]
+        _write_categories(line, names)
+    db.session.flush()
+    if lines:
+        record_event(deck.id, 'category_remove', {'name': name, 'count': len(lines),
+                                                  'before': _event_lines(before)})
+    return len(lines)
+
+
+# --- finish and language (collection fields; allowed on linked decks) ----------------------
+
+def set_finish_language(deck, user, line_ids, *, finish=None, language=None) -> int:
+    """Set finish and/or language of the lines. These belong to the collection mark, so they stay
+    editable on a linked deck. Does not commit."""
+    from app.i18n import _
+    _check_owner(deck, user)
+    finish = (finish or '').strip() or None
+    language = (language or '').strip() or None
+    if finish is None and language is None:
+        raise DeckEditError(_('Nothing to change.'))
+    lines = _get_lines(deck, line_ids)
+    before = _states(lines)
+    for line in lines:
+        if finish is not None:
+            line.physical_finish = finish
+        if language is not None:
+            line.physical_language = language
+    db.session.flush()
+    record_event(deck.id, 'collection_mark', {'finish': finish, 'language': language, 'count': len(lines),
+                                              'before': _event_lines(before)})
+    return len(lines)

@@ -133,10 +133,12 @@ def move_lines(deck, user, line_ids, target) -> int:
     """Move card lines of this deck to another board. Returns how many lines moved.
 
     Only ``board_id`` changes; the line keeps its printing, categories, collection mark and
-    finish. ``in_deck`` follows the new board (hook). Does not commit.
+    finish. ``in_deck`` follows the new board (hook). A linked deck is locked (S6c). Does not
+    commit.
     """
     from app.i18n import _
-    _check_owner(deck, user)
+    from app.services.deck_card_service import check_cards_editable
+    check_cards_editable(deck, user)   # owner only, and not while the deck is linked
     target = get_board(deck, target.id)
     ids = sorted({int(i) for i in line_ids})
     if not ids:
@@ -161,14 +163,16 @@ def move_lines(deck, user, line_ids, target) -> int:
             raise DeckEditError(_('The commander zone holds at most %(max)s cards.',
                                   max=COMMANDER_ZONE_LIMIT))
 
+    from app.services.deck_card_service import _event_lines, _states
     from_boards = {db.session.get(DeckBoard, line.board_id).name for line in lines}
     names = [line.name for line in lines]
+    before = _event_lines(_states(lines))   # what an undo needs (spec S6d)
     for line in lines:
         line.board_id = target.id
     db.session.flush()
     record_event(deck.id, 'board_move', {
         'to': target.name, 'from': sorted(from_boards), 'count': len(lines),
-        'cards': names[:EVENT_NAME_LIMIT]})
+        'cards': names[:EVENT_NAME_LIMIT], 'before': before})
     return len(lines)
 
 

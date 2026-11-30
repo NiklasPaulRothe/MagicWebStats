@@ -136,6 +136,14 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None, board=BOARD
 
     commander_keys = name_keys(deck.commander) | name_keys(deck.partner)
 
+    # Colours the deck may use (S6c, C20); None when the deck's identity is unknown, then nothing is flagged.
+    from app.services.my_decks_service import _color_lookup
+    known = _color_lookup().get(deck.color_identity)
+    if known is not None:
+        deck_letters = set(known['letters'])
+    else:
+        deck_letters = set() if deck.color_identity == 'Colorless' else None
+
     entries = []
     for comp in components:
         card = cards.get(comp.card_id)
@@ -181,6 +189,9 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None, board=BOARD
             'categories': categories,
             'is_commander': is_commander,
             'physical_status': comp.physical_status,
+            # A warning only, never a block: the card has a colour the deck's identity lacks.
+            'outside_identity': bool(card and deck_letters is not None
+                                     and set(_colors(card.color_identity)) - deck_letters),
             'board_id': boards_by_line[comp.id].id,
             'counts_price': bool(boards_by_line[comp.id].counts_price),
             'board_name': boards_by_line[comp.id].name,

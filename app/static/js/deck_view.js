@@ -245,6 +245,16 @@
         return m;
     }
 
+    // Warning (never a block) for a card outside the deck's colour identity (S6c).
+    function warnMark(e) {
+        if (!e.outside_identity) { return null; }
+        var w = el('span', 'dv-warn', '\u26A0');
+        w.title = t("Outside the commander's colors");
+        w.setAttribute('role', 'img');
+        w.setAttribute('aria-label', w.title);
+        return w;
+    }
+
     function cardButton(e, cls) {
         var b = el('button', cls);
         b.type = 'button';
@@ -306,6 +316,8 @@
                 li.appendChild(b);
                 var m = marker(e);
                 if (m) { li.appendChild(m); }
+                var w = warnMark(e);
+                if (w) { li.appendChild(w); }
                 ul.appendChild(li);
             });
             col.appendChild(ul);
@@ -322,6 +334,8 @@
                 var b = cardButton(e, 'stack-card-btn dv-name-btn');
                 b.textContent = e.name;
                 td.appendChild(b);
+                var warn = warnMark(e);
+                if (warn) { td.appendChild(warn); }
                 e.categories.forEach(function (c) {
                     var chip = el('button', 'dv-cat-chip' + (highlight === c ? ' is-active' : ''), c);
                     chip.type = 'button';

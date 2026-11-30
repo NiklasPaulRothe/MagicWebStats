@@ -212,6 +212,7 @@ JS_MESSAGES = [
     N_('no price'),
     N_('Saved'),
     N_('Highlight this category'),
+    N_("Outside the commander's colors"),
     N_('Highlighting "%(category)s". Press Escape to clear.'),
     N_('View %(name)s'),
     N_('View %(name)s (x%(count)s)'),

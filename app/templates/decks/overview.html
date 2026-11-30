@@ -31,7 +31,18 @@
            {% if tab.key == board_selected %}aria-current="page"{% endif %}>{{ tab.name }} <small>{{ tab.count }}</small></a>
         {% endfor %}
         {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_boards', deck_id=deck_id) }}">{{ _('Manage boards') }}</a>{% endif %}
+        {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_cards_edit', deck_id=deck_id) }}">{{ _('Edit cards') }}</a>{% endif %}
     </nav>
+
+    {% if is_owner and not deck_linked %}
+    <form method="post" action="{{ url_for('decks.deck_card_add', deck_id=deck_id) }}" class="dv-add-card" id="dv-add-card">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="overview">
+        <input type="text" name="name" maxlength="255" required placeholder="{{ _('Add a card (name)') }}" aria-label="{{ _('Card name') }}">
+        <input type="number" name="quantity" value="1" min="1" max="999" aria-label="{{ _('Quantity') }}" style="width: 5em;">
+        <button type="submit" class="dv-btn">{{ _('Add') }}</button>
+    </form>
+    {% endif %}
 
     {% if has_cards %}
     <section class="dv-toolbar" aria-label="{{ _('View options') }}">
