@@ -55,7 +55,12 @@
         {% if h.owner %}{% set _x = tabs.append(('history', _('History'), url_for('decks.deck_history', deck_id=h.id), 0)) %}{% endif %}
         {% if h.owner %}{% set _x = tabs.append(('settings', _('Settings'), url_for('decks.deck_edit', deck_id=h.id), 0)) %}{% endif %}
         {% for key, label, href, count in tabs %}
-        <a class="hub-tab{% if hub_tab == key %} is-active{% endif %}" href="{{ href }}"{% if key == 'analysis' %} id="dv-analysis-link"{% endif %}{% if hub_tab == key %} aria-current="page"{% endif %}>{{ label }}{% if count %} <small>{{ count }}</small>{% endif %}</a>
+        {% if key == 'analysis' %}
+        {# Analysis is a popup, not a page. #}
+        <button type="button" class="hub-tab hub-tab-popup" id="dv-analysis-link" aria-haspopup="dialog" data-url="{{ href }}">{{ label }}</button>
+        {% else %}
+        <a class="hub-tab{% if hub_tab == key %} is-active{% endif %}" href="{{ href }}"{% if hub_tab == key %} aria-current="page"{% endif %}>{{ label }}{% if count %} <small>{{ count }}</small>{% endif %}</a>
+        {% endif %}
         {% endfor %}
         {# Change history: a popup with the latest changes, each with Undo; an undone change gets Redo. #}
         {% if h.owner %}
@@ -66,6 +71,60 @@
         {% endif %}
     </nav>
 </section>
+
+{% if h.cards_visible %}
+<div class="ch-modal" id="analysis-modal" hidden role="dialog" aria-modal="true" aria-labelledby="analysis-title">
+    <div class="ch-backdrop" data-analysis-close="1"></div>
+    <div class="ch-dialog ch-dialog-wide" role="document">
+        <button type="button" class="ch-close" data-analysis-close="1" aria-label="{{ _('Close') }}">&times;</button>
+        <h2 class="ch-title" id="analysis-title">{{ _('Analysis') }}</h2>
+        <p class="ch-status" id="analysis-status" aria-live="polite"></p>
+        <div class="ch-body" id="analysis-body"></div>
+    </div>
+</div>
+<script>
+// The Analysis popup: loaded when it opens (always current), the dropdown of the types card switches its view.
+(function () {
+    var open = document.getElementById('dv-analysis-link'), modal = document.getElementById('analysis-modal');
+    if (!open || !modal) { return; }
+    var body = document.getElementById('analysis-body'), status = document.getElementById('analysis-status');
+    var KEY = 'mtgstats.analysis.breakdown';
+    function pane(value) {
+        body.querySelectorAll('#da-breakdown [data-pane]').forEach(function (p) {
+            p.hidden = p.getAttribute('data-pane') !== value;
+        });
+    }
+    function wire() {
+        var select = body.querySelector('#da-breakdown-select');
+        if (!select) { return; }
+        var saved = null;
+        try { saved = localStorage.getItem(KEY); } catch (e) { /* storage blocked */ }
+        if (saved && select.querySelector('option[value="' + saved + '"]')) { select.value = saved; }
+        pane(select.value);
+    }
+    body.addEventListener('change', function (e) {
+        if (e.target && e.target.id === 'da-breakdown-select') {
+            pane(e.target.value);
+            try { localStorage.setItem(KEY, e.target.value); } catch (err) { /* ignore */ }
+        }
+    });
+    function show() {
+        modal.hidden = false;
+        status.textContent = t('Loading\u2026');
+        fetch(open.getAttribute('data-url'), { credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.text(); })
+            .then(function (html) { body.innerHTML = html; status.textContent = ''; wire(); })
+            .catch(function (err) { status.textContent = String(err.message || err); });
+    }
+    function hide() { modal.hidden = true; }
+    open.addEventListener('click', show);
+    modal.addEventListener('click', function (e) {
+        if (e.target.getAttribute && e.target.getAttribute('data-analysis-close')) { hide(); }
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) { hide(); } });
+})();
+</script>
+{% endif %}
 
 {% if h.owner %}
 <div class="ch-modal" id="changes-modal" hidden role="dialog" aria-modal="true" aria-labelledby="changes-title">

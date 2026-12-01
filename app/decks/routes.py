@@ -1196,15 +1196,14 @@ def deck_entries(deck_id):
 @bp.route('/<int:deck_id>/analysis', methods=['GET'], strict_slashes=False)
 @login_required
 def deck_analysis(deck_id):
-    """Curve, pips, types, mana production, legality, bracket estimate, roles and prices (spec S11a)."""
+    """Curve, color symbols, mana sources, types, roles, categories and bracket facts (spec S11a). A fragment: the
+    "Analysis" popup of the deck header loads it. The legality is part of the header."""
     from app.services.deck_analysis_service import analyse_deck
-    from app.services.format_rules_service import check_deck
 
     deck = db.get_or_404(models.Deck, deck_id)
     _require_card_access(deck)
-    return render_template(
-        'decks/analysis.html', deck=deck, analysis=analyse_deck(deck), rules=check_deck(deck),
-        is_owner=can_edit(deck, current_user))
+    return render_template('decks/_analysis.html', deck=deck, analysis=analyse_deck(deck),
+                           is_owner=can_edit(deck, current_user))
 
 
 # --- Saved overview settings (spec S4a, Requirement 7) ---

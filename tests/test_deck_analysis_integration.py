@@ -129,10 +129,12 @@ def test_the_owner_sees_the_analysis(app, base):
     r = _client(app, 1).get('/decks/1/analysis')
     assert r.status_code == 200
     html = r.get_data(as_text=True)
-    for marker in ('da-legality', 'da-bracket-value', 'da-curve', 'da-pips', 'da-types', 'da-production',
-                   'da-roles', 'da-prices', 'da-top-prices'):
+    for marker in ('da-bracket-value', 'da-curve', 'da-pips', 'da-types', 'da-production', 'da-roles'):
         assert marker in html
-    assert "Gaea&#39;s Cradle" in html or "Gaea's Cradle" in html
+    assert 'da-legality' not in html and 'da-price-total' not in html      # the header has the legality
+    assert 'da-top-prices' not in html                                     # the list of the dearest cards is gone
+    assert '<html' not in html                                             # a fragment for the popup
+    assert 'da-donut' in html and 'da-seg-' in html                        # the donut and the stacked curve
 
 
 def test_another_user_sees_a_site_wide_deck(app, base):
@@ -220,3 +222,55 @@ def test_the_edit_page_saves_the_budget(app, base):
     client = _client(app, 1)
     page = client.get('/decks/1/edit')
     assert page.status_code == 200 and 'budget_eur' in page.get_data(as_text=True)
+
+
+# --- design pass: categories, identity, no price-by-board ---------------------------------------------------------------
+
+def test_the_categories_of_the_deck_are_counted_by_main_category(app, base):
+    from app.models import DeckComponent
+    deck, user = _db.session.get(Deck, 1), _db.session.get(User, 1)
+    bolts = [l.id for l in _db.session.scalars(sa.select(DeckComponent).where(DeckComponent.name == 'Bolt'))
+             if l.board_id == _board(1, 'main').id]
+    svc.set_categories(deck, user, bolts, ['Removal', 'Burn'])
+    _db.session.commit()
+    from app.services.deck_analysis_service import categories_of
+    cats = {c['name']: c['count'] for c in categories_of(deck)}
+    assert cats['Removal'] == 2 and 'Burn' not in cats                      # only the first category counts
+    assert cats[None] > 0                                                   # the other cards have none
+
+
+def test_the_page_offers_categories_only_when_the_deck_has_some(app, base):
+    html = _client(app, 1).get('/decks/1/analysis').get_data(as_text=True)
+    assert 'value="categories"' not in html and 'da-categories' not in html
+    deck, user = _db.session.get(Deck, 1), _db.session.get(User, 1)
+    from app.models import DeckComponent
+    line = _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == 'Forest'))
+    svc.set_categories(deck, user, [line.id], ['Lands'])
+    _db.session.commit()
+    html = _client(app, 1).get('/decks/1/analysis').get_data(as_text=True)
+    assert 'value="categories"' in html and 'da-categories' in html and 'Lands' in html
+
+
+def test_the_price_by_board_card_is_gone(app, base):
+    html = _client(app, 1).get('/decks/1/analysis').get_data(as_text=True)
+    assert 'da-prices' not in html and 'Price by board' not in html
+
+
+def test_a_commander_deck_shows_only_the_commanders_colors(app, base):
+    from app.models import Color, ColorComponent
+    from app.services.deck_analysis_service import identity_letters
+    _db.session.add_all([Color(name='Green', abbreviation='G'), ColorComponent(color_identity='G', color='Green')])
+    _db.session.commit()
+    try:
+        assert identity_letters(_db.session.get(Deck, 1)) == 'G'
+        html = _client(app, 1).get('/decks/1/analysis').get_data(as_text=True)
+        section = html[html.index('id="da-production"'):html.index('id="da-breakdown"')]
+        assert 'Green' in section and 'Red' not in section and 'Blue' not in section
+        deck = _db.session.get(Deck, 1)
+        deck.format = 'Modern'
+        _db.session.commit()
+        assert identity_letters(deck) is None
+    finally:
+        _db.session.query(ColorComponent).delete()
+        _db.session.query(Color).delete()
+        _db.session.commit()

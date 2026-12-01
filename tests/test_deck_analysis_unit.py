@@ -197,3 +197,11 @@ def test_an_empty_deck_has_an_analysis():
     result = analyse([])
     assert result['cards'] == 0 and result['curve']['average'] is None
     assert result['prices']['total'] == 0 and result['budget'] is None
+
+
+def test_the_curve_is_split_by_the_color_of_the_spells():
+    lines = [spell('A', cost='{1}{G}'), spell('B', cost='{1}{R}'), spell('C', cost='{G}{U}'),
+             spell('D', cost='{4}', mv=4)]
+    buckets = {b['label']: b for b in analyse(lines)['curve']['buckets']}
+    assert buckets['2']['count'] == 3 and buckets['2']['colors'] == {'G': 1, 'R': 1, 'M': 1}
+    assert buckets['4']['colors'] == {'C': 1}                              # no colored symbol: colorless

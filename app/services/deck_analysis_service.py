@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import selectinload
 
 from app import db
-from app.models import BOARD_COMPANION, Card, DeckBoard, DeckComponent, OracleTag
+from app.models import BOARD_COMPANION, Card, DeckBoard, DeckComponent, DeckComponentCategory, OracleTag
 from app.services.deck_view_service import OTHER_GROUP, classify_type, display_price
 
 IGNORED_LAYOUTS = ('token', 'double_faced_token', 'emblem', 'art_series')
@@ -153,16 +153,30 @@ def _is_tutor(line: AnalysisLine) -> bool:
 
 def curve(deck: list[AnalysisLine]) -> dict:
     buckets = [0] * (CURVE_MAX + 1)
+    by_color: list[dict] = [{} for _ in buckets]       # per bucket: W, U, B, R, G, M (multicolor), C (colorless)
     total_mv, n = 0.0, 0
     for ln in deck:
         if ln.is_land:
             continue
-        buckets[min(int(ln.mv), CURVE_MAX)] += ln.count
+        i = min(int(ln.mv), CURVE_MAX)
+        buckets[i] += ln.count
+        key = spell_color(ln)
+        by_color[i][key] = by_color[i].get(key, 0) + ln.count
         total_mv += ln.mv * ln.count
         n += ln.count
     labels = [str(i) for i in range(CURVE_MAX)] + [f'{CURVE_MAX}+']
-    return {'buckets': [{'label': lab, 'count': c} for lab, c in zip(labels, buckets)],
+    return {'buckets': [{'label': lab, 'count': c, 'colors': by_color[i]}
+                        for i, (lab, c) in enumerate(zip(labels, buckets))],
             'average': round(total_mv / n, 2) if n else None, 'nonland': n, 'max': max(buckets)}
+
+
+def spell_color(line: AnalysisLine) -> str:
+    """The colour of a spell for the stacked curve: its one colour, ``M`` for several, ``C`` for none."""
+    p = count_pips(line.front_cost)
+    present = [c for c in COLORS if p[c]]
+    if len(present) == 1:
+        return present[0]
+    return 'M' if present else 'C'
 
 
 def pips(deck: list[AnalysisLine]) -> dict:
@@ -336,5 +350,45 @@ def load_lines(deck) -> list[AnalysisLine]:
     return lines
 
 
+def categories_of(deck) -> list[dict]:
+    """The user's categories of the deck: the cards of each one (the main category of a card), most cards first.
+    Cards without a category are counted as ``None``. Only boards that count toward the deck, no companion."""
+    rows = db.session.execute(
+        sa.select(DeckComponent.id, DeckComponent.count, DeckComponentCategory.category,
+                  DeckComponentCategory.position)
+        .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
+        .outerjoin(DeckComponentCategory, DeckComponentCategory.deck_component_id == DeckComponent.id)
+        .where(DeckComponent.deck_id == deck.id, DeckBoard.counts_deck.is_(True), DeckBoard.kind != BOARD_COMPANION)
+    ).all()
+    main: dict[int, tuple] = {}              # line id -> (position, category, count): the first category wins
+    for line_id, count, category, position in rows:
+        best = main.get(line_id)
+        if best is None or (category is not None and (best[1] is None or (position or 0) < best[0])):
+            main[line_id] = (position or 0, category, count or 1)
+    totals: dict = {}
+    for _pos, category, count in main.values():
+        totals[category] = totals.get(category, 0) + count
+    named = sorted(((c, n) for c, n in totals.items() if c is not None), key=lambda t: (-t[1], t[0].casefold()))
+    out = [{'name': c, 'count': n} for c, n in named]
+    if totals.get(None):
+        out.append({'name': None, 'count': totals[None]})
+    return out
+
+
+def identity_letters(deck) -> Optional[str]:
+    """The colors the commander allows, as letters (``''`` for a colorless commander). None when the deck is
+    not a Commander deck or its identity is unknown, so nothing is hidden then."""
+    if deck.format != 'Commander':
+        return None
+    from app.services.my_decks_service import _color_lookup
+    known = _color_lookup().get(deck.color_identity)
+    if known is not None:
+        return ''.join(c for c in COLORS if c in known['letters'])
+    return '' if deck.color_identity == 'Colorless' else None
+
+
 def analyse_deck(deck) -> dict:
-    return analyse(load_lines(deck), fmt=deck.format, cedh=bool(deck.cedh), budget=deck.budget_eur)
+    result = analyse(load_lines(deck), fmt=deck.format, cedh=bool(deck.cedh), budget=deck.budget_eur)
+    result['categories'] = categories_of(deck)
+    result['identity'] = identity_letters(deck)
+    return result

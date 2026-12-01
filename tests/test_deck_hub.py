@@ -8,7 +8,7 @@ from app.services import deck_hub_service as svc
 
 MODELS = (AuditLog, DeckEvent, DeckComponent, DeckBoard, Deck, DeckFolder, User, Player, ColorIdentity)
 
-PAGES = ('/decks/overview/{id}', '/decks/{id}', '/decks/{id}/analysis', '/decks/{id}/versions',
+PAGES = ('/decks/overview/{id}', '/decks/{id}', '/decks/{id}/versions',
          '/decks/{id}/history', '/decks/{id}/edit', '/decks/{id}/cards/edit', '/decks/{id}/boards')
 
 
@@ -65,9 +65,10 @@ def test_every_deck_page_has_the_hub_for_the_owner(app, base, page):
 
 def test_the_active_tab_matches_the_page(app, base):
     client = _client(app, 1)
-    html = client.get('/decks/1/analysis').get_data(as_text=True)
-    assert 'hub-tab is-active' in html and 'id="dv-analysis-link"' in html
-    assert 'aria-current="page">Analysis' in html
+    html = client.get('/decks/1').get_data(as_text=True)
+    assert 'hub-tab is-active' in html and 'aria-current="page">Statistics' in html
+    # Analysis is a popup button, never the active page.
+    assert 'id="dv-analysis-link"' in html and 'data-url="/decks/1/analysis"' in html
 
 
 def _hub(html):

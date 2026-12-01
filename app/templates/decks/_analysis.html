@@ -1,0 +1,160 @@
+{# The analysis popup (design pass): mana curve on top; color symbols and mana sources; then the cards by type,
+   role or category and the bracket facts. A fragment: the deck hub loads it into the popup. The legality is in the
+   deck header, so it is not repeated here. Expects `deck`, `analysis`, `is_owner`. #}
+{% macro bar(value, maximum, css='') %}
+<span class="da-bar-track"><span class="da-bar {{ css }}" style="width: {{ (100 * value / maximum)|round|int if maximum else 0 }}%"></span></span>
+{% endmacro %}
+
+{% macro row(label, value, maximum, css='', text=none) %}
+<div class="da-row"><span class="da-row-name" title="{{ label }}">{{ label }}</span>{{ bar(value, maximum, css) }}<span class="da-row-n">{{ text if text is not none else value }}</span></div>
+{% endmacro %}
+
+{% set color_names = {'W': _('White'), 'U': _('Blue'), 'B': _('Black'), 'R': _('Red'), 'G': _('Green'), 'C': _('Colorless'), 'M': _('Multicolor')} %}
+{% set mtg_var = {'W': 'white', 'U': 'blue', 'B': 'black', 'R': 'red', 'G': 'green'} %}
+{% set b = analysis.bracket %}
+{% set has_categories = (analysis.categories|selectattr('name')|list|length) > 0 %}
+<div class="da-body" id="da-body">
+    {% if analysis.budget and analysis.budget.over %}
+    <p class="da-warning" id="da-over-budget">&#9888; {{ _('The deck costs %(total)s, which is %(diff)s over the budget of %(limit)s.', total=analysis.budget.total|eur, diff=analysis.budget.difference|eur, limit=analysis.budget.limit|eur) }}</p>
+    {% endif %}
+
+    {# ── Row 1: the mana curve ───────────────────────────────────────────────────────────────── #}
+    <section class="da-card da-card-full" id="da-curve">
+        <h2>{{ _('Mana curve') }}
+            <span class="da-title-note">
+                {{ ngettext('%(num)s card', '%(num)s cards', analysis.cards) }} &middot; {{ _('%(lands)s lands', lands=analysis.roles.lands) }}
+                {% if analysis.curve.average is not none %}&middot; {{ _('average mana value %(avg)s', avg=analysis.curve.average) }}{% endif %}
+            </span>
+        </h2>
+        {% if analysis.curve.nonland %}
+        <div class="da-chart" role="img" aria-label="{{ _('Mana curve') }}">
+            {% for bucket in analysis.curve.buckets %}
+            <div class="da-col" title="{{ bucket.label }}: {{ bucket.count }}">
+                <span class="da-col-n">{{ bucket.count or '' }}</span>
+                <span class="da-col-stack" style="height: {{ (100 * bucket.count / analysis.curve.max)|round|int if analysis.curve.max else 0 }}%">
+                    {% for key in ['W', 'U', 'B', 'R', 'G', 'M', 'C'] if bucket.colors.get(key) %}
+                    <i class="da-seg da-seg-{{ key }}" style="flex-grow: {{ bucket.colors[key] }}" title="{{ color_names[key] }}: {{ bucket.colors[key] }}"></i>
+                    {% endfor %}
+                </span>
+                <span class="da-col-x">{{ bucket.label }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        <p class="da-legend">
+            {# Only the colors the commander allows; multicolor and colorless when the deck has such spells. #}
+            {% set used = [] %}{% for bucket in analysis.curve.buckets %}{% for k, n in bucket.colors.items() if n %}{% set _u = used.append(k) %}{% endfor %}{% endfor %}
+            {% for key in ['W', 'U', 'B', 'R', 'G', 'M', 'C'] if (key in used) and (analysis.identity is none or key in ('M', 'C') or key in analysis.identity) %}<span><i class="da-seg-{{ key }}"></i>{{ color_names[key] }}</span>{% endfor %}
+        </p>
+        {% else %}
+        <p class="da-empty">{{ _('The deck has no nonland cards.') }}</p>
+        {% endif %}
+    </section>
+
+    {# ── Row 2: color symbols and mana sources ───────────────────────────────────────────────── #}
+    <div class="da-pair-row">
+        <section class="da-card" id="da-pips">
+            <h2>{{ _('Color symbols') }}</h2>
+            {% if analysis.pips.coloured %}
+            {% set ns = namespace(cum=0, parts=[]) %}
+            {% for c in analysis.pips.colors if c.count %}
+                {% set start = (100 * ns.cum / analysis.pips.coloured)|round(1) %}
+                {% set ns.cum = ns.cum + c.count %}
+                {% set end = (100 * ns.cum / analysis.pips.coloured)|round(1) %}
+                {% set ns.parts = ns.parts + ['var(--mtg-' ~ mtg_var[c.color] ~ ') ' ~ start ~ '% ' ~ end ~ '%'] %}
+            {% endfor %}
+            <div class="da-donut-wrap">
+                <span class="da-donut" style="background: conic-gradient({{ ns.parts|join(', ') }})" role="img" aria-label="{{ _('Color symbols') }}"></span>
+                <ul class="da-key">
+                    {% for c in analysis.pips.colors if c.count %}
+                    <li><i class="da-swatch da-seg-{{ c.color }}"></i>{{ color_names[c.color] }} <span>{{ c.count }} &middot; {{ c.share }}%</span></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% else %}<p class="da-empty">{{ _('The deck has no colored symbols.') }}</p>{% endif %}
+            <p class="da-hint">{{ _('Generic %(generic)s, colorless %(colorless)s. A hybrid symbol counts for each of its colors.', generic=analysis.pips.generic, colorless=analysis.pips.colorless) }}</p>
+        </section>
+
+        <section class="da-card" id="da-production">
+            <h2>{{ _('Mana sources') }}</h2>
+            {% set mx = [] %}{% for r in analysis.production %}{% set _x = mx.append(r.total) %}{% endfor %}
+            {% set top = mx|max %}
+            {% set gaps = [] %}
+            <div class="da-rows">
+                {# A Commander deck shows only the colors of its commander (and colorless sources). #}
+                {% for r in analysis.production if (r.total or (r.pip_share and r.color != 'C')) and (analysis.identity is none or r.color == 'C' or r.color in analysis.identity) %}
+                <div class="da-row" title="{{ _('%(color)s sources: %(lands)s lands, %(others)s other cards', color=color_names[r.color], lands=r.lands, others=r.others) }}">
+                    <span class="da-row-name">{{ color_names[r.color] }}</span>
+                    <span class="da-bar-track da-stacked">
+                        <span class="da-bar da-c-{{ r.color }}" style="width: {{ (100 * r.lands / top)|round|int if top else 0 }}%"></span><span class="da-bar da-c-{{ r.color }} da-bar-others" style="width: {{ (100 * r.others / top)|round|int if top else 0 }}%"></span>
+                    </span>
+                    <span class="da-row-n">{{ r.total }}{% if r.source_share is not none %} <small>{{ r.source_share }}%</small>{% endif %}</span>
+                </div>
+                {% if r.pip_share is not none and r.source_share is not none and r.pip_share - r.source_share >= 8 %}{% set _g = gaps.append(color_names[r.color]) %}{% endif %}
+                {% endfor %}
+            </div>
+            <p class="da-hint">{{ _('Solid: lands. Lighter: other cards that make mana.') }}</p>
+            {% if gaps %}<p class="da-alert">&#9888; {{ _('%(colors)s: more symbols than sources.', colors=gaps|join(', ')) }}</p>{% endif %}
+        </section>
+    </div>
+
+    {# ── Row 3: the cards by type, role or category, and the bracket facts ───────────────────── #}
+    <div class="da-pair-row">
+        <section class="da-card" id="da-breakdown">
+            <h2 class="da-pick">
+                <select id="da-breakdown-select" aria-label="{{ _('Show cards by') }}">
+                    <option value="types">{{ _('Card types') }}</option>
+                    <option value="roles">{{ _('Roles') }}</option>
+                    {% if has_categories %}<option value="categories">{{ _('Categories') }}</option>{% endif %}
+                </select>
+            </h2>
+
+            <div class="da-pane" data-pane="types" id="da-types">
+                <div class="da-rows">
+                    {% for r in analysis.types if r.count %}{{ row(r.label, r.count, r.max) }}{% endfor %}
+                </div>
+            </div>
+
+            <div class="da-pane" data-pane="roles" id="da-roles" hidden>
+                {% if analysis.roles.tag_data %}
+                {% set role_rows = [(_('Lands'), analysis.roles.lands), (_('Ramp'), analysis.roles.ramp), (_('Card draw'), analysis.roles.draw), (_('Removal'), analysis.roles.removal), (_('Board wipes'), analysis.roles.wipes)] %}
+                {% if b %}{% set role_rows = role_rows + [(_('Tutors'), b.tutor_count)] %}{% endif %}
+                {% set role_max = [] %}{% for l, v in role_rows %}{% set _m = role_max.append(v) %}{% endfor %}
+                <div class="da-rows">
+                    {% for label, value in role_rows %}{{ row(label, value, role_max|max) }}{% endfor %}
+                </div>
+                <p class="da-hint">{{ _('Role counts come from the oracle tags of the cards.') }}</p>
+                {% else %}
+                <div class="da-rows">{{ row(_('Lands'), analysis.roles.lands, analysis.roles.lands) }}</div>
+                <p class="da-hint" id="da-no-tags">{{ _('No tag data for the cards of this deck.') }}</p>
+                {% endif %}
+            </div>
+
+            {% if has_categories %}
+            <div class="da-pane" data-pane="categories" id="da-categories" hidden>
+                {% set cat_max = [] %}{% for c in analysis.categories %}{% set _c = cat_max.append(c.count) %}{% endfor %}
+                <div class="da-rows">
+                    {% for c in analysis.categories %}{{ row(c.name if c.name is not none else _('Uncategorized'), c.count, cat_max|max, 'da-c-muted' if c.name is none else '') }}{% endfor %}
+                </div>
+                <p class="da-hint">{{ _('The first category of each card; the categories are the ones you set in the deck.') }}</p>
+            </div>
+            {% endif %}
+        </section>
+
+        {% if b %}
+        <section class="da-card" id="da-bracket-facts">
+            <h2>{{ _('Bracket facts') }}
+                <span class="da-title-note" title="{{ _('This is an estimate from the cards only. Two-card combos are not detected.') }}">{{ _('estimated bracket') }} <strong id="da-bracket-value">{{ b.value }}</strong></span>
+            </h2>
+            <dl class="da-facts">
+                <dt>{{ _('Game changers') }} <span>{{ b.game_changer_count }}</span></dt><dd>{{ b.game_changers|join(', ') or '–' }}</dd>
+                <dt>{{ _('Mass land destruction') }} <span>{{ b.mld|length }}</span></dt><dd>{{ b.mld|join(', ') or '–' }}</dd>
+                <dt>{{ _('Extra turns') }} <span>{{ b.extra_turn_count }}</span></dt><dd>{{ b.extra_turns|join(', ') or '–' }}</dd>
+                <dt>{{ _('Tutors') }} <span>{{ b.tutor_count }}</span></dt><dd>{{ b.tutors|join(', ') or '–' }}</dd>
+            </dl>
+            {% if not b.tag_data %}<p class="da-hint">{{ _('No tag data: mass land destruction, extra turns and tutors cannot be found.') }}</p>{% endif %}
+        </section>
+        {% endif %}
+    </div>
+
+    <p class="da-hint">{{ _('Boards that count toward the deck, without the companion. Tokens are ignored.') }}</p>
+</div>
