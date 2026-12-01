@@ -571,10 +571,32 @@ def _restore_collection(user, data: dict, report: dict) -> None:
         except imp.ImportError_:
             result = {'created': 0, 'merged': 0, 'cards': 0, 'skipped': len(rows)}
         report['collection'] = result
+        _restore_trade_marks(user, data)
     from app.services.collection_edit_service import _tags_for
     names = [_str(n, 40).strip() for n in _list((data.get('collection') or {}).get('tags')) if _str(n).strip()]
     if names:
         _tags_for(user.player_id, names)
+
+
+def _restore_trade_marks(user, data: dict) -> None:
+    """Copies the backup offered for trade stay offered. Never lowers a mark the user already has. The
+    visibility switch of the trade lists is not restored: it stays as the user set it."""
+    from app.services import collection_import_service as imp
+    marks = {}
+    for e in _list((data.get('collection') or {}).get('entries')):
+        if isinstance(e, dict) and _int(e.get('for_trade'), 0, 0, 9999) > 0:
+            key = (_str(e.get('scryfall_id')), imp.norm_finish(_str(e.get('finish'))).lower(),
+                   _str(e.get('condition') or 'NM').upper(), _str(e.get('language') or 'EN').upper(),
+                   _str(e.get('location'), 60).strip())
+            marks[key] = marks.get(key, 0) + _int(e.get('for_trade'), 0, 0, 9999)
+    if not marks:
+        return
+    for entry in db.session.scalars(sa.select(PlayerCollectionCard).where(
+            PlayerCollectionCard.player_id == user.player_id)):
+        key = (entry.scryfall_id, (entry.finish or '').lower(), (entry.condition or '').upper(),
+               (entry.language or '').upper(), (entry.location or '').strip())
+        if key in marks:
+            entry.for_trade_count = max(int(entry.for_trade_count or 0), min(marks[key], int(entry.count)))
 
 
 def _restore_acquire(user, data: dict, deck_ids: dict, finder: CardFinder, report: dict) -> None:
@@ -597,7 +619,8 @@ def _restore_acquire(user, data: dict, deck_ids: dict, finder: CardFinder, repor
         have.add(key)
         db.session.add(AcquireItem(player_id=user.player_id, deck_id=deck_id, card_id=card_id, finish=key[2],
                                    language=key[3], count=_int(item.get('count'), 1, 1, 99),
-                                   note=_str(item.get('note'), 200) or None))
+                                   note=_str(item.get('note'), 200) or None,
+                                   offered=item.get('offered') is not False))
         report['acquire'] += 1
 
 

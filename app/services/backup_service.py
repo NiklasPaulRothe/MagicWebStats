@@ -162,10 +162,12 @@ def build_backup(user: User) -> dict:
                 'collector_number': e.collector_number, 'finish': e.finish, 'condition': e.condition,
                 'language': e.language, 'location': e.location or '', 'count': e.count, 'notes': e.notes,
                 'purchase_price': _money(e.purchase_price),
+                'for_trade': max(0, min(int(e.for_trade_count or 0), int(e.count))),
                 'tags': sorted(entry_tags.get(e.id, []), key=str.lower)})
 
     acquire = [{'deck': deck_names.get(a.deck_id) if a.deck_id else None, 'scryfall_id': a.card_id,
-                'finish': a.finish, 'language': a.language, 'count': a.count, 'note': a.note}
+                'finish': a.finish, 'language': a.language, 'count': a.count, 'note': a.note,
+                'offered': bool(a.offered)}
                for a in db.session.scalars(sa.select(AcquireItem).where(AcquireItem.player_id == player_id)
                                            .order_by(AcquireItem.id))] if player_id is not None else []
     names = {a.card_id for a in db.session.scalars(sa.select(AcquireItem).where(AcquireItem.player_id == player_id))}

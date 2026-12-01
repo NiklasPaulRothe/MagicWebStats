@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Put extras on the trade list') }}</h1>
+        <p><a href="{{ url_for('trade.index') }}">{{ _('Trading') }}</a></p>
+    </header>
+    <p>{{ _('These are the copies you own beyond what your active decks use and that are not on the trade list yet. Untick the cards you want to keep, then save.') }}</p>
+    {% if not plan %}
+    <p class="collection-empty" id="trade-extras-empty">{{ _('No extras to add: every extra copy is on the trade list already.') }}</p>
+    {% else %}
+    <form method="post" action="{{ url_for('trade.extras_apply') }}" id="trade-extras-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <table class="collection-table" id="trade-extras">
+            <thead><tr><th></th><th>{{ _('Card') }}</th><th>{{ _('Extras') }}</th><th>{{ _('To add') }}</th><th>{{ _('From') }}</th></tr></thead>
+            <tbody>
+            {% for p in plan %}
+            <tr>
+                <td><input type="checkbox" name="oracle_id" value="{{ p.oracle_id }}" checked aria-label="{{ _('Select %(name)s', name=p.name) }}"></td>
+                <td>{{ p.name }}</td><td>{{ p.extras }}</td><td>{{ p.to_add }}</td>
+                <td>{% for a in p.assignments %}{{ a.copies }} &times; {{ a.description }}{% if not loop.last %}; {% endif %}{% endfor %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <button type="submit" class="btn">{{ _('Put the selected cards on the trade list') }}</button>
+    </form>
+    {% endif %}
+</main>
+{% endblock %}

@@ -118,13 +118,15 @@ def user(identifier):
     # /api/userdecks (mydeckstats.js), so no server-side aggregates are needed.
     # Shared folders and a visible collection (S12c) are listed for every logged-in user.
     from app.services.sharing_service import may_see_collection, shared_folders_of
+    from app.services.trade_service import may_see as trade_may_see
     return render_template(
         'decks.html',
         spieler=spieler,
         owner=owner,
         username=username,
         shared_folders=shared_folders_of(spieler.id),
-        collection_link=may_see_collection(linked_user, current_user) and not owner)
+        collection_link=may_see_collection(linked_user, current_user) and not owner,
+        trade_link=trade_may_see(linked_user, current_user) and not owner)
 
 @bp.route('/player/<identifier>')
 @login_required

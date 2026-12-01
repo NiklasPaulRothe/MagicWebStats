@@ -50,5 +50,15 @@
         <button type="submit" class="btn">{{ _('Save') }}</button>
         <a href="{{ back }}">{{ _('Cancel') }}</a>
     </form>
+
+    <form method="post" action="{{ url_for('trade.set_count', entry_id=entry.id) }}" class="collection-edit-form" id="entry-trade-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+        <h2>{{ _('Trading') }}</h2>
+        <label>{{ _('Copies offered for trade') }}
+            <input type="number" name="count" min="0" max="{{ entry.count }}" value="{{ [entry.for_trade_count or 0, entry.count]|min }}">
+        </label>
+        <button type="submit" class="btn">{{ _('Save') }}</button>
+    </form>
 </main>
 {% endblock %}

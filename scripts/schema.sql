@@ -939,6 +939,21 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.card_package_lines (
 CREATE INDEX IF NOT EXISTS ix_card_package_lines_package ON magic_stats_owner.card_package_lines (package_id);
 
 -- ---------------------------------------------------------------------------
+-- 11n. trade lists (spec S13; migration deckbuilder/023)
+-- ---------------------------------------------------------------------------
+-- for_trade_count is only checked for >= 0; the application reads min(for_trade_count, count).
+ALTER TABLE magic_stats_owner.player_collection ADD COLUMN IF NOT EXISTS for_trade_count INTEGER NOT NULL DEFAULT 0;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_player_collection_for_trade') THEN
+        ALTER TABLE magic_stats_owner.player_collection
+            ADD CONSTRAINT ck_player_collection_for_trade CHECK (for_trade_count >= 0);
+    END IF;
+END $$;
+ALTER TABLE magic_stats_owner.acquire_items ADD COLUMN IF NOT EXISTS offered BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE magic_stats_owner.users ADD COLUMN IF NOT EXISTS trade_visible BOOLEAN NOT NULL DEFAULT false;
+
+-- ---------------------------------------------------------------------------
 -- 12. audit_log
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.audit_log (

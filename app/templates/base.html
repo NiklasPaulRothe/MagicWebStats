@@ -146,6 +146,13 @@
                             </a>
                         </li>
                         <li>
+                            <a class="nav-link {% if request.endpoint and request.endpoint.startswith('trade.') %}is-active{% endif %}"
+                               href="{{ url_for('trade.index') }}" id="nav-trade"
+                               {% if request.endpoint and request.endpoint.startswith('trade.') %}aria-current="page"{% endif %}>
+                                <span class="nav-link__text">{{ _('Trading') }}</span>
+                            </a>
+                        </li>
+                        <li>
                             <a class="nav-link {% if request.endpoint == 'decks.my_deck_comments' %}is-active{% endif %}"
                                href="{{ url_for('decks.my_deck_comments') }}" id="nav-comments"
                                {% if request.endpoint == 'decks.my_deck_comments' %}aria-current="page"{% endif %}>

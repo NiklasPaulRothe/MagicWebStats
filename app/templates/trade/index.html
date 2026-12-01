@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Trading') }}</h1>
+        <p>{{ _('Your trade list is the part of your collection you offer; your want list is your wishlist. Other users see them only when you switch them on, and only after they log in. Location, notes and the price you paid stay hidden.') }}</p>
+        <p><a href="{{ url_for('trade.matches') }}">{{ _('Trade matches') }}</a>
+           &middot; <a href="{{ url_for('trade.extras') }}">{{ _('Put extras on the trade list') }}</a>
+           &middot; <a href="{{ url_for('collection.collection_extras') }}">{{ _('Extras') }}</a>
+           &middot; <a href="{{ url_for('collection.acquire_list') }}">{{ _('Wishlist') }}</a></p>
+    </header>
+
+    <section id="trade-visibility">
+        <form method="post" action="{{ url_for('trade.visibility') }}" class="cf-bar cf-plain">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="cf-check"><input type="checkbox" name="visible" value="1"{% if current_user.trade_visible %} checked{% endif %}> {{ _('Show my trade list and offered want list to other users') }}</label>
+            <button type="submit" class="btn">{{ _('Save') }}</button>
+        </form>
+    </section>
+
+    <section id="trade-own">
+        <h2>{{ _('For trade') }}</h2>
+        {% if not rows %}
+        <p class="collection-empty" id="trade-empty">{{ _('Nothing is on your trade list. Set the number of copies on the edit page of a collection entry, or put your extras on the list.') }}</p>
+        {% else %}
+        <p id="trade-totals">{{ ngettext('%(num)s copy', '%(num)s copies', totals.copies) }} &middot;
+            {{ ngettext('%(num)s line', '%(num)s lines', totals.lines) }} {{ _('of at most %(max)s', max=max_lines) }} &middot; {{ totals.total|eur }}
+            {% if totals.unpriced %}&middot; {{ ngettext('%(num)s line without a price', '%(num)s lines without a price', totals.unpriced) }}{% endif %}</p>
+        <table class="collection-table" id="trade-rows">
+            <thead><tr><th>{{ _('Card') }}</th><th>{{ _('Set') }}</th><th>#</th><th>{{ _('Finish') }}</th><th>{{ _('Condition') }}</th><th>{{ _('Language') }}</th><th>{{ _('For trade') }}</th><th>{{ _('Price') }}</th><th>{{ _('Total') }}</th><th>{{ _('Change') }}</th><th>{{ _('Traded away') }}</th></tr></thead>
+            <tbody>
+            {% for r in rows %}
+            <tr>
+                <td>{{ r.name }}
+                    {% if r.deck_warning %}<br><small class="dv-muted deck-warning">{{ _('Used in deck: %(decks)s', decks=r.deck_warning|join(', ')) }}</small>{% endif %}</td>
+                <td>{{ r.set_name or r.set_code or '' }}</td><td>{{ r.collector_number or '' }}</td>
+                <td>{{ r.finish }}</td><td>{{ r.condition }}</td><td>{{ r.language }}</td>
+                <td>{{ r.count }} / {{ r.owned_count }}</td>
+                <td>{% if r.unit_price is not none %}{{ r.unit_price|eur }}{% else %}&mdash;{% endif %}</td>
+                <td>{% if r.line_price is not none %}{{ r.line_price|eur }}{% else %}&mdash;{% endif %}</td>
+                <td>
+                    <form method="post" action="{{ url_for('trade.set_count', entry_id=r.entry_id) }}" class="cf-bar cf-plain">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="number" name="count" value="{{ r.count }}" min="0" max="{{ r.owned_count }}" style="width: 4.5em;" aria-label="{{ _('Copies for trade') }}">
+                        <button type="submit" class="btn">{{ _('Save') }}</button>
+                    </form>
+                </td>
+                <td>
+                    <form method="post" action="{{ url_for('trade.traded', entry_id=r.entry_id) }}" class="cf-bar cf-plain">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="number" name="count" value="{{ r.count }}" min="1" max="{{ r.count }}" style="width: 4.5em;" aria-label="{{ _('Copies traded away') }}">
+                        <button type="submit" class="btn">{{ _('Traded away') }}</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <p class="collection-hint">{{ _('"Traded away" removes the copies from your collection. Cards you receive are added to the collection as usual.') }}</p>
+        {% endif %}
+    </section>
+
+    <section id="trade-wants">
+        <h2>{{ _('Looking for') }}</h2>
+        {% if not wants %}
+        <p class="collection-empty" id="trade-want-empty">{{ _('Your wishlist is empty.') }}</p>
+        {% else %}
+        <form method="post" action="{{ url_for('trade.offered') }}" id="trade-offered-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <table class="collection-table" id="trade-want-rows">
+                <thead><tr><th>{{ _('Shown to others') }}</th><th>{{ _('Card') }}</th><th>{{ _('Finish') }}</th><th>{{ _('Language') }}</th><th>{{ _('Copies') }}</th><th>{{ _('Note') }}</th></tr></thead>
+                <tbody>
+                {% for r in wants %}
+                <tr>
+                    <td><input type="hidden" name="shown_id" value="{{ r.id }}">
+                        <input type="checkbox" name="offered_id" value="{{ r.id }}"{% if r.offered %} checked{% endif %} aria-label="{{ _('Show %(name)s to other users', name=r.name) }}"></td>
+                    <td>{{ r.name }}</td><td>{{ r.finish }}</td><td>{{ r.language }}</td><td>{{ r.count }}</td><td>{{ r.note or '' }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <button type="submit" class="btn">{{ _('Save') }}</button>
+        </form>
+        {% endif %}
+    </section>
+
+    <section id="trade-others">
+        <h2>{{ _('Other users') }}</h2>
+        {% if not others %}
+        <p class="collection-empty" id="trade-others-empty">{{ _('No other user shows a trade list yet.') }}</p>
+        {% else %}
+        <table class="collection-table" id="trade-others-table">
+            <thead><tr><th>{{ _('Player') }}</th><th>{{ _('For trade') }}</th><th>{{ _('Looking for') }}</th></tr></thead>
+            <tbody>
+            {% for o in others %}
+            <tr>
+                <td><a href="{{ url_for('trade.of', player_id=o.player_id) }}">{{ o.name }}</a>{% if o.hidden %} <small class="dv-muted">({{ _('private') }})</small>{% endif %}</td>
+                <td>{{ o.trade_lines }}</td><td>{{ o.want_lines }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </section>
+</main>
+{% endblock %}

@@ -1,4 +1,4 @@
-# Deckbuilder: Spec Map
+﻿# Deckbuilder: Spec Map
 
 Date: 2026-11-23
 Branch: `feature/deckbuilder-research`
@@ -20,16 +20,16 @@ handed to the owner. Tests are wanted (K7).
 
 ```
 S1 card-data-foundation
- ├─ S2 english-and-translation        (independent, can run in parallel with S3)
- ├─ S3 deck-routes-by-id
- │    └─ S4 deck-views-and-folders
- └─ S5 deck-model-v2                  (needs S3)
-      ├─ S6 deck-editing              (needs S1, S5)
-      │    ├─ S7 card-search          (needs S1)
-      │    ├─ S8 import-export-sync   (needs S5, S6)
-      │    └─ S9 formats              (needs S1, S6)
-      └─ S10 collection-2             (parts can start after S1; deck links need S6)
-           └─ S11 analysis-and-versions (needs S5, S6)
+ â”œâ”€ S2 english-and-translation        (independent, can run in parallel with S3)
+ â”œâ”€ S3 deck-routes-by-id
+ â”‚    â””â”€ S4 deck-views-and-folders
+ â””â”€ S5 deck-model-v2                  (needs S3)
+      â”œâ”€ S6 deck-editing              (needs S1, S5)
+      â”‚    â”œâ”€ S7 card-search          (needs S1)
+      â”‚    â”œâ”€ S8 import-export-sync   (needs S5, S6)
+      â”‚    â””â”€ S9 formats              (needs S1, S6)
+      â””â”€ S10 collection-2             (parts can start after S1; deck links need S6)
+           â””â”€ S11 analysis-and-versions (needs S5, S6)
 S12 sharing-comments-backup           (needs S6)
 S13 later                             (playtester, collaborators, trade lists)
 ```
@@ -50,7 +50,7 @@ S13 later                             (playtester, collaborators, trade lists)
 | S10 `collection-2` | P4 | H1 to H7, H9 to H16, G10 | Server-side filters at 25,000 entries, locations, saved views, availability hint, acquire list | L |
 | S11 `analysis-and-versions` | P5 | E2 to E7, E11, E13, F8, D6 | Curve, mana, legality, bracket estimate, version compare, games linked to versions | L |
 | S12 `sharing-comments-backup` | P6 | B5, B9, D12, I4, I5, J3, J5, H18 | Comments with badge, shared folders, card packages, backup and restore, collection visibility | L |
-| S13 later | P7 | E8, C13, C16, B10, H17, J4 | Playtester, collaborators, trade lists | n/a |
+| S13 `trade-lists` | P7 | H17, C13 | Trade list, want list sharing, trade matches. Playtester, collaborators and the rest: `deckbuilder-planned-later.md` | M |
 
 ## Status
 
@@ -82,7 +82,7 @@ S13 later                             (playtester, collaborators, trade lists)
 | S12a `backup-restore` (I5 JSON backup and restore, readable zip, covers I4) | done (Q1 to Q9 answered) | done | done | built, waiting for the owner's test run: "Backup" page in the menu; JSON backup of the user's own decks (boards, lines with marks, categories and card tags, deck tags, achievements, versions with card lists, snapshots, source link), folders, collection, acquire lists and wishlist, settings; a zip with the JSON, one file per deck (plain text, Moxfield or Archidekt; archived decks in "Archived") and the collection CSV; admins can download any user's backup. Restore with a preview: merge by default (existing deck names: skip or override per deck; override saves a snapshot first and needs the same commander, partner and colour identity when the deck has games), replace after typing REPLACE (decks with games stay). No migration |
 | S12b `deck-comments` (J5 comments with badge, B5 primer) | done (Q1 to Q10 answered) | done | done | built, waiting for the owner's test run: comments with replies on the deck page for everyone who may see the card list (author edits and deletes; deck owner and admins delete; a deleted comment with replies stays as "deleted comment"; deleted users shown as "deleted user"), "Comments" in the menu with a badge for the deck owner only, opening the comments page marks them as read; primer in a Markdown subset with `[[Card name]]` links that open the card popup, written on the edit page, in the backup. New packages `Markdown` and `nh3`. Migration 021 applied locally, LOSS 0 |
 | S12c `sharing` (J3 shared folders, H18 collection visibility, B9 card packages); D12 print view later | done (Q1 to Q9 answered) | done | done | built, waiting for the owner's test run: "Share with everyone" per folder on My Decks (each folder separately), read-only folder page `/decks/folders/<id>` with site-wide decks (archived ones marked, private ones hidden) and shared sub-folders, linked from the player page; collection setting "only me" or "every logged-in user", read-only `/collection/of/<player id>` with value and set completion but without locations, notes and prices paid (admins see every collection with a badge); card packages (cards by name, no printings, colour identity, description, format, public or private), built by name or pasted list, copied by others, added to a deck on the card edit page or the package page (owned printing first, one undoable event, never the commander zone), in the backup. Migration 022 applied locally, LOSS 0 |
-| S13 | open | open | open | open |
+| S13 `trade-lists` (H17) | done (Q1 to Q12 answered) | done | done | built, waiting for the owner's test run: "Trading" in the menu. Copies of a collection entry are offered for trade (edit page of the entry, or the extras preview `/trade/extras` with a checkbox per card); a copy a deck uses gets a "used in deck" warning; "Traded away" removes copies from the collection. The want list is the general wishlist with a "shown to others" tick per item. One switch makes both lists visible to every logged-in user (default private; admins see private ones with a badge); others see printing, finish, condition, language, count and price, never location, notes or the price paid. "Trade matches" compares by card (finish and language only when the want asks for more than Normal and EN), with values and no fairness verdict. At most 2000 trade lines. In the backup (marks and offered flags; the visibility switch is not restored). Migration 023 applied locally, LOSS 0. Playtester, collaborators and the rest are in `deckbuilder-planned-later.md` |
 
 Next: S10b (collection edit), waiting for the answers to Q1 to Q9. Before going live, the owner applies migrations 001 to 015 in order (see `scripts/migrations/deckbuilder/README.md`).
 
@@ -103,3 +103,4 @@ Next: S10b (collection edit), waiting for the answers to Q1 to Q9. Before going 
 - **UI:** the mockups in `docs/mockups/` are the vibe check. Stacks are the default
   view, the side navigation stays. The S4a deck page has the planned functions
   but still the old look; styling toward the mockups comes in a later pass.
+

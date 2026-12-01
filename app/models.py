@@ -43,6 +43,9 @@ class User(UserMixin, db.Model):
     # Every logged-in user may see this user's collection (S12c, migration 022). Default: only the owner.
     collection_visible: so.Mapped[bool] = so.mapped_column(
         sa.Boolean, nullable=False, default=False, server_default=sa.false())
+    # Every logged-in user may see this user's trade list and offered want list (S13, migration 023).
+    trade_visible: so.Mapped[bool] = so.mapped_column(
+        sa.Boolean, nullable=False, default=False, server_default=sa.false())
 
     def __repr__(self):
         return '<User {}>'.format(self.username)
@@ -731,6 +734,9 @@ class AcquireItem(db.Model):
     language: so.Mapped[str] = so.mapped_column(sa.String, nullable=False, default='EN')
     count: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False, default=1)
     note: so.Mapped[Optional[str]] = so.mapped_column(sa.String(200))
+    # Shown to other users when the owner's trade lists are visible (S13, migration 023).
+    offered: so.Mapped[bool] = so.mapped_column(
+        sa.Boolean, nullable=False, default=True, server_default=sa.true())
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now())
 
@@ -1346,6 +1352,7 @@ class PlayerCollectionCard(db.Model):
             name='uq_player_collection_entry',
         ),
         sa.CheckConstraint('count > 0', name='ck_player_collection_count'),
+        sa.CheckConstraint('for_trade_count >= 0', name='ck_player_collection_for_trade'),
         sa.CheckConstraint('purchase_price IS NULL OR purchase_price >= 0',
                            name='ck_player_collection_purchase_price'),
         {'schema': DB_SCHEMA},
@@ -1382,6 +1389,9 @@ class PlayerCollectionCard(db.Model):
     location: so.Mapped[str] = so.mapped_column(sa.String(60), nullable=False, default='', server_default='')
     notes: so.Mapped[Optional[str]] = so.mapped_column(sa.Text)
     purchase_price: so.Mapped[Optional[float]] = so.mapped_column(sa.Numeric(10, 2))
+    # S13 (migration 023): copies offered for trade. Read as min(for_trade_count, count): other code lowers count.
+    for_trade_count: so.Mapped[int] = so.mapped_column(
+        sa.Integer, nullable=False, default=0, server_default='0')
 
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()
