@@ -3,6 +3,7 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/playertable.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/deckdetail.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_overview.css') }}">
 {% if csrf_token %}
 <meta name="csrf-token" content="{{ csrf_token() }}">
 {% endif %}
@@ -405,7 +406,15 @@
     {% endif %}
 </section>
 
+{% if cards_visible %}
+{% include 'decks/_comments.html' %}
+{% endif %}
+
 </div>
 
+{% if cards_visible and primer_html %}
+{% include 'decks/_card_popup.html' %}
+<script src="{{ url_for('static', filename='js/card_modal.js') }}" defer></script>
+{% endif %}
 <script src="{{ url_for('static', filename='js/deckdetail.js') }}" defer></script>
 {% endblock %}

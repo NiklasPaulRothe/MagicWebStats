@@ -891,6 +891,26 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_acquire_items
 CREATE INDEX IF NOT EXISTS ix_acquire_items_deck ON magic_stats_owner.acquire_items (deck_id);
 
 -- ---------------------------------------------------------------------------
+-- 11l. deck comments, the comments badge and the deck primer (spec S12b; migration deckbuilder/021)
+-- ---------------------------------------------------------------------------
+-- user_id NULL = deleted user; parent_id = the comment answered; deleted_at = deleted but kept for its replies.
+CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_comments (
+    id         SERIAL PRIMARY KEY,
+    deck_id    INTEGER NOT NULL REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    user_id    INTEGER REFERENCES magic_stats_owner.users(id) ON DELETE SET NULL,
+    parent_id  INTEGER REFERENCES magic_stats_owner.deck_comments(id) ON DELETE CASCADE,
+    body       TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    edited_at  TIMESTAMPTZ,
+    deleted_at TIMESTAMPTZ,
+    CONSTRAINT ck_deck_comments_body CHECK (char_length(body) <= 2000)
+);
+CREATE INDEX IF NOT EXISTS ix_deck_comments_deck ON magic_stats_owner.deck_comments (deck_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_deck_comments_parent ON magic_stats_owner.deck_comments (parent_id);
+ALTER TABLE magic_stats_owner.users ADD COLUMN IF NOT EXISTS comments_seen_at TIMESTAMPTZ;
+ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS primer TEXT;
+
+-- ---------------------------------------------------------------------------
 -- 12. audit_log
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.audit_log (

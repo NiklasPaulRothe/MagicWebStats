@@ -53,6 +53,8 @@ class DeckEditForm(FlaskForm):
     notes = TextAreaField(_l('Notes'), validators=[Optional()])
     # Optional budget in EUR (S11a); empty clears it. The service parses and checks the value.
     budget_eur = StringField(_l('Budget in EUR (optional)'), validators=[Optional()])
+    # The primer everyone who may see the cards reads on the deck page (S12b). The service checks the length.
+    primer = TextAreaField(_l('Primer (shown to everyone who can see the deck)'), validators=[Optional()])
 
     # The deck being edited. Set by the route before validation; names are
     # unique per player (spec S5a), so only this owner's other decks count.

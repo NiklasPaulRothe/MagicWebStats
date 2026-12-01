@@ -38,6 +38,8 @@ class User(UserMixin, db.Model):
     # test-suite exercises with arbitrary role strings.
     role: so.Mapped[str] = so.mapped_column(sa.String(64))
     bio: so.Mapped[Optional[str]] = so.mapped_column(sa.String(1000))
+    # Comments on the user's decks up to this time count as read (S12b, migration 021).
+    comments_seen_at: so.Mapped[Optional[datetime]] = so.mapped_column(sa.DateTime(timezone=True))
 
     def __repr__(self):
         return '<User {}>'.format(self.username)
@@ -159,6 +161,8 @@ class Deck(db.Model):
     notes: so.Mapped[Optional[str]] = so.mapped_column(sa.Text)
     # The version (text V.P.C) marked as "currently played" (S11b, migration 019); NULL = the current version.
     played_version: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    # The deck's primer in a Markdown subset, shown to everyone who may see the cards (S12b, migration 021).
+    primer: so.Mapped[Optional[str]] = so.mapped_column(sa.Text)
     # Optional budget in EUR (S11a, migration 018); NULL = none. A warning only, never a block.
     budget_eur: so.Mapped[Optional[float]] = so.mapped_column(sa.Numeric(10, 2))
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
@@ -1156,6 +1160,33 @@ class DeckTag(db.Model):
 
     # Relationship
     deck_rel: so.Mapped['Deck'] = so.relationship(back_populates='tags')
+
+
+class DeckComment(db.Model):
+    """A comment on a deck (S12b, migration 021). ``user_id`` NULL = deleted user; ``parent_id`` = the
+    comment this one answers; ``deleted_at`` set = deleted but kept because it has replies."""
+
+    __tablename__ = 'deck_comments'
+    __table_args__ = (
+        # length() counts characters in PostgreSQL and also exists in SQLite (the tests); migration 021 uses
+        # char_length(), which is the same in PostgreSQL.
+        sa.CheckConstraint('length(body) <= 2000', name='ck_deck_comments_body'),
+        sa.Index('ix_deck_comments_deck', 'deck_id', 'created_at'),
+        {'schema': DB_SCHEMA},
+    )
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    deck_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'), nullable=False)
+    user_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='SET NULL'))
+    parent_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.deck_comments.id', ondelete='CASCADE'), index=True)
+    body: so.Mapped[str] = so.mapped_column(sa.Text, nullable=False, default='')
+    created_at: so.Mapped[datetime] = so.mapped_column(
+        sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
+    edited_at: so.Mapped[Optional[datetime]] = so.mapped_column(sa.DateTime(timezone=True))
+    deleted_at: so.Mapped[Optional[datetime]] = so.mapped_column(sa.DateTime(timezone=True))
 
 
 class DeckFolder(db.Model):

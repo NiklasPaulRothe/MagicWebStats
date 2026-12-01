@@ -502,6 +502,7 @@
     document.addEventListener('click', function (e) {
         var btn = e.target.closest ? e.target.closest('.stack-card-btn') : null;
         if (btn) {
+            if (btn.tagName === 'A') { e.preventDefault(); }     // a card link in the primer
             var cardId = btn.getAttribute('data-card-id');
             if (cardId) {
                 loadCard(cardId, btn);

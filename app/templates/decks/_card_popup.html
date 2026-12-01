@@ -1,0 +1,39 @@
+{# The card popup without a deck (spec S12b): opened by the card links of a primer. No printing change here. #}
+<div class="card-modal" id="card-modal" hidden data-deck-id=""
+     role="dialog" aria-modal="true" aria-labelledby="card-modal-title">
+    <div class="card-modal-backdrop" data-close="1"></div>
+    <div class="card-modal-dialog" role="document">
+        <button type="button" class="card-modal-close" data-close="1" aria-label="{{ _('Close') }}">&times;</button>
+        <div class="card-modal-body" id="card-modal-body">
+            <div class="card-modal-image-wrap">
+                <img class="card-modal-image" id="card-modal-image" src="" alt="">
+                <button type="button" class="card-modal-printing-btn" id="card-modal-printing-btn" hidden>{{ _('Change printing') }}</button>
+            </div>
+            <div class="card-modal-info">
+                <h2 class="card-modal-title" id="card-modal-title"></h2>
+                <div class="card-modal-type" id="card-modal-type"></div>
+                <p class="card-modal-price" id="card-modal-price" hidden></p>
+                <div class="card-modal-text" id="card-modal-text"></div>
+                <section class="card-modal-tags" id="card-modal-tags" hidden>
+                    <h3 class="card-modal-tags-title">{{ _('Oracle tags') }}</h3>
+                    <div class="card-modal-tags-body" id="card-modal-tags-body"></div>
+                </section>
+                <section class="card-modal-rulings" id="card-modal-rulings">
+                    <h3>{{ _('Rulings') }}</h3>
+                    <div class="card-modal-rulings-body" id="card-modal-rulings-body"></div>
+                </section>
+                <section class="card-modal-decks" id="card-modal-decks">
+                    <h3 class="card-modal-decks-title">{{ _('In your decks') }}</h3>
+                    <div class="card-modal-decks-body" id="card-modal-decks-body"></div>
+                </section>
+            </div>
+        </div>
+        <div class="card-printing-picker" id="card-printing-picker" hidden>
+            <div class="card-printing-header">
+                <button type="button" class="card-printing-back" id="card-printing-back" aria-label="{{ _('Back to card') }}">&larr;</button>
+                <h2 class="card-printing-title" id="card-printing-title">{{ _('Choose a printing') }}</h2>
+            </div>
+            <div class="card-printing-list" id="card-printing-list"></div>
+        </div>
+    </div>
+</div>

@@ -366,6 +366,8 @@ def _details(deck: Deck, backup: dict, keep_identity: bool) -> None:
     visibility = _str(backup.get('visibility'))
     deck.visibility = visibility if visibility in VISIBILITIES else (deck.visibility or VISIBILITY_SITE)
     deck.notes = _str(backup.get('notes'), NOTES_MAX_LENGTH) or None
+    from app.services.primer_service import MAX_PRIMER
+    deck.primer = _str(backup.get('primer'), MAX_PRIMER) or None
     try:
         deck.budget_eur = parse_budget(backup.get('budget_eur'))
     except Exception:

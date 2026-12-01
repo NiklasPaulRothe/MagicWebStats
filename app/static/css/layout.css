@@ -420,3 +420,8 @@ body {
 
     .app-main { padding: var(--space-4); }
 }
+
+/* Unread comments on the user's decks, next to "Comments" in the menu (S12b). */
+.nav-badge { display: inline-block; min-width: 1.4em; padding: 0 .4em; margin-left: .3em; border-radius: 1em;
+             background: var(--color-accent, #f4c430); color: #111; font-size: .8em; font-weight: 700;
+             text-align: center; line-height: 1.5; }

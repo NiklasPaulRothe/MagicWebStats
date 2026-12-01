@@ -7,7 +7,7 @@ import sqlalchemy as sa
 
 logger = logging.getLogger(__name__)
 
-from app import db, models
+from app import db, limiter, models
 from app.auth import min_role_required, is_maintainer, ROLE_ADMIN
 from app.decks import bp
 from app.decks.forms import DeckCreateForm, DeckEditForm
@@ -157,6 +157,12 @@ def deck_edit(deck_id):
                                visibility=_sent('visibility'))
                 if 'budget_eur' in request.form:
                     set_budget(deck, user, form.budget_eur.data)
+                if 'primer' in request.form:
+                    from app.services.primer_service import PrimerError, clean_primer
+                    try:
+                        deck.primer = clean_primer(form.primer.data)
+                    except PrimerError as error:
+                        raise DeckEditError(str(error))
             except DeckEditError as error:
                 db.session.rollback()
                 flash(str(error))
@@ -178,6 +184,7 @@ def deck_edit(deck_id):
     form.format.default = deck.format
     form.notes.default = deck.notes or ''
     form.budget_eur.default = f'{deck.budget_eur:.2f}' if deck.budget_eur is not None else ''
+    form.primer.default = deck.primer or ''
     form.process()
 
     current_version = f"{deck.version}.{deck.patch}.{deck.change}"
@@ -508,6 +515,81 @@ def deck_played_version(deck_id):
     return redirect(url_for('decks.version_history', deck_id=deck.id))
 
 
+# --- Comments on decks (spec S12b). Any viewer of the card list may comment and reply; the author edits and
+# deletes their own, the deck owner and admins delete any. CSRF via the form token. ---
+
+def _comment_action(deck_id, action, success):
+    from app.services.deck_comment_service import CommentError, CommentForbidden
+    deck = db.get_or_404(Deck, deck_id)
+    _require_card_access(deck)
+    try:
+        action(deck)
+        db.session.commit()
+    except CommentForbidden:
+        db.session.rollback()
+        abort(403)
+    except CommentError as error:
+        db.session.rollback()
+        flash(str(error), 'error')
+    else:
+        if success:
+            flash(success, 'success')
+    return redirect(url_for('decks.deck_show', deck_id=deck_id) + '#comments')
+
+
+def _comment_threads(deck):
+    from app.services.deck_comment_service import threads
+    return threads(deck, current_user)
+
+
+def _primer_html(deck):
+    from app.services.primer_service import render
+    return render(deck.primer)
+
+
+def _comment_max():
+    from app.services.deck_comment_service import MAX_BODY
+    return MAX_BODY
+
+
+@bp.route('/<int:deck_id>/comments', methods=['POST'], strict_slashes=False)
+@login_required
+@limiter.limit('10/minute')
+def deck_comment_add(deck_id):
+    from app.services.deck_comment_service import add_comment
+    return _comment_action(deck_id, lambda deck: add_comment(
+        deck, current_user, request.form.get('body'), request.form.get('parent_id')), None)
+
+
+@bp.route('/<int:deck_id>/comments/<int:comment_id>/edit', methods=['POST'], strict_slashes=False)
+@login_required
+@limiter.limit('30/minute')
+def deck_comment_edit(deck_id, comment_id):
+    from app.services.deck_comment_service import edit_comment
+    return _comment_action(deck_id, lambda deck: edit_comment(
+        deck, current_user, comment_id, request.form.get('body')), _('The comment was changed.'))
+
+
+@bp.route('/<int:deck_id>/comments/<int:comment_id>/delete', methods=['POST'], strict_slashes=False)
+@login_required
+@limiter.limit('30/minute')
+def deck_comment_delete(deck_id, comment_id):
+    from app.services.deck_comment_service import delete_comment
+    return _comment_action(deck_id, lambda deck: delete_comment(deck, current_user, comment_id),
+                           _('The comment was deleted.'))
+
+
+@bp.route('/comments', methods=['GET'], strict_slashes=False)
+@login_required
+def my_deck_comments():
+    """The newest comments by others on my decks. Opening the page marks them as read (the badge goes)."""
+    from app.services.deck_comment_service import mark_seen, recent_on_own_decks
+    rows = recent_on_own_decks(current_user)
+    mark_seen(current_user)
+    db.session.commit()
+    return render_template('decks/comments.html', rows=rows, has_player=current_user.player_id is not None)
+
+
 @bp.route('/compare', methods=['GET'], strict_slashes=False)
 @login_required
 def deck_compare():
@@ -708,6 +790,9 @@ def deck_show(deck_id):
         deck_version=f"{deck.version}.{deck.patch}.{deck.change}",
         played_version=deck.played_version,
         version_results=results_per_version(participants, games) if participants else [],
+        comment_threads=_comment_threads(deck) if cards_visible else [],
+        primer_html=_primer_html(deck) if cards_visible else '',
+        comment_max=_comment_max(),
         owner_name=deck.player_rel.name if deck.player_rel else "",
         color_identity=deck.color_identity,
         updated_on=format_date(deck.last_change) if deck.last_change else None,

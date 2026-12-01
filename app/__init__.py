@@ -91,4 +91,19 @@ def create_app(config_class=Config):
             'is_maintainer': is_maintainer(current_user),
         }
 
+    @app.context_processor
+    def inject_comment_badge():
+        """``unread_comments()``: new comments by others on the user's decks (S12b). Counted only when the
+        menu is rendered; a failure shows no badge instead of breaking the page."""
+        from flask_login import current_user
+
+        def unread_comments():
+            try:
+                from app.services.deck_comment_service import unread_count
+                return unread_count(current_user)
+            except Exception:
+                app.logger.exception('Counting unread comments failed')
+                return 0
+        return {'unread_comments': unread_comments}
+
     return app

@@ -139,6 +139,15 @@
                             </a>
                         </li>
                         <li>
+                            <a class="nav-link {% if request.endpoint == 'decks.my_deck_comments' %}is-active{% endif %}"
+                               href="{{ url_for('decks.my_deck_comments') }}" id="nav-comments"
+                               {% if request.endpoint == 'decks.my_deck_comments' %}aria-current="page"{% endif %}>
+                                <span class="nav-link__text">{{ _('Comments') }}</span>
+                                {% set unread = unread_comments() %}
+                                {% if unread %}<span class="nav-badge" id="comments-badge" title="{{ ngettext('%(num)s new comment on your decks', '%(num)s new comments on your decks', unread) }}">{{ unread }}</span>{% endif %}
+                            </a>
+                        </li>
+                        <li>
                             <a class="nav-link {% if request.endpoint and request.endpoint.startswith('backup.') %}is-active{% endif %}"
                                href="{{ url_for('backup.index') }}"
                                {% if request.endpoint and request.endpoint.startswith('backup.') %}aria-current="page"{% endif %}>
