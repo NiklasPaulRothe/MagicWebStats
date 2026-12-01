@@ -195,14 +195,15 @@ def test_the_deck_page_shows_primer_and_comments(app, base):
     _deck().primer = 'Play [[Lightning Bolt]]'
     svc.add_comment(_deck(), _user(2), '<b>not bold</b>')
     _db.session.commit()
-    html = _client(app, 3).get('/decks/1').get_data(as_text=True)
+    html = _client(app, 3).get('/decks/overview/1').get_data(as_text=True)
     assert 'id="primer"' in html and 'data-card-id="bolt"' in html and 'id="card-modal"' in html
     assert 'id="comments"' in html and '&lt;b&gt;not bold&lt;/b&gt;' in html
 
 
 def test_a_private_deck_shows_no_comments_to_others(app, base):
-    html = _client(app, 2).get('/decks/2').get_data(as_text=True)
-    assert 'id="comments"' not in html
+    for page in ('/decks/2', '/decks/overview/2'):
+        html = _client(app, 2).get(page).get_data(as_text=True)
+        assert 'id="comments"' not in html
 
 
 def test_posting_a_comment_and_a_reply(app, base):

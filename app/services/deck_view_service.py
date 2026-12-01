@@ -103,7 +103,8 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None, board=BOARD
 
     ``board`` is ``'counted'`` (every board that counts toward the deck, the default) or the
     id of one board of this deck. ``collection_status`` is filled for a viewer with a linked
-    player and is None otherwise.
+    player and is None otherwise. Lines of the companion board carry ``is_companion``: the page shows
+    them apart, on the right of the stacks.
     """
     query = (sa.select(DeckComponent, DeckBoard)
              .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
@@ -190,7 +191,8 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None, board=BOARD
             'price_total': round(price_each * count, 2) if price_each is not None else None,
             'categories': categories,
             'tags': tags_by_line.get(comp.id, []),
-            'is_commander': is_commander,
+            'is_commander': is_commander and boards_by_line[comp.id].kind != 'companion',
+            'is_companion': boards_by_line[comp.id].kind == 'companion',
             'physical_status': comp.physical_status,
             # A warning only, never a block: the card has a colour the deck's identity lacks.
             'outside_identity': bool(card and deck_letters is not None

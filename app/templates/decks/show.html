@@ -406,15 +406,9 @@
     {% endif %}
 </section>
 
-{% if cards_visible %}
-{% include 'decks/_comments.html' %}
-{% endif %}
+{# The primer and the comments are below the cards (Cards tab). #}
 
 </div>
 
-{% if cards_visible and primer_html %}
-{% include 'decks/_card_popup.html' %}
-<script src="{{ url_for('static', filename='js/card_modal.js') }}" defer></script>
-{% endif %}
 <script src="{{ url_for('static', filename='js/deckdetail.js') }}" defer></script>
 {% endblock %}

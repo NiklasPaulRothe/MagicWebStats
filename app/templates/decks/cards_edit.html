@@ -13,8 +13,6 @@
         &middot; <a href="{{ url_for('decks.deck_boards', deck_id=deck.id) }}">{{ _('Manage boards') }}</a>
     </p>
 
-    {% include 'decks/_rules.html' %}
-
     {% if linked %}
     <p class="flash" id="linked-notice">
         {{ _('This deck is linked to its source, so its cards are locked. Detach it on the edit page to edit the cards. Collection status, finish and language can still be changed.') }}

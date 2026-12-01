@@ -534,7 +534,7 @@ def _comment_action(deck_id, action, success):
     else:
         if success:
             flash(success, 'success')
-    return redirect(url_for('decks.deck_show', deck_id=deck_id) + '#comments')
+    return redirect(url_for('decks.deck_overview', deck_id=deck_id) + '#comments')
 
 
 def _comment_threads(deck):
@@ -790,9 +790,6 @@ def deck_show(deck_id):
         deck_version=f"{deck.version}.{deck.patch}.{deck.change}",
         played_version=deck.played_version,
         version_results=results_per_version(participants, games) if participants else [],
-        comment_threads=_comment_threads(deck) if cards_visible else [],
-        primer_html=_primer_html(deck) if cards_visible else '',
-        comment_max=_comment_max(),
         owner_name=deck.player_rel.name if deck.player_rel else "",
         color_identity=deck.color_identity,
         updated_on=format_date(deck.last_change) if deck.last_change else None,
@@ -1025,10 +1022,24 @@ def _board_tabs(deck, selected):
     boards = list_boards(deck.id)
     counts = board_line_counts(deck.id)
     counted = sum(counts.get(b.id, 0) for b in boards if b.counts_deck)
-    tabs = [{'key': 'counted', 'name': _('Counted'), 'count': counted}]
+    tabs = [{'key': 'counted', 'name': _('Main'), 'count': counted}]
+    # The main, commander and companion boards are part of "Main" (the companion shows on the right of the
+    # stacks); sideboard and maybeboard are lists above the stacks (see _strip_boards). Others stay tabs.
     tabs += [{'key': b.id, 'name': b.name, 'count': counts.get(b.id, 0)}
-             for b in boards if not b.hidden or b.id == selected]
+             for b in boards if b.id == selected or (not b.hidden and b.kind not in _MERGED_KINDS)]
     return tabs
+
+
+_STRIP_KINDS = ('side', 'maybe')
+_MERGED_KINDS = ('main', 'commander', 'companion') + _STRIP_KINDS
+
+
+def _strip_boards(deck):
+    """Sideboard and maybeboard (not hidden): shown as side-scrolling lists above the stacks."""
+    from app.services.deck_board_service import board_line_counts, deck_boards as list_boards
+    counts = board_line_counts(deck.id)
+    return [{'id': b.id, 'name': b.name, 'count': counts.get(b.id, 0)}
+            for b in list_boards(deck.id) if b.kind in _STRIP_KINDS and not b.hidden]
 
 
 def _require_card_access(deck):
@@ -1078,6 +1089,10 @@ def deck_overview(deck_id):
     settings, settings_source = load_settings(current_user.id, deck.id)
     board_tabs = _board_tabs(deck, board)
 
+    # Sideboard and maybeboard travel with the page so they can be opened above the stacks at any time.
+    strip_boards = _strip_boards(deck)
+    strips = [{**sb, 'entries': build_deck_entries(deck, viewer_player_id, board=sb['id'])} for sb in strip_boards]
+
     # Tokens and emblems the deck makes, each once (Requirement 9).
     from app.services.token_service import get_tokens_for_cards
     made = get_tokens_for_cards((e['card_id'] for e in entries), include_emblems=True)
@@ -1106,6 +1121,7 @@ def deck_overview(deck_id):
         'has_viewer': viewer_player_id is not None,
         'type_order': type_order(),
         'entries': entries,
+        'strips': strips,
         'settings': settings,
         'settings_source': settings_source,
     }
@@ -1118,8 +1134,23 @@ def deck_overview(deck_id):
         from app.services.deck_availability_service import missing_summary
         missing = missing_summary(viewer_player_id, deck)
 
+    # The card search panel beside the cards (owner only, unless the deck is linked and its cards are locked).
+    search = search_boards = search_last_board = None
+    from app.services.deck_card_service import is_linked
+    cards_locked = is_linked(deck)
+    if is_owner and not cards_locked:
+        from flask import session
+        from app.cards.routes import search_context
+        from app.services.deck_board_service import deck_boards as list_boards
+        search = search_context(request.args, deck=deck)
+        search_boards = list_boards(deck.id)
+        search_last_board = session.get(f'search_board_{deck.id}')
+
     return render_template(
         'decks/overview.html',
+        search=search, search_deck=deck, search_boards=search_boards, search_last_board=search_last_board,
+        cards_locked=cards_locked,
+        comment_threads=_comment_threads(deck), primer_html=_primer_html(deck), comment_max=_comment_max(),
         deck_id=deck.id,
         missing=missing,
         budget=budget,
@@ -1128,7 +1159,8 @@ def deck_overview(deck_id):
         payload=payload,
         rules=rules,
         has_cards=bool(entries),
-        total_cards=sum(e['count'] for e in entries),
+        total_cards=sum(e['count'] for e in entries if not e.get('is_companion')),
+        strip_boards=strip_boards,
         prices=price_summary(entries),
         undo_label=undo_label, redo_label=redo_label,
         price_boards=deck_price_total(deck.id),
@@ -2403,6 +2435,60 @@ def deck_redo(deck_id):
     _history_action(deck_id, lambda deck: redo(deck, current_user), 'deck_redo',
                     lambda e: _('Redone: %(what)s', what=(e.data or {}).get('label', '')))
     return _back_after_history(deck_id)
+
+
+# --- The "Change history" popup (design pass): the latest changes with an undo button each; an undone change is
+# marked as deprecated and gets a redo button. Owner only. The popup is a fragment loaded when it opens. ---
+
+def _changes_fragment(deck):
+    from app.services.deck_undo_service import change_list
+    rows = change_list(deck.id)
+    names = {u.id: u.username for u in db.session.scalars(
+        sa.select(models.User).where(models.User.id.in_({r['user_id'] for r in rows if r['user_id']})))}
+    for row in rows:
+        row['user'] = names.get(row['user_id'], '')
+    return render_template('decks/_changes.html', deck=deck, rows=rows)
+
+
+@bp.route('/<int:deck_id>/changes', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_changes(deck_id):
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    return _changes_fragment(deck)
+
+
+def _changes_action(deck_id, action, audit_action, message):
+    """Run an undo or redo from the popup and answer with JSON (the popup reloads its list)."""
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    event_id = request.form.get('event_id', type=int)
+    if event_id is None:
+        return jsonify({'ok': False, 'message': _('This change can no longer be undone.')}), 400
+    try:
+        steps = action(deck, current_user, event_id)
+        write_audit_log(audit_action, 'Deck', deck.id, f'{audit_action}: {deck.name} ({steps})')
+        db.session.commit()
+    except DeckEditError as error:
+        db.session.rollback()
+        return jsonify({'ok': False, 'message': str(error)}), 409
+    return jsonify({'ok': True, 'steps': steps, 'message': message(steps)})
+
+
+@bp.route('/<int:deck_id>/changes/undo', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_changes_undo(deck_id):
+    from app.services.deck_undo_service import undo_single
+    return _changes_action(deck_id, undo_single, 'deck_undo', lambda _n: _('The change was undone.'))
+
+
+@bp.route('/<int:deck_id>/changes/redo', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_changes_redo(deck_id):
+    from app.services.deck_undo_service import redo_single
+    return _changes_action(deck_id, redo_single, 'deck_redo', lambda _n: _('The change was redone.'))
 
 
 @bp.route('/<int:deck_id>/history/restore/<int:event_id>', methods=['POST'], strict_slashes=False)

@@ -1,7 +1,13 @@
 {% extends "base.html" %}
 
+{# Full width: the stacks use the whole screen (no content cap), as the collection and My Decks do. #}
+{% block main_inner_class %}app-main__inner--full{% endblock %}
+
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/deck_overview.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/card_search.css') }}">
+{# The primer and the comments use the deck page's card styles. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deckdetail.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -20,14 +26,23 @@
             {% if is_owner %}<button type="button" class="edit-deck-btn" id="edit-deck-btn">{{ _('Edit deck') }}</button>{% endif %}
         </p>
     </header>
-    {% include 'decks/_rules.html' %}
 
+    <div class="dv-workspace{% if search %} has-search{% endif %}" id="dv-workspace">
+    <div class="dv-main">
     <nav class="dv-seg" id="dv-boards" aria-label="{{ _('Boards') }}">
         {% for tab in board_tabs %}
         <a class="dv-seg-btn{% if tab.key == board_selected %} is-active{% endif %}"
            href="{{ url_for('decks.deck_overview', deck_id=deck_id, board=tab.key) if tab.key != 'counted' else url_for('decks.deck_overview', deck_id=deck_id) }}"
            {% if tab.key == board_selected %}aria-current="page"{% endif %}>{{ tab.name }} <small>{{ tab.count }}</small></a>
         {% endfor %}
+        {# Sideboard and maybeboard open as a side-scrolling list above the stacks, so both can be seen at once. #}
+        {% for sb in strip_boards %}
+        <button type="button" class="dv-btn dv-board-toggle" data-strip="{{ sb.id }}" aria-pressed="false"
+                aria-controls="dv-strips">{{ sb.name }} <small>{{ sb.count }}</small></button>
+        {% endfor %}
+        {% if search %}<button type="button" class="dv-btn dv-search-toggle" id="dv-search-toggle" aria-pressed="true" aria-controls="dv-search">{{ _('Search cards') }}</button>{% endif %}
+        {# Manage boards, check for changes and export are actions on the deck, not boards: they sit on the right. #}
+        <div class="dv-boards-right">
         {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_boards', deck_id=deck_id) }}">{{ _('Manage boards') }}</a>{% endif %}
         {% if is_owner and deck_has_source %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_sync_check', deck_id=deck_id) }}">{{ _('Check for changes') }}</a>{% endif %}
         <details class="dv-export" id="dv-export">
@@ -49,26 +64,9 @@
                 <button type="submit" class="dv-btn">{{ _('Download') }}</button>
             </form>
         </details>
+        </div>
     </nav>
-    {% if is_owner %}
-    <div class="dv-undo-redo" id="dv-undo-redo">
-        <form method="post" action="{{ url_for('decks.deck_undo', deck_id=deck_id) }}" style="display: inline;">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="rev" value="{{ deck_rev(deck_id) }}">
-            <input type="hidden" name="next" value="{{ url_for('decks.deck_overview', deck_id=deck_id) }}">
-            <button type="submit" class="dv-btn" id="dv-undo"{% if not undo_label %} disabled{% endif %}
-                    title="{{ undo_label or _('Nothing to undo') }}">{{ _('Undo') }}</button>
-        </form>
-        <form method="post" action="{{ url_for('decks.deck_redo', deck_id=deck_id) }}" style="display: inline;">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="rev" value="{{ deck_rev(deck_id) }}">
-            <input type="hidden" name="next" value="{{ url_for('decks.deck_overview', deck_id=deck_id) }}">
-            <button type="submit" class="dv-btn" id="dv-redo"{% if not redo_label %} disabled{% endif %}
-                    title="{{ redo_label or _('Nothing to redo') }}">{{ _('Redo') }}</button>
-        </form>
-    </div>
-    {% endif %}
-
+    {# Undo and redo live in the "Change history" popup of the deck tabs. #}
     {% if is_owner and not deck_linked %}
     <form method="post" action="{{ url_for('decks.deck_card_add', deck_id=deck_id) }}" class="dv-add-card" id="dv-add-card">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -158,6 +156,7 @@
     </section>
 
     <p class="dv-highlight-note" id="dv-highlight-note" hidden></p>
+    <div id="dv-strips" class="dv-strips"></div>
     <div id="dv-board" class="dv-board" aria-live="polite"></div>
     <p class="deck-overview-empty" id="dv-no-match" hidden>{{ _('No cards match the filter.') }}</p>
 
@@ -194,6 +193,55 @@
     {% else %}
     <p class="deck-overview-empty">{{ _('This deck has no cards to display yet.') }}</p>
     {% endif %}
+
+    {# The primer and the comments, below the cards (they used to be on the Statistics tab). #}
+    {% include 'decks/_comments.html' %}
+    </div>
+
+    {# The card search beside the cards (spec S7 panel, now on the cards page). It collapses; the choice is remembered. #}
+    {% if search %}
+    {% import "cards/_search.html" as cs with context %}
+    <aside class="dv-side" id="dv-search" aria-label="{{ _('Card search') }}">
+        <div class="dv-side-head">
+            <h2>{{ _('Search cards') }}</h2>
+            <button type="button" class="dv-btn" id="dv-search-close" aria-label="{{ _('Collapse the search') }}">&raquo;</button>
+        </div>
+        {{ cs.search_form(url_for('decks.deck_overview', deck_id=deck_id), search.filters, search.options, search.has_player, deck=search_deck, extra_hidden=({'board': board_selected} if board_selected != 'counted' else none)) }}
+        {{ cs.presets_box(search.presets, search_deck, request.full_path) }}
+        {{ cs.results(search, add={'deck': search_deck, 'boards': search_boards, 'last_board': search_last_board, 'back': request.full_path}) }}
+    </aside>
+    <script>
+    // Open or collapse the card search; the choice is remembered in this browser. A search that was just
+    // sent (s=1) always shows the panel.
+    (function () {
+        var ws = document.getElementById('dv-workspace'), toggle = document.getElementById('dv-search-toggle');
+        var close = document.getElementById('dv-search-close'), add = document.getElementById('hub-add-cards');
+        var KEY = 'mtgstats.deck.search.collapsed';
+        function apply(collapsed) {
+            ws.classList.toggle('is-search-collapsed', collapsed);
+            if (toggle) { toggle.setAttribute('aria-pressed', collapsed ? 'false' : 'true'); }
+        }
+        function set(collapsed) {
+            apply(collapsed);
+            try { localStorage.setItem(KEY, collapsed ? '1' : '0'); } catch (e) { /* storage blocked */ }
+        }
+        var stored = null;
+        try { stored = localStorage.getItem(KEY); } catch (e) { /* storage blocked */ }
+        apply(location.search.indexOf('s=1') === -1 && stored === '1');
+        if (toggle) { toggle.addEventListener('click', function () { set(!ws.classList.contains('is-search-collapsed')); }); }
+        if (close) { close.addEventListener('click', function () { set(true); }); }
+        if (add) {
+            add.addEventListener('click', function (e) {
+                e.preventDefault();
+                set(false);
+                var field = document.querySelector('#dv-search input[name="name"]');
+                if (field) { field.focus(); }
+            });
+        }
+    })();
+    </script>
+    {% endif %}
+    </div>
 </main>
 
 <script type="application/json" id="deck-data">{{ payload|tojson }}</script>
@@ -278,6 +326,46 @@
         </div>
     </div>
 </div>
+{% endif %}
+
+{% if is_owner and edit_form %}
+{# "Create version…" from the header: only the version change (rework, patch or change), not the whole edit dialog. #}
+<div class="edit-deck-modal" id="version-modal" hidden
+     role="dialog" aria-modal="true" aria-labelledby="version-modal-title">
+    <div class="edit-deck-backdrop" data-version-close="1"></div>
+    <div class="edit-deck-dialog" role="document">
+        <button type="button" class="edit-deck-close" data-version-close="1" aria-label="{{ _('Close') }}">&times;</button>
+        <h2 class="edit-deck-title" id="version-modal-title">{{ _('Create version') }}</h2>
+        <p class="edit-deck-version">{{ _('Current version %(version)s', version=deck_version) }}</p>
+        <form action="{{ url_for('decks.deck_edit', deck_id=deck_id) }}" method="post" class="edit-deck-form">
+            {{ edit_form.hidden_tag() }}
+            <input type="hidden" name="next" value="overview">
+            {{ edit_form.version_comment(id="vm-comment", class="edit-deck-input", rows="2",
+                placeholder=_('What changed in this version? (optional)')) }}
+            <div class="edit-deck-actions edit-deck-version-actions">
+                {{ edit_form.version_reworked(id="vm-reworked", class="btn") }}
+                {{ edit_form.version_patched(id="vm-patched", class="btn") }}
+                {{ edit_form.version_changed(id="vm-changed", class="btn") }}
+            </div>
+            <p class="edit-deck-hint">
+                <strong>{{ _('Reworked') }}</strong> {{ _('bumps the major version (concept / power-level change),') }} <strong>{{ _('Patched') }}</strong> {{ _('the patch version (notable fixes), and') }}
+                <strong>{{ _('Changed') }}</strong> {{ _('the change version (single-card swaps).') }}
+            </p>
+        </form>
+    </div>
+</div>
+<script>
+// The header button opens the version dialog on this page.
+(function () {
+    var modal = document.getElementById('version-modal'), open = document.getElementById('hub-create-version');
+    if (!modal || !open) { return; }
+    function show() { modal.hidden = false; }
+    function hide() { modal.hidden = true; }
+    open.addEventListener('click', function (e) { e.preventDefault(); show(); });
+    modal.addEventListener('click', function (e) { if (e.target.getAttribute('data-version-close')) { hide(); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) { hide(); } });
+})();
+</script>
 {% endif %}
 
 {# Card popup. Hidden until a card is clicked; populated client-side from the

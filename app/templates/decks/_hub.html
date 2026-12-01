@@ -19,10 +19,19 @@
                 {% if h.folder %}&middot; {{ _('Folder: %(name)s', name=h.folder) }}{% endif %}
                 {% if h.linked %}&middot; <span class="hub-linked">{{ _('linked to a source') }}</span>{% endif %}
             </p>
+            {# The format rules are part of the header, small (spec S9). #}
+            {% include 'decks/_rules.html' %}
         </div>
         <div class="hub-side">
             <div class="hub-version">
                 <span class="hub-pill is-gold" title="{{ _('Current version') }}">v{{ h.version }}</span>
+                {% if h.cards_visible %}
+                <span class="hub-sub hub-changed" id="hub-changed">
+                    {% if h.changed_since_version is none %}{{ _('no card list saved for v%(version)s', version=h.version) }}
+                    {% else %}{{ ngettext('%(num)s card changed since v%(version)s', '%(num)s cards changed since v%(version)s', h.changed_since_version, version=h.version) }}{% endif %}
+                </span>
+                {% endif %}
+                {% if h.owner %}<a class="hub-btn is-primary" id="hub-create-version" href="{{ url_for('decks.deck_edit', deck_id=h.id) }}">{{ _('Create version…') }}</a>{% endif %}
                 {% if h.played_version != h.version %}<span class="hub-sub">{{ _('played: v%(version)s', version=h.played_version) }}</span>{% endif %}
             </div>
             <div class="hub-actions">
@@ -44,11 +53,70 @@
         {% if h.cards_visible %}{% set _x = tabs.append(('analysis', _('Analysis'), url_for('decks.deck_analysis', deck_id=h.id), 0)) %}{% endif %}
         {% if h.cards_visible %}{% set _x = tabs.append(('versions', _('Versions'), url_for('decks.version_history', deck_id=h.id), 0)) %}{% endif %}
         {% if h.owner %}{% set _x = tabs.append(('history', _('History'), url_for('decks.deck_history', deck_id=h.id), 0)) %}{% endif %}
-        {% if h.cards_visible %}{% set _x = tabs.append(('comments', _('Comments'), url_for('decks.deck_show', deck_id=h.id) ~ '#comments', h.comments)) %}{% endif %}
         {% if h.owner %}{% set _x = tabs.append(('settings', _('Settings'), url_for('decks.deck_edit', deck_id=h.id), 0)) %}{% endif %}
         {% for key, label, href, count in tabs %}
         <a class="hub-tab{% if hub_tab == key %} is-active{% endif %}" href="{{ href }}"{% if key == 'analysis' %} id="dv-analysis-link"{% endif %}{% if hub_tab == key %} aria-current="page"{% endif %}>{{ label }}{% if count %} <small>{{ count }}</small>{% endif %}</a>
         {% endfor %}
+        {# Change history: a popup with the latest changes, each with Undo; an undone change gets Redo. #}
+        {% if h.owner %}
+        <button type="button" class="hub-tab hub-tab-button" id="hub-changes-open" aria-haspopup="dialog"
+                data-url="{{ url_for('decks.deck_changes', deck_id=h.id) }}"
+                data-undo-url="{{ url_for('decks.deck_changes_undo', deck_id=h.id) }}"
+                data-redo-url="{{ url_for('decks.deck_changes_redo', deck_id=h.id) }}">{{ _('Change history') }}</button>
+        {% endif %}
     </nav>
 </section>
+
+{% if h.owner %}
+<div class="ch-modal" id="changes-modal" hidden role="dialog" aria-modal="true" aria-labelledby="changes-title">
+    <div class="ch-backdrop" data-changes-close="1"></div>
+    <div class="ch-dialog" role="document">
+        <button type="button" class="ch-close" data-changes-close="1" aria-label="{{ _('Close') }}">&times;</button>
+        <h2 class="ch-title" id="changes-title">{{ _('Change history') }}</h2>
+        <p class="ch-status" id="changes-status" aria-live="polite"></p>
+        <div class="ch-body" id="changes-body"></div>
+    </div>
+</div>
+<script>
+// The Change history popup: the list is loaded when it opens; Undo and Redo change the deck and the list is
+// loaded again. When anything changed, closing the popup reloads the page so the cards show the new state.
+(function () {
+    var open = document.getElementById('hub-changes-open'), modal = document.getElementById('changes-modal');
+    if (!open || !modal) { return; }
+    var body = document.getElementById('changes-body'), status = document.getElementById('changes-status');
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    var dirty = false;
+
+    function load() {
+        return fetch(open.getAttribute('data-url'), { credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.text(); })
+            .then(function (html) { body.innerHTML = html; })
+            .catch(function (err) { status.textContent = String(err.message || err); });
+    }
+    function act(url, id) {
+        var form = new FormData();
+        form.append('event_id', id);
+        status.textContent = t('Loading\u2026');
+        return fetch(url, { method: 'POST', body: form, credentials: 'same-origin',
+                            headers: { 'X-CSRFToken': meta ? meta.getAttribute('content') : '' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { status.textContent = d.message || ''; if (d.ok) { dirty = true; } return load(); })
+            .catch(function (err) { status.textContent = String(err.message || err); });
+    }
+    function show() { modal.hidden = false; status.textContent = ''; body.textContent = t('Loading\u2026'); load(); }
+    function hide() { modal.hidden = true; if (dirty) { window.location.reload(); } }
+
+    open.addEventListener('click', show);
+    modal.addEventListener('click', function (e) {
+        var t0 = e.target;
+        if (t0.getAttribute && t0.getAttribute('data-changes-close')) { hide(); return; }
+        var u = t0.closest ? t0.closest('[data-change-undo]') : null;
+        if (u) { act(open.getAttribute('data-undo-url'), u.getAttribute('data-change-undo')); return; }
+        var r = t0.closest ? t0.closest('[data-change-redo]') : null;
+        if (r) { act(open.getAttribute('data-redo-url'), r.getAttribute('data-change-redo')); }
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) { hide(); } });
+})();
+</script>
+{% endif %}
 {% endif %}

@@ -257,6 +257,19 @@ def compare_lists(a: list[dict], b: list[dict]) -> dict:
             'price_diff': round(price_b - price_a, 2), 'missing_a': missing_a, 'missing_b': missing_b}
 
 
+def changes_since_version(deck: Deck) -> Optional[int]:
+    """Cards that differ between the deck as it is now and the card list saved with its current version.
+
+    Counts every card added, removed or with another count (per board). None when no list was saved for
+    the current version, so there is nothing to compare with.
+    """
+    saved = version_lines(deck.id, current_label(deck))
+    if saved is None:
+        return None
+    diff = compare_lists(saved, snapshot_lines(deck.id))
+    return len(diff['only_a']) + len(diff['only_b']) + len(diff['changed'])
+
+
 def chooser_decks(user) -> list[dict]:
     """The decks whose card list the user may see, for the comparison choosers."""
     rows = db.session.execute(

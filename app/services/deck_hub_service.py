@@ -43,7 +43,10 @@ def hub(deck_id: int, user) -> dict | None:
         sa.select(sa.func.count()).select_from(DeckComment)
         .where(DeckComment.deck_id == deck.id, DeckComment.deleted_at.is_(None))) or 0
     owner = can_edit(deck, user)
+    from app.services.deck_version_service import changes_since_version
+    changed = changes_since_version(deck) if can_view_cards(deck, user) else None
     return {
+        'changed_since_version': changed,
         'id': deck.id, 'name': deck.name, 'commander': deck.commander, 'partner': getattr(deck, 'partner', None),
         'color_identity': deck.color_identity, 'format': deck.format, 'visibility': deck.visibility,
         'private': deck.visibility != 'site', 'archived': not deck.active,

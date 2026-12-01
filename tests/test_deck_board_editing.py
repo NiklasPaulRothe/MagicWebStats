@@ -314,7 +314,29 @@ def test_create_update_and_move_through_the_routes(app, base):
 def test_overview_tabs_and_unknown_board(app, base):
     client = _client(app, 1)
     body = client.get("/decks/overview/1").get_data(as_text=True)
-    assert "Counted" in body and "Sideboard" in body
+    assert "Counted" not in body and ">Main <" in body
+    # sideboard and maybeboard are lists above the stacks (buttons), not tabs; main/commander/companion are in Main
+    assert 'data-strip="%s"' % _board(1, "side").id in body and 'data-strip="%s"' % _board(1, "maybe").id in body
+    assert 'href="/decks/overview/1?board=%s"' % _board(1, "main").id not in body
+    assert 'href="/decks/overview/1?board=%s"' % _board(1, "side").id not in body
     assert client.get(f"/decks/overview/1?board={_board(1, 'side').id}").status_code == 200
     assert client.get(f"/decks/overview/1?board={_board(2, 'main').id}").status_code == 404
     assert client.get("/decks/1/entries?board=abc").status_code == 404
+
+
+def test_companion_lines_are_marked_so_the_page_can_show_them_apart(app, base):
+    deck = _db.session.get(Deck, 1)
+    _line("Forest")
+    _line("Keruga", kind="companion")
+    _line("Spare", kind="side")
+    shown = {e["name"]: e for e in build_deck_entries(deck)}
+    assert "Spare" not in shown                                          # the sideboard is a strip, not in Main
+    assert shown["Keruga"]["is_companion"] and not shown["Forest"]["is_companion"]
+
+
+def test_the_page_data_holds_the_sideboard_and_maybeboard_as_strips(app, base):
+    _line("Forest")
+    _line("Spare", kind="side")
+    _line("Maybe", kind="maybe")
+    body = _client(app, 1).get("/decks/overview/1").get_data(as_text=True)
+    assert 'id="dv-strips"' in body and "Spare" in body and "Maybe" in body

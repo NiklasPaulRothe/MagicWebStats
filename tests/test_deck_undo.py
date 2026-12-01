@@ -529,4 +529,107 @@ def test_undo_redo_and_snapshot_through_the_routes(app, base):
 def test_overview_shows_undo_and_redo_for_the_owner(app, base):
     _add()
     body = _client(app, 1).get("/decks/overview/1").get_data(as_text=True)
-    assert 'id="dv-undo"' in body and 'id="dv-redo"' in body and "History" in body
+    assert 'id="dv-undo"' not in body and 'id="dv-redo"' not in body      # replaced by the Change history popup
+    assert 'id="hub-changes-open"' in body and "Change history" in body and "History" in body
+
+
+# --- the "Change history" popup (design pass) ------------------------------------------------------------------------
+
+def _changes():
+    return undo_svc.change_list(1)
+
+
+def test_change_list_marks_undone_changes_as_deprecated_and_offers_redo(app, base):
+    _add("Forest")
+    _add("Lightning Bolt")
+    rows = [r for r in _changes() if not r["barrier"]]
+    assert [r["can_undo"] for r in rows] == [True, True] and not any(r["deprecated"] for r in rows)
+    undo_svc.undo_single(_deck(), _u(1), rows[0]["id"])                  # undo the newest change
+    _db.session.commit()
+    rows = [r for r in _changes() if not r["barrier"]]
+    assert rows[0]["deprecated"] and rows[0]["can_redo"] and not rows[0]["can_undo"]
+    assert not rows[1]["deprecated"] and rows[1]["can_undo"]
+
+
+def test_undo_takes_back_only_that_one_change(app, base):
+    _add("Forest")
+    _add("Lightning Bolt")
+    older = [r for r in _changes() if not r["barrier"]][1]                # the first change: Forest
+    assert undo_svc.undo_single(_deck(), _u(1), older["id"]) == 1
+    _db.session.commit()
+    assert [l.name for l in _lines()] == ["Lightning Bolt"]               # the newer change stays
+    rows = [r for r in _changes() if not r["barrier"]]
+    assert rows[1]["deprecated"] and rows[1]["can_redo"] and not rows[0]["deprecated"]
+
+
+def test_a_change_that_a_newer_one_builds_on_cannot_be_undone_alone(app, base):
+    _add("Forest")
+    _add("Forest")                                                        # merges into the same line: 2 copies
+    first = [r for r in _changes() if not r["barrier"]][1]
+    assert first["blocked"] and not first["can_undo"]
+    with pytest.raises(DeckEditError):
+        undo_svc.undo_single(_deck(), _u(1), first["id"])
+    newest = [r for r in _changes() if not r["barrier"]][0]
+    assert newest["can_undo"]
+    undo_svc.undo_single(_deck(), _u(1), newest["id"])                    # the newer one first ...
+    _db.session.commit()
+    first = next(r for r in _changes() if r["id"] == first["id"])
+    assert first["can_undo"]                                              # ... then the older one is free
+
+
+def test_redoing_an_undone_change_brings_back_only_that_change(app, base):
+    _add("Forest")
+    _add("Lightning Bolt")
+    rows = [r for r in _changes() if not r["barrier"]]
+    undo_svc.undo_single(_deck(), _u(1), rows[1]["id"])                   # Forest undone, Bolt stays
+    undo_svc.undo_single(_deck(), _u(1), rows[0]["id"])                   # Bolt undone too
+    _db.session.commit()
+    assert _lines() == []
+    assert undo_svc.redo_single(_deck(), _u(1), rows[1]["id"]) == 1       # only Forest comes back
+    _db.session.commit()
+    assert [l.name for l in _lines()] == ["Forest"]
+    states = {r["id"]: r for r in _changes()}
+    assert states[rows[0]["id"]]["deprecated"] and not states[rows[1]["id"]]["deprecated"]
+
+
+def test_a_new_edit_of_other_cards_keeps_the_redo_button(app, base):
+    _add("Forest")
+    _add("Lightning Bolt")
+    row = [r for r in _changes() if not r["barrier"]][1]                  # the Forest change
+    undo_svc.undo_single(_deck(), _u(1), row["id"])
+    _db.session.commit()
+    _add("Lightning Bolt")                                                # another card: no conflict
+    assert next(r for r in _changes() if r["id"] == row["id"])["can_redo"]
+    _add("Forest")                                                        # the same card again: redo is blocked
+    old = next(r for r in _changes() if r["id"] == row["id"])
+    assert old["deprecated"] and not old["can_redo"] and old["blocked"]
+
+
+def test_the_popup_lists_the_changes_for_the_owner(app, base):
+    _add("Forest")
+    assert "Forest" in _client(app, 1).get("/decks/1/changes").get_data(as_text=True)
+
+
+def test_the_popup_is_closed_to_other_users(app, base):
+    _add("Forest")
+    event_id = [r for r in _changes() if not r["barrier"]][0]["id"]
+    client = _client(app, 2)
+    assert client.get("/decks/1/changes").status_code == 403
+    assert client.post("/decks/1/changes/undo", data={"event_id": event_id}).status_code == 403
+    assert client.post("/decks/1/changes/redo", data={"event_id": event_id}).status_code == 403
+    assert len(_lines()) == 1
+
+
+def test_the_popup_needs_a_login(app, base):
+    assert app.test_client().get("/decks/1/changes").status_code == 302
+
+
+def test_the_popup_undo_and_redo_routes_answer_json(app, base):
+    _add("Forest")
+    event_id = [r for r in _changes() if not r["barrier"]][0]["id"]
+    client = _client(app, 1)
+    answer = client.post("/decks/1/changes/undo", data={"event_id": event_id}).get_json()
+    assert answer["ok"] and _lines() == []
+    answer = client.post("/decks/1/changes/redo", data={"event_id": event_id}).get_json()
+    assert answer["ok"] and [l.name for l in _lines()] == ["Forest"]
+    assert client.post("/decks/1/changes/redo", data={"event_id": event_id}).get_json()["ok"] is False

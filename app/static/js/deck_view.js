@@ -142,8 +142,13 @@
     };
     function commanderGroup() { return { key: '\u0000cmd', label: t('Commander'), rank: -1 }; }
 
+    // The companion is its own group in every grouping and sits fully on the right of the stacks.
+    var COMPANION_KEY = '\u0001companion';
+    function companionGroup() { return { key: COMPANION_KEY, label: t('Companion'), rank: 9999 }; }
+
     function groupsOf(e) {
         var key = settings.group;
+        if (e.is_companion) { return [companionGroup()]; }
         if (key === 'collection' && !hasViewer) { key = 'type'; }
         if (key !== 'none' && key !== 'type' && e.is_commander) { return [commanderGroup()]; }
         return GROUPERS[key](e);
@@ -281,22 +286,53 @@
 
     function heading(g, tag) {
         var h = el(tag || 'h2', 'stack-heading');
+        // The name sits in its own element so a long name is cut with "…" instead of breaking the line.
+        var name = el('span', 'stack-heading-name');
+        name.title = g.label;
         if (g.category) {
             var link = el('button', 'dv-cat-link', g.label);
             link.type = 'button';
             link.setAttribute('data-highlight', g.category);
             link.title = t('Highlight this category');
-            h.appendChild(link);
+            name.appendChild(link);
         } else {
-            h.appendChild(document.createTextNode(g.label + ' '));
+            name.appendChild(document.createTextNode(g.label));
         }
-        h.appendChild(el('span', 'stack-count', String(g.count)));
-        if (g.price) { h.appendChild(el('span', 'dv-group-price', eur(g.price))); }
+        h.appendChild(name);
+        // Second line: how many cards and what they are worth.
+        var meta = el('span', 'stack-heading-meta');
+        meta.appendChild(el('span', 'stack-count', g.count === 1 ? t('%(num)s card', { num: g.count }) : t('%(num)s cards', { num: g.count })));
+        if (g.price) { meta.appendChild(el('span', 'dv-group-price', eur(g.price))); }
+        h.appendChild(meta);
         return h;
+    }
+
+    /* Stacks sit in lanes, as on Archidekt: as many lanes as fit the width, and each stack goes into the
+       lane that is shortest so far, so a short stack never leaves a gap and stacks below each other start
+       right under the one above. Hovering a card only changes the height of its own lane. */
+    var lastLanes = 0;
+    function cssNumber(name, fallback) {
+        var raw = getComputedStyle(document.documentElement).getPropertyValue(name);
+        var n = parseFloat(raw);
+        return isNaN(n) ? fallback : n;
+    }
+    function laneCount() {
+        var width = board.clientWidth || (board.parentNode && board.parentNode.clientWidth) || 1000;
+        var card = cssNumber('--card-width', 168), gap = cssNumber('--stack-gap', 14);
+        return Math.max(1, Math.floor((width + gap) / (card + gap)));
     }
 
     function renderStacks(groups) {
         var wrap = el('div', 'stack-board');
+        var laneTotal = laneCount();
+        lastLanes = laneTotal;
+        // A companion takes a lane of its own, far right; the other stacks share the lanes that are left.
+        var hasCompanion = groups.some(function (g) { return g.key === COMPANION_KEY; });
+        var companionLane = hasCompanion ? el('div', 'stack-lane stack-lane-companion') : null;
+        var usable = Math.max(1, laneTotal - (hasCompanion ? 1 : 0));
+        var lanes = [], heights = [];
+        for (var i = 0; i < usable; i++) { lanes.push(el('div', 'stack-lane')); heights.push(0); }
+        var card = cssNumber('--card-width', 168), peek = cssNumber('--stack-peek', 30);
         groups.forEach(function (g) {
             var col = el('section', 'stack-column' + (g.key === '\u0000cmd' || g.key === COMMANDER ? ' stack-column-commander' : ''));
             col.setAttribute('aria-label', g.label);
@@ -330,9 +366,28 @@
                 ul.appendChild(li);
             });
             col.appendChild(ul);
-            wrap.appendChild(col);
+            if (g.key === COMPANION_KEY) { companionLane.appendChild(col); return; }
+            var shortest = 0;
+            for (var k = 1; k < heights.length; k++) { if (heights[k] < heights[shortest]) { shortest = k; } }
+            lanes[shortest].appendChild(col);
+            // heading + the first card in full + the peek of every other card + the gap below
+            heights[shortest] += 44 + card * 88 / 63 + Math.max(0, g.cards.length - 1) * peek + 18;
         });
+        lanes.forEach(function (lane) { if (lane.childNodes.length) { wrap.appendChild(lane); } });
+        if (companionLane) { wrap.appendChild(companionLane); }
         return wrap;
+    }
+
+    // Lay the stacks out again when the width changes enough to change the number of lanes
+    // (window resize, or the search panel opening and closing).
+    if (typeof ResizeObserver === 'function') {
+        var relayoutTimer = null;
+        new ResizeObserver(function () {
+            clearTimeout(relayoutTimer);
+            relayoutTimer = setTimeout(function () {
+                if (settings.mode !== 'table' && settings.mode !== 'list' && lastLanes && laneCount() !== lastLanes) { render(); }
+            }, 120);
+        }).observe(board);
     }
 
     function cell(col, e) {
@@ -459,8 +514,9 @@
     }
 
     function updateHeader(visible) {
-        var total = entries.reduce(function (s, e) { return s + e.count; }, 0);
-        var shown = visible.reduce(function (s, e) { return s + e.count; }, 0);
+        // The companion is shown with the deck but is not one of its cards.
+        var total = entries.reduce(function (s, e) { return s + (e.is_companion ? 0 : e.count); }, 0);
+        var shown = visible.reduce(function (s, e) { return s + (e.is_companion ? 0 : e.count); }, 0);
         var count = document.getElementById('dv-count');
         if (count) {
             count.textContent = shown === total
@@ -481,7 +537,83 @@
         }
     }
 
+    /* ── sideboard and maybeboard: side-scrolling lists above the stacks ─────────────────────────────── */
+    var strips = data.strips || [];
+    var STRIP_KEY = 'mtgstats.deck.' + deckId + '.strips';
+    var openStrips = {};
+    try {
+        (JSON.parse(localStorage.getItem(STRIP_KEY) || '[]') || []).forEach(function (id) { openStrips[id] = true; });
+    } catch (err) { /* storage blocked or damaged: start closed */ }
+
+    function saveStrips() {
+        try { localStorage.setItem(STRIP_KEY, JSON.stringify(Object.keys(openStrips).filter(function (k) { return openStrips[k]; }))); }
+        catch (err) { /* ignore */ }
+    }
+
+    function renderStrips() {
+        var host = document.getElementById('dv-strips');
+        if (!host) { return; }
+        host.replaceChildren();
+        strips.forEach(function (s) {
+            if (!openStrips[s.id]) { return; }
+            var sec = el('section', 'dv-board-strip');
+            sec.setAttribute('aria-label', s.name);
+            var head = el('div', 'dv-board-strip-head');
+            var total = s.entries.reduce(function (n, e) { return n + e.count; }, 0);
+            head.appendChild(el('h2', null, s.name));
+            head.appendChild(el('span', 'stack-count', total === 1 ? t('%(num)s card', { num: total }) : t('%(num)s cards', { num: total })));
+            var close = el('button', 'dv-btn dv-board-strip-close', '\u00d7');
+            close.type = 'button';
+            close.setAttribute('data-strip-close', s.id);
+            close.setAttribute('aria-label', t('Close'));
+            head.appendChild(close);
+            sec.appendChild(head);
+            var ul = el('ul', 'dv-board-strip-list');
+            ul.setAttribute('role', 'list');
+            s.entries.forEach(function (e) {
+                var li = el('li', 'dv-board-strip-card');
+                var b = cardButton(e, 'stack-card-btn');
+                b.setAttribute('aria-label', t('View %(name)s', { name: e.name }));
+                if (e.image) {
+                    var img = el('img', 'stack-card-img');
+                    img.src = e.image; img.alt = e.name; img.loading = 'lazy';
+                    b.appendChild(img);
+                } else {
+                    var ph = el('div', 'stack-card-img stack-card-placeholder');
+                    ph.appendChild(el('span', null, e.name));
+                    b.appendChild(ph);
+                }
+                if (e.count > 1) { b.appendChild(el('span', 'stack-card-qty', String(e.count))); }
+                li.appendChild(b);
+                ul.appendChild(li);
+            });
+            if (!s.entries.length) { ul.appendChild(el('li', 'dv-muted', t('No cards'))); }
+            sec.appendChild(ul);
+            host.appendChild(sec);
+        });
+        document.querySelectorAll('.dv-board-toggle').forEach(function (btn) {
+            btn.setAttribute('aria-pressed', openStrips[btn.getAttribute('data-strip')] ? 'true' : 'false');
+        });
+    }
+
+    document.querySelectorAll('.dv-board-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var id = btn.getAttribute('data-strip');
+            openStrips[id] = !openStrips[id];
+            saveStrips();
+            renderStrips();
+        });
+    });
+    document.addEventListener('click', function (e) {
+        var close = e.target.closest ? e.target.closest('[data-strip-close]') : null;
+        if (!close) { return; }
+        openStrips[close.getAttribute('data-strip-close')] = false;
+        saveStrips();
+        renderStrips();
+    });
+
     function render() {
+        renderStrips();
         var visible = entries.filter(matches);
         var groups = buildGroups(visible);
         var node;

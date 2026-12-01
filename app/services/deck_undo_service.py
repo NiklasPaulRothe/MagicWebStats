@@ -452,6 +452,117 @@ def redo(deck, user) -> DeckEvent:
     return revert_event(deck, user, target)
 
 
+CHANGE_LIST_LIMIT = 30         # how many changes the "Change history" popup lists
+_ALL = ('all',)                # a change that may touch anything (an import, a snapshot restore, ...)
+
+
+def _touched(event: DeckEvent) -> set:
+    """What a change touched: card lines, boards, deck fields or tags. Used to see whether two changes meet."""
+    d = event.data or {}
+    kind = event.kind
+    if kind in LINE_KINDS:
+        states = (d.get('before') or {}).get('lines', [])
+        keys = {('line', st['line_id']) for st in states if st.get('line_id')}
+        # The same card on the same board also counts, so redoing an old "add" cannot make a second line of a
+        # card that was added again meanwhile.
+        keys |= {('card', st.get('board'), st['name'].lower()) for st in states if st.get('name')}
+        if kind == 'card_add' and d.get('name') and d.get('board'):
+            keys.add(('card', d['board'], d['name'].lower()))
+        return keys or {_ALL}
+    if kind in ('board_create', 'board_update'):
+        return {('board', d['board_id'])} if d.get('board_id') else {_ALL}
+    if kind == 'details':
+        return {('deck', f) for f in d if f in DECK_FIELDS} or {_ALL}
+    if kind == 'cover_image':
+        return {('deck', 'image_uri')}
+    if kind == 'tag_rename':
+        return {('tag', d['tag_id'])} if d.get('tag_id') else {_ALL}
+    return {_ALL}              # board_delete moves lines, snapshot_restore replaces everything, imports, ...
+
+
+def _meet(a: set, b: set) -> bool:
+    return bool(a & b) or _ALL in a or _ALL in b
+
+
+def _change_states(deck_id: int) -> list[dict]:
+    """Every change in the recent history, newest first, with whether it can be undone or redone on its own.
+
+    A change is undone by itself, not as a rollback: it can be undone when no newer change that is still in
+    effect touches the same cards, boards or deck fields (that one would have to be undone first). An undone
+    change can be redone under the same condition, looking at what happened after its undo.
+    """
+    events = _recent(deck_id)
+    reverted = _effective(events)
+    by_id = {e.id: e for e in events}
+    in_effect: list[tuple[int, set]] = []       # newer changes that are in effect: (event id, what they touched)
+    rows: list[dict] = []
+    for event in events:                         # newest first
+        if event.kind == UNDO:
+            continue
+        barrier = event.kind in BARRIER_KINDS
+        if not barrier and event.kind not in UNDOABLE_KINDS:
+            continue
+        touched = _touched(event) if not barrier else {_ALL}
+        gone = (not barrier) and bool(reverted[event.id])
+        row = {'id': event.id, 'event': event, 'text': describe_event(event), 'at': event.created_at,
+               'user_id': event.user_id, 'barrier': barrier, 'deprecated': gone, 'touched': touched,
+               'can_undo': False, 'can_redo': False, 'blocked': False}
+        if gone:
+            undo_event = by_id.get(event.reverted_by)
+            since = undo_event.id if undo_event is not None else event.id
+            row['redo_event_id'] = since
+            row['blocked'] = any(i > since and _meet(touched, t) for i, t in in_effect)
+            row['can_redo'] = undo_event is not None and not row['blocked']
+        elif not barrier:
+            row['blocked'] = any(_meet(touched, t) for _i, t in in_effect)
+            row['can_undo'] = not row['blocked']
+        if not gone:
+            in_effect.append((event.id, touched))
+        rows.append(row)
+    return rows
+
+
+def change_list(deck_id: int) -> list[dict]:
+    """The latest changes of a deck for the "Change history" popup, newest first.
+
+    ``deprecated`` marks a change that is currently undone. ``can_undo`` / ``can_redo`` say whether that one
+    change can be undone or redone by itself; ``blocked`` that a newer change touching the same cards stands in
+    the way. Imports and the like are listed as ``barrier``.
+    """
+    return [{k: v for k, v in row.items() if k not in ('event', 'touched', 'redo_event_id')}
+            for row in _change_states(deck_id)[:CHANGE_LIST_LIMIT]]
+
+
+@commander_guarded
+def undo_single(deck, user, event_id: int) -> int:
+    """Undo exactly one change, leaving every other change as it is. Returns 1."""
+    from app.i18n import _
+    row = next((r for r in _change_states(deck.id) if r['id'] == event_id), None)
+    if row is None or row['barrier']:
+        raise DeckEditError(_('This change can no longer be undone.'))
+    if row['deprecated']:
+        raise DeckEditError(_('This change is already undone.'))
+    if row['blocked']:
+        raise DeckEditError(_('A newer change touches the same cards. Undo that one first.'))
+    revert_event(deck, user, row['event'])
+    return 1
+
+
+@commander_guarded
+def redo_single(deck, user, event_id: int) -> int:
+    """Redo exactly one undone change. Returns 1."""
+    from app.i18n import _
+    row = next((r for r in _change_states(deck.id) if r['id'] == event_id), None)
+    if row is None or row['barrier']:
+        raise DeckEditError(_('This change can no longer be redone.'))
+    if not row['deprecated']:
+        raise DeckEditError(_('This change is not undone.'))
+    if row['blocked'] or not row['can_redo']:
+        raise DeckEditError(_('A newer change touches the same cards, so this cannot be redone.'))
+    revert_event(deck, user, db.session.get(DeckEvent, row['event'].reverted_by))
+    return 1
+
+
 def changes_to_restore(deck_id: int, event_id: int) -> int:
     """How many undo steps "restore to this state" at ``event_id`` needs; raises when blocked."""
     from app.i18n import _

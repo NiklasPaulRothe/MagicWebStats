@@ -95,3 +95,38 @@ def test_my_decks_has_the_folder_tree(app, base):
 def test_collection_has_the_saved_view_chips(app, base):
     html = _client(app, 1).get('/collection').get_data(as_text=True)
     assert 'collection-view-chips' in html
+
+
+def test_the_owner_has_the_collapsible_search_on_the_cards_page(app, base):
+    html = _client(app, 1).get('/decks/overview/1').get_data(as_text=True)
+    assert 'id="dv-search"' in html and 'id="dv-search-toggle"' in html and 'id="dv-search-close"' in html
+    assert 'id="dv-workspace"' in html and 'card-search-form' in html
+
+
+def test_another_user_has_no_search_panel(app, base):
+    html = _client(app, 2).get('/decks/overview/1').get_data(as_text=True)
+    assert 'id="dv-search"' not in html and 'dv-search-toggle' not in html
+
+
+def test_a_search_on_the_cards_page_shows_results_with_add_buttons(app, base):
+    html = _client(app, 1).get('/decks/overview/1?s=1&name=zzzz').get_data(as_text=True)
+    assert 'id="dv-search"' in html and 'No cards match these filters.' in html
+
+
+def test_the_header_shows_the_cards_changed_and_the_create_version_button(app, base):
+    html = _client(app, 1).get('/decks/overview/1').get_data(as_text=True)
+    assert 'id="hub-changed"' in html and 'id="hub-create-version"' in html
+    assert 'cards changed since v' in html or 'card changed since v' in html or 'no card list saved for v' in html
+
+
+def test_another_user_sees_the_change_count_but_cannot_create_a_version(app, base):
+    html = _client(app, 2).get('/decks/1').get_data(as_text=True)
+    assert 'id="hub-changed"' in html and 'hub-create-version' not in html
+
+
+def test_the_comments_are_below_the_cards_and_not_on_the_statistics_tab(app, base):
+    client = _client(app, 1)
+    cards = client.get('/decks/overview/1').get_data(as_text=True)
+    stats = client.get('/decks/1').get_data(as_text=True)
+    assert 'id="comments"' in cards and 'id="comments"' not in stats
+    assert 'href="/decks/1#comments"' not in cards and '#comments' not in _hub(cards)    # no Comments tab

@@ -4,9 +4,11 @@
 
 :root {
     /* How much of each card peeks out below the one in front of it. */
-    --stack-peek: 34px;
+    --stack-peek: 30px;
+    /* Space between the lanes, and between stacks below each other. */
+    --stack-gap: 14px;
     /* Rendered card width. Cards keep MTG's 63:88 aspect ratio. */
-    --card-width: 180px;
+    --card-width: 168px;
     --card-height: calc(var(--card-width) * 88 / 63);
     /* Extra vertical room created below a hovered/focused card. */
     --reveal-gap: 10px;
@@ -16,8 +18,13 @@
 
 .deck-overview {
     padding: 20px clamp(12px, 3vw, 32px) 64px;
-    max-width: 1600px;
-    margin: 0 auto;
+    /* Full width (design pass): no cap, no centering. The global `main` rule is a centered flex column that
+       would shrink the page to its content, so the page stretches itself. */
+    max-width: none;
+    margin: 0;
+    align-self: stretch;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .deck-overview-header {
