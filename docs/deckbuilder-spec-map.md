@@ -79,7 +79,10 @@ S13 later                             (playtester, collaborators, trade lists)
 | S11a `deck-analysis` | done (Q1 to Q10 answered) | done | done | done, committed `ffe89a6`: `/decks/<id>/analysis` (legality of the own format, estimated Commander bracket with game changers, mass land destruction, extra turns and tutors as facts, mana curve, colour symbols, card types, mana production, role counts from approved oracle tags, prices per board and top 10) with a link next to the board tabs; optional deck budget in EUR for every format with a warning on the deck header and the analysis page. Migration 018 applied locally, LOSS 0. Owner test run still to do |
 | S11b `deck-versions` (compare, currently played version, games linked to a version) | done (Q1 to Q9 answered) | done | done | built, waiting for the owner's test run: `/decks/compare` (two versions of a deck, a version against the deck now, or two decks; by board and card name as in the version history; price today and the difference), "Mark as played" and "Clear the mark" on the versions page (owner), every new game row records the marked version or else the current one (also for opponents' decks), the game edit page lets a maintainer change a row's version (a changed deck takes the new deck's version), "Games per version" table and a version column on the deck page. Old games stay "not recorded". Migration 019 applied locally, LOSS 0 |
 | S11c `syntax-box` (later) | not started | open | open | open |
-| S12 to S13 | open | open | open | open |
+| S12a `backup-restore` (I5 JSON backup and restore, readable zip, covers I4) | draft (`.kiro/specs/backup-restore/requirements.md`), questions Q1 to Q9 open | open | open | open |
+| S12b `comments` (J5 comments with badge, B5 primer) | not started | open | open | open |
+| S12c `sharing` (J3 shared folders, H18 collection visibility, B9 card packages); D12 print view later | not started | open | open | open |
+| S13 | open | open | open | open |
 
 Next: S10b (collection edit), waiting for the answers to Q1 to Q9. Before going live, the owner applies migrations 001 to 015 in order (see `scripts/migrations/deckbuilder/README.md`).
 
