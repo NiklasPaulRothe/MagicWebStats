@@ -16,6 +16,6 @@
     {% endif %}
     {{ cs.search_form(url_for('cards.card_search'), filters, options, has_player, deck=search_deck) }}
     {{ cs.presets_box(presets, search_deck, request.full_path) }}
-    {{ cs.results({'result': result, 'prev_url': prev_url, 'next_url': next_url, 'has_player': has_player}) }}
+    {{ cs.results({'result': result, 'prev_url': prev_url, 'next_url': next_url, 'has_player': has_player, 'here': request.full_path.rstrip('?')}) }}
 </main>
 {% endblock %}

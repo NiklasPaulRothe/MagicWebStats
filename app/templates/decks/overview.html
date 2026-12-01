@@ -20,6 +20,7 @@
             <span id="dv-count">{{ ngettext('%(num)s card', '%(num)s cards', total_cards) }}</span>
             &middot; <span id="dv-price" class="dv-price" title="{{ _('Price of the boards that count toward price: %(boards)s. Whole deck: %(total)s', boards=price_boards.boards|join(', '), total=price_boards.total|eur) }}">{{ prices.total|eur }}</span>
             <span id="dv-price-missing" class="dv-muted"{% if not prices.missing %} hidden{% endif %}>({{ ngettext('%(num)s card without a price', '%(num)s cards without a price', prices.missing) }})</span>
+            {% if missing %}&middot; <a href="{{ url_for('decks.deck_missing', deck_id=deck_id) }}" id="dv-missing">{{ _('%(n)s cards missing, %(price)s', n=missing.copies, price=missing.total|eur) }}</a>{% endif %}
             {% if is_owner %}&middot; <span class="deck-overview-version">v{{ deck_version }}</span>{% endif %}
         </p>
     </header>

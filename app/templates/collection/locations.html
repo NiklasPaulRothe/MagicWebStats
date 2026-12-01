@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Locations') }}</h1>
+        <p><a href="{{ url_for('collection.collection') }}">{{ _('← Back to the collection') }}</a></p>
+    </header>
+    <p>{{ _('Renaming a location renames it for all its entries. A name that already exists joins the two.') }}</p>
+    <table class="collection-table" id="locations">
+        <thead><tr><th>{{ _('Location') }}</th><th>{{ _('Entries') }}</th><th>{{ _('Cards') }}</th><th>{{ _('Value') }}</th><th>{{ _('Rename') }}</th></tr></thead>
+        <tbody>
+        {% for loc in locations %}
+        <tr>
+            <td>{% if loc.name %}<a href="{{ url_for('collection.collection', location=loc.name) }}">{{ loc.name }}</a>{% else %}<a href="{{ url_for('collection.collection', location='-') }}">{{ _('no location') }}</a>{% endif %}</td>
+            <td>{{ loc.entries }}</td><td>{{ loc.cards }}</td>
+            <td>{% if loc.value is not none %}{{ '%.2f'|format(loc.value) }} &euro;{% else %}&mdash;{% endif %}</td>
+            <td>
+                <form method="post" action="{{ url_for('collection.collection_location_rename') }}" class="cf-plain">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="old" value="{{ loc.name }}">
+                    <input type="text" name="new" maxlength="60" value="{{ loc.name }}" aria-label="{{ _('New name') }}">
+                    <button type="submit" class="btn">{{ _('Rename') }}</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</main>
+{% endblock %}

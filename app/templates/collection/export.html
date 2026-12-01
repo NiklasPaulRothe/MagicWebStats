@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection collection-page-narrow" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Export the collection') }}</h1>
+        <p><a href="{{ url_for('collection.collection') }}?{{ query }}">{{ _('← Back to the collection') }}</a></p>
+    </header>
+    <p>{% if filters %}{{ _('The entries that match the current filters are exported.') }}{% else %}{{ _('All entries are exported.') }}{% endif %}</p>
+
+    <h2>{{ _('Ready-made files') }}</h2>
+    <p>
+        <a class="btn" href="{{ url_for('collection.collection_export') }}?{{ query }}&preset=site&download=1">{{ _('This site (every column, can be imported again)') }}</a>
+        <a class="btn" href="{{ url_for('collection.collection_export') }}?{{ query }}&preset=manabox&download=1">{{ _('ManaBox') }}</a>
+    </p>
+
+    <h2>{{ _('Choose the columns') }}</h2>
+    <form method="get" action="{{ url_for('collection.collection_export') }}" class="collection-edit-form">
+        {% for key, value in filters.items() %}{% if value is iterable and value is not string %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% else %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+        <input type="hidden" name="download" value="1">
+        {% for key, header in columns.items() %}
+        <label class="cf-check"><input type="checkbox" name="col" value="{{ key }}"{% if key in defaults %} checked{% endif %}> {{ header }}</label>
+        {% endfor %}
+        <button type="submit" class="btn">{{ _('Download CSV') }}</button>
+    </form>
+</main>
+{% endblock %}

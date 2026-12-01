@@ -9,7 +9,7 @@
 <form method="get" action="{{ url_for('collection.collection') }}" class="collection-filters" id="collection-filters">
     <div class="cf-bar">
         <label class="cf-field">{{ _('Name') }} <input type="search" name="name" value="{{ f.get('name', '') }}" maxlength="100" class="cf-name"></label>
-        {% set sort_labels = {'name': _('Name'), 'price': _('Price'), 'set': _('Set (release)'), 'type': _('Type'), 'count': _('Count'), 'added': _('Date added'), 'availability': _('Availability')} %}
+        {% set sort_labels = {'name': _('Name'), 'price': _('Price'), 'set': _('Set (release)'), 'type': _('Type'), 'count': _('Count'), 'added': _('Date added'), 'availability': _('Availability'), 'location': _('Location')} %}
         <label class="cf-field">{{ _('Sort by') }}
             <select name="sort">{% for s in sorts %}<option value="{{ s }}"{% if o.sort == s %} selected{% endif %}>{{ sort_labels[s] }}</option>{% endfor %}</select>
             <select name="dir" aria-label="{{ _('Direction') }}"><option value="asc"{% if o.dir == 'asc' %} selected{% endif %}>&#9650;</option><option value="desc"{% if o.dir == 'desc' %} selected{% endif %}>&#9660;</option></select>
@@ -34,6 +34,13 @@
         <div class="cf-bar">
             <label class="cf-field">{{ _('Type') }} <input type="text" name="type" value="{{ f.get('type', '') }}" maxlength="100"></label>
             <label class="cf-field">{{ _('Set') }} <input type="text" name="set" value="{{ f.get('set', '') }}" maxlength="100"></label>
+            <label class="cf-field">{{ _('Location') }}
+                <select name="location">
+                    <option value="">{{ _('any') }}</option>
+                    <option value="-"{% if f.get('location') == '-' %} selected{% endif %}>{{ _('no location') }}</option>
+                    {% for name in locations if name %}<option value="{{ name }}"{% if f.get('location') == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+                </select>
+            </label>
             <label class="cf-field">{{ _('Price from') }} <input type="number" name="price_min" step="0.01" min="0" value="{{ f.get('price_min', '') }}" class="cf-num"></label>
             <label class="cf-field">{{ _('to') }} <input type="number" name="price_max" step="0.01" min="0" value="{{ f.get('price_max', '') }}" class="cf-num"></label>
             <label class="cf-field">{{ _('Count from') }} <input type="number" name="count_min" min="1" value="{{ f.get('count_min', '') }}" class="cf-num"></label>
@@ -60,6 +67,15 @@
             <fieldset class="cf-group"><legend>{{ _('Language') }}</legend>
                 {% for code, label in language_choices %}<label class="cf-check" title="{{ label }}"><input type="checkbox" name="language" value="{{ code }}"{% if code in f.get('language', []) %} checked{% endif %}> {{ code }}</label>{% endfor %}
             </fieldset>
+            {% if tag_names %}
+            <fieldset class="cf-group"><legend>{{ _('Tags') }}</legend>
+                {% for name in tag_names %}<label class="cf-check"><input type="checkbox" name="tag" value="{{ name }}"{% if name in f.get('tag', []) %} checked{% endif %}> {{ name }}</label>{% endfor %}
+                <select name="tag_mode" aria-label="{{ _('Tag match') }}">
+                    <option value="any"{% if f.get('tag_mode') != 'all' %} selected{% endif %}>{{ _('any of') }}</option>
+                    <option value="all"{% if f.get('tag_mode') == 'all' %} selected{% endif %}>{{ _('all of') }}</option>
+                </select>
+            </fieldset>
+            {% endif %}
             <fieldset class="cf-group"><legend>{{ _('Status') }}</legend>
                 <label class="cf-check"><input type="checkbox" name="status" value="spare"{% if 'spare' in f.get('status', []) %} checked{% endif %}> {{ _('free copy') }}</label>
                 <label class="cf-check"><input type="checkbox" name="status" value="in_deck"{% if 'in_deck' in f.get('status', []) %} checked{% endif %}> {{ _('in a deck') }}</label>
@@ -102,7 +118,15 @@
     {{ ngettext('%(num)s card', '%(num)s cards', data.cards) }}
     {% if data.value is not none %}&middot; <span class="collection-total-value">{{ '%.2f'|format(data.value) }} &euro;</span>{% endif %}
     {% if data.unpriced %}&middot; {{ ngettext('%(num)s entry without a price', '%(num)s entries without a price', data.unpriced) }}{% endif %}
-    &middot; <a href="{{ url_for('collection.collection_sets') }}">{{ _('Set completion') }}</a>
+    {% if data.paid is not none %}&middot; {{ _('paid %(amount)s', amount=('%.2f'|format(data.paid)) ~ ' €') }}{% endif %}
+</p>
+<p class="collection-links">
+    <a href="{{ url_for('collection.collection_sets') }}">{{ _('Set completion') }}</a> &middot;
+    <a href="{{ url_for('collection.collection_locations') }}">{{ _('Locations') }}</a> &middot;
+    <a href="{{ url_for('collection.collection_tags') }}">{{ _('Tags') }}</a> &middot;
+    <a href="{{ url_for('collection.collection_extras') }}">{{ _('Extras') }}</a> &middot;
+    <a href="{{ url_for('collection.acquire_list') }}">{{ _('Wishlist and acquire lists') }}</a> &middot;
+    <a href="{{ url_for('collection.collection_export') }}?{{ request.query_string.decode('utf-8', 'ignore') }}">{{ _('Export') }}</a>
 </p>
 
 {% macro pager(label) %}
@@ -122,6 +146,37 @@
 {% else %}
 {{ pager(_('Collection pages (top)')) }}
 
+{% if not data.group %}
+{# Select entries and change them together (S10b). Tiles and rows carry a checkbox named entry_id. #}
+<form method="post" action="{{ url_for('collection.collection_bulk') }}" class="collection-bulk" id="collection-bulk">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+    {% for key, value in f.items() %}{% if value is iterable and value is not string %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% else %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+    <div class="cf-bar">
+        <label class="cf-check"><input type="checkbox" id="cb-all"> {{ _('select all on this page') }}</label>
+        <label class="cf-check"><input type="checkbox" name="all_matching" value="1"> {{ _('apply to all %(n)s matching entries', n=data.entries) }}</label>
+        <label class="cf-field">{{ _('Change') }}
+            <select name="action" id="cb-action">
+                <option value="location">{{ _('set location') }}</option>
+                <option value="tag_add">{{ _('add tag') }}</option>
+                <option value="tag_remove">{{ _('remove tag') }}</option>
+                <option value="condition">{{ _('set condition') }}</option>
+                <option value="language">{{ _('set language') }}</option>
+                <option value="finish">{{ _('set finish') }}</option>
+                <option value="remove">{{ _('remove from collection') }}</option>
+            </select>
+        </label>
+        <input type="text" name="location_value" maxlength="60" list="cb-locations" placeholder="{{ _('location') }}" data-for="location">
+        <datalist id="cb-locations">{% for name in locations if name %}<option value="{{ name }}">{% endfor %}</datalist>
+        <input type="text" name="tag_value" maxlength="40" list="cb-tags" placeholder="{{ _('tag') }}" data-for="tag_add tag_remove" hidden>
+        <datalist id="cb-tags">{% for name in tag_names %}<option value="{{ name }}">{% endfor %}</datalist>
+        <select name="condition_value" data-for="condition" hidden>{% for x in conditions %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select>
+        <select name="language_value" data-for="language" hidden>{% for code, label in language_choices %}<option value="{{ code }}">{{ code }}</option>{% endfor %}</select>
+        <select name="finish_value" data-for="finish" hidden>{% for x in finish_choices %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select>
+        <button type="submit" class="btn">{{ _('Apply to selected') }}</button>
+    </div>
+{% endif %}
+
 {% if data.group %}
 <table class="collection-table" id="collection-grid">
     <thead><tr><th>{{ _('Card') }}</th><th>{{ _('Type') }}</th><th>{{ _('Printings') }}</th><th>{{ _('Count') }}</th><th>{{ _('Value') }}</th></tr></thead>
@@ -140,7 +195,7 @@
 
 {% elif o.view == 'table' %}
 <table class="collection-table" id="collection-grid">
-    <thead><tr><th>{{ _('Card') }}</th><th>{{ _('Set') }}</th><th>#</th><th>{{ _('Finish') }}</th><th>{{ _('Condition') }}</th><th>{{ _('Language') }}</th><th>{{ _('Count') }}</th><th>{{ _('Price') }}</th><th>{{ _('Value') }}</th><th>{{ _('Status') }}</th></tr></thead>
+    <thead><tr><th></th><th>{{ _('Card') }}</th><th>{{ _('Set') }}</th><th>#</th><th>{{ _('Finish') }}</th><th>{{ _('Condition') }}</th><th>{{ _('Language') }}</th><th>{{ _('Count') }}</th><th>{{ _('Price') }}</th><th>{{ _('Value') }}</th><th>{{ _('Paid') }}</th><th>{{ _('Location') }}</th><th>{{ _('Tags') }}</th><th>{{ _('Note') }}</th><th>{{ _('Status') }}</th><th></th></tr></thead>
     <tbody>
     {% for card in data.rows %}
     <tr class="collection-card"
@@ -148,6 +203,7 @@
         data-entry-id="{{ card.id }}" data-count="{{ card.count }}" data-finish="{{ card.finish }}"
         data-condition="{{ card.condition }}" data-language="{{ card.language }}"
         data-set-label="{{ card.set_name or card.set_code or '' }}" data-status="{{ card.status }}">
+        <td><input type="checkbox" class="cb-entry" name="entry_id" value="{{ card.id }}" onclick="event.stopPropagation()" aria-label="{{ _('Select %(name)s', name=card.name) }}"></td>
         <td>{{ card.name }}</td>
         <td>{{ card.set_name or card.set_code or '' }}</td>
         <td>{{ card.collector_number or '' }}</td>
@@ -155,7 +211,12 @@
         <td>{{ card.count }}</td>
         <td>{% if card.price is not none %}{{ '%.2f'|format(card.price) }} &euro;{% else %}&mdash;{% endif %}</td>
         <td>{% if card.line is not none %}{{ '%.2f'|format(card.line) }} &euro;{% else %}&mdash;{% endif %}</td>
+        <td>{% if card.purchase_price is not none %}{{ '%.2f'|format(card.purchase_price) }} &euro;{% endif %}</td>
+        <td>{{ card.location }}</td>
+        <td>{{ card.tags|join(', ') }}</td>
+        <td>{{ card.notes or '' }}</td>
         <td>{% if card.status == 'owned_in_deck' %}{{ _('in a deck') }}{% elif card.status == 'owned_no_copy_available' %}{{ _('no free copy') }}{% else %}{{ _('free copy') }}{% endif %}</td>
+        <td><a href="{{ url_for('collection.collection_edit_entry', entry_id=card.id, back=request.full_path.rstrip('?')) }}" onclick="event.stopPropagation()">{{ _('Edit') }}</a></td>
     </tr>
     {% endfor %}
     </tbody>
@@ -197,10 +258,16 @@
                     {% if card.price is not none %}{{ '%.2f'|format(card.price) }} &euro;{% else %}&mdash;{% endif %}
                 </span>
             </span>
+            {% if card.location or card.tags %}<span class="collection-card-set">{{ card.location }}{% if card.location and card.tags %} &middot; {% endif %}{{ card.tags|join(', ') }}</span>{% endif %}
+            <span class="collection-card-footer">
+                <label class="cf-check"><input type="checkbox" class="cb-entry" name="entry_id" value="{{ card.id }}" onclick="event.stopPropagation()" aria-label="{{ _('Select %(name)s', name=card.name) }}"></label>
+                <a href="{{ url_for('collection.collection_edit_entry', entry_id=card.id, back=request.full_path.rstrip('?')) }}" onclick="event.stopPropagation()">{{ _('Edit') }}</a>
+            </span>
         </div>
     </li>
     {% endfor %}
 </ul>
 {% endif %}
+{% if not data.group %}</form>{% endif %}
 {{ pager(_('Collection pages (bottom)')) }}
 {% endif %}

@@ -856,6 +856,24 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.collection_views (
 CREATE INDEX IF NOT EXISTS ix_collection_views_user ON magic_stats_owner.collection_views (user_id);
 
 -- ---------------------------------------------------------------------------
+-- 11k. acquire list and wishlist (spec S10c; migration deckbuilder/017). deck_id NULL = the wishlist.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS magic_stats_owner.acquire_items (
+    id         SERIAL PRIMARY KEY,
+    player_id  INTEGER NOT NULL REFERENCES magic_stats_owner.players(id) ON DELETE CASCADE,
+    deck_id    INTEGER REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    card_id    TEXT NOT NULL REFERENCES magic_stats_owner.cards(id) ON DELETE CASCADE,
+    finish     TEXT NOT NULL DEFAULT 'Normal',
+    language   TEXT NOT NULL DEFAULT 'EN',
+    count      INTEGER NOT NULL DEFAULT 1 CHECK (count > 0 AND count <= 99),
+    note       VARCHAR(200),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_acquire_items
+    ON magic_stats_owner.acquire_items (player_id, COALESCE(deck_id, 0), card_id, finish, language);
+CREATE INDEX IF NOT EXISTS ix_acquire_items_deck ON magic_stats_owner.acquire_items (deck_id);
+
+-- ---------------------------------------------------------------------------
 -- 12. audit_log
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.audit_log (
@@ -899,8 +917,14 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.player_collection (
     count            INTEGER NOT NULL DEFAULT 1 CHECK (count > 0),
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- S10b (migration deckbuilder/016): where the copies are, a note and what was paid per copy.
+    location         VARCHAR(60) NOT NULL DEFAULT '',
+    notes            TEXT,
+    purchase_price   NUMERIC(10, 2) CONSTRAINT ck_player_collection_purchase_price
+        CHECK (purchase_price IS NULL OR purchase_price >= 0),
+    -- The location is part of the key: the same card can sit in two places.
     CONSTRAINT uq_player_collection_entry
-        UNIQUE (player_id, scryfall_id, finish, condition, language)
+        UNIQUE (player_id, scryfall_id, finish, condition, language, location)
 );
 
 CREATE INDEX IF NOT EXISTS idx_player_collection_player
@@ -908,6 +932,30 @@ CREATE INDEX IF NOT EXISTS idx_player_collection_player
 
 CREATE INDEX IF NOT EXISTS idx_player_collection_card
     ON magic_stats_owner.player_collection (card_id);
+
+-- S10b (migration deckbuilder/016). A database built before S10b gets these from the migration.
+ALTER TABLE magic_stats_owner.player_collection
+    ADD COLUMN IF NOT EXISTS location       VARCHAR(60) NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS notes          TEXT,
+    ADD COLUMN IF NOT EXISTS purchase_price NUMERIC(10, 2);
+CREATE INDEX IF NOT EXISTS idx_player_collection_location
+    ON magic_stats_owner.player_collection (player_id, location);
+
+-- The owner's own tags for collection entries (S10b).
+CREATE TABLE IF NOT EXISTS magic_stats_owner.collection_tags (
+    id         SERIAL PRIMARY KEY,
+    player_id  INTEGER NOT NULL REFERENCES magic_stats_owner.players(id) ON DELETE CASCADE,
+    name       VARCHAR(40) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_collection_tags_name
+    ON magic_stats_owner.collection_tags (player_id, lower(name));
+CREATE TABLE IF NOT EXISTS magic_stats_owner.collection_entry_tags (
+    entry_id INTEGER NOT NULL REFERENCES magic_stats_owner.player_collection(id) ON DELETE CASCADE,
+    tag_id   INTEGER NOT NULL REFERENCES magic_stats_owner.collection_tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (entry_id, tag_id)
+);
+CREATE INDEX IF NOT EXISTS idx_collection_entry_tags_tag ON magic_stats_owner.collection_entry_tags (tag_id);
 
 -- ---------------------------------------------------------------------------
 -- 14. Views

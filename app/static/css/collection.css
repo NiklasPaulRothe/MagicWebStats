@@ -1148,3 +1148,41 @@ body.ca-open { overflow: hidden; }
 .collection { padding-top: 0.75rem; }
 .collection-header { margin-bottom: 0.5rem; }
 .collection-toolbar { margin: 0 0 0.5rem; }
+
+/* ── Editing, bulk edit, import preview (S10b) ─────────────────────────────────────────────────── */
+.collection-page-narrow { max-width: 760px; align-self: center; }
+
+.collection-edit-form {
+    max-width: none;
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.collection-edit-form label { margin: 0; }
+.collection-edit-form select,
+.collection-edit-form input[type="text"],
+.collection-edit-form input[type="number"],
+.collection-edit-form textarea { width: 100%; max-width: 28rem; }
+.collection-edit-form label.cf-check { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 400; }
+.collection-hint { margin: 0; font-size: 0.82rem; color: #a8a8b0; }
+.collection-warning { color: #f4c430; }
+
+.collection-bulk {
+    max-width: none;
+    margin: 0 0 0.5rem;
+    padding: 0.4rem 0.75rem;
+    box-shadow: none;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.03);
+}
+.collection-bulk .cf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
+.collection-bulk label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; font-size: 0.85rem; }
+.collection-bulk input[type="text"], .collection-bulk select { width: auto; padding: 3px 6px; font-size: 0.85rem; }
+.collection-bulk input[type="checkbox"] { transform: none; }
+.collection-bulk button { padding: 4px 12px; margin: 0; font-size: 0.85rem; }
+
+.collection-links { margin: 0 0 0.5rem; font-size: 0.9rem; }
+.collection-preview { margin: 0 0 1rem; padding-left: 1.2rem; }
+.collection-card .cf-check { font-weight: 400; }

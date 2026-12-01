@@ -285,6 +285,59 @@ def deck_new_commander(deck_id):
                            has_games=game_count(deck.id) > 0)
 
 
+# --- Missing cards and the acquire list (spec S10c). Owner only, also for site-wide decks. ---
+
+def _own_deck_for_collection(deck_id):
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user) or current_user.player_id is None:
+        abort(403)
+    return deck
+
+
+@bp.route('/<int:deck_id>/missing', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_missing(deck_id):
+    """The lines of the deck the collection does not cover, with price and total."""
+    from app.services import deck_availability_service as svc
+    deck = _own_deck_for_collection(deck_id)
+    result = svc.missing_cards(current_user.player_id, deck)
+    on_list = {(i['card_id'], i['finish'], i['language']) for i in svc.list_items(current_user.player_id, deck.id)}
+    return render_template('decks/missing.html', deck=deck, result=result, on_list=on_list)
+
+
+@bp.route('/<int:deck_id>/missing/add', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_missing_add(deck_id):
+    """Put every missing line on the deck's acquire list."""
+    from app.services import deck_availability_service as svc
+    deck = _own_deck_for_collection(deck_id)
+    try:
+        result = svc.add_missing(current_user.player_id, deck)
+        write_audit_log('acquire_add_missing', 'Deck', deck.id, f'Added missing cards of {deck.name} to the list')
+        db.session.commit()
+    except svc.AcquireError as error:
+        db.session.rollback()
+        flash(str(error))
+        return redirect(url_for('decks.deck_missing', deck_id=deck.id))
+    flash(_('%(items)s items are on the acquire list of "%(name)s".', items=result['items'], name=deck.name))
+    return redirect(url_for('collection.acquire_list', deck_id=deck.id))
+
+
+@bp.route('/<int:deck_id>/missing/export', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_missing_export(deck_id):
+    """The missing cards as a Cardmarket wants list or CSV."""
+    from flask import Response
+    from app.services import deck_availability_service as svc
+    deck = _own_deck_for_collection(deck_id)
+    rows = [{**r, 'count': r['missing']} for r in svc.missing_cards(current_user.player_id, deck)['missing']]
+    if request.args.get('format') == 'csv':
+        return Response(svc.csv_text(rows), mimetype='text/csv',
+                        headers={'Content-Disposition': 'attachment; filename="missing-cards.csv"'})
+    return Response(svc.wants_list(rows), mimetype='text/plain',
+                    headers={'Content-Disposition': 'attachment; filename="missing-cards.txt"'})
+
+
 @bp.route('/<int:deck_id>/clone', methods=['POST'], strict_slashes=False)
 @login_required
 def deck_clone(deck_id):
@@ -901,9 +954,15 @@ def deck_overview(deck_id):
         'settings_source': settings_source,
     }
 
+    missing = None
+    if is_owner:                       # the owner only (S10c): what the collection does not cover
+        from app.services.deck_availability_service import missing_summary
+        missing = missing_summary(viewer_player_id, deck)
+
     return render_template(
         'decks/overview.html',
         deck_id=deck.id,
+        missing=missing,
         deckname=deck.name,
         commander=deck.commander,
         payload=payload,

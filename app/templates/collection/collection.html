@@ -44,11 +44,15 @@
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                     <div class="ci-section">
-                        <span class="ci-heading">{{ _('Supported files') }}</span>
-                        <ul class="ci-formats">
-                            <li>{{ _('Archidekt collection export (CSV)') }}</li>
-                            <li>{{ _('ManaBox single folder export (CSV)') }}</li>
-                        </ul>
+                        <label class="ci-heading" for="csv_format">{{ _('File format') }}</label>
+                        <select id="csv_format" name="format">
+                            <option value="auto" selected>{{ _('Detect it') }}</option>
+                            <option value="archidekt">{{ _('Archidekt') }}</option>
+                            <option value="manabox">{{ _('ManaBox') }}</option>
+                            <option value="moxfield">{{ _('Moxfield') }}</option>
+                            <option value="deckbox">{{ _('Deckbox') }}</option>
+                            <option value="generic">{{ _('Other CSV (choose the columns)') }}</option>
+                        </select>
                     </div>
 
                     <div class="ci-section">
@@ -59,17 +63,17 @@
                     <fieldset class="ci-section ci-modes">
                         <legend class="ci-heading">{{ _('Import mode') }}</legend>
                         <label class="ci-mode">
-                            <input type="radio" name="mode" value="replace" checked>
-                            <span>
-                                <span class="ci-mode-title">{{ _('Replace collection') }}</span>
-                                <span class="ci-mode-desc">{{ _('The file becomes your whole collection. Cards not in the file are removed.') }}</span>
-                            </span>
-                        </label>
-                        <label class="ci-mode">
-                            <input type="radio" name="mode" value="add">
+                            <input type="radio" name="mode" value="add" checked>
                             <span>
                                 <span class="ci-mode-title">{{ _('Add to collection') }}</span>
                                 <span class="ci-mode-desc">{{ _('Adds the file&#39;s cards to what you already have. Matching cards increase their count.') }}</span>
+                            </span>
+                        </label>
+                        <label class="ci-mode">
+                            <input type="radio" name="mode" value="replace">
+                            <span>
+                                <span class="ci-mode-title">{{ _('Replace collection') }}</span>
+                                <span class="ci-mode-desc">{{ _('The file becomes your whole collection. Cards not in the file are removed. The preview offers a backup download first.') }}</span>
                             </span>
                         </label>
                     </fieldset>
@@ -152,6 +156,7 @@
 </div>
 
 <script src="{{ url_for('static', filename='js/collection_modal.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/collection_bulk.js') }}" defer></script>
 
 {% if has_player %}
 {# Add-single-card dialog: 1) name (autocomplete) → 2) printing (image grid) →

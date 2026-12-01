@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection collection-page-narrow" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Choose the columns') }}</h1>
+        <p>{{ _('This file is not one of the known formats. Say which column holds what. A card needs a name or a Scryfall ID, and a count.') }}</p>
+    </header>
+    {% set labels = {'name': _('Card name'), 'set': _('Set code or name'), 'number': _('Collector number'), 'scryfall_id': _('Scryfall ID'), 'count': _('Number of copies'), 'finish': _('Finish or foil'), 'condition': _('Condition'), 'language': _('Language'), 'location': _('Location'), 'tags': _('Tags'), 'price': _('Purchase price (EUR)'), 'notes': _('Note')} %}
+    <form method="post" action="{{ url_for('collection.import_map', token=token) }}" class="collection-edit-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% for field in fields %}
+        <label>{{ labels[field] }}
+            <select name="map_{{ field }}">
+                <option value="">&mdash;</option>
+                {% for h in headers %}<option value="{{ h }}"{% if guess.get(field) == h %} selected{% endif %}>{{ h }}</option>{% endfor %}
+            </select>
+        </label>
+        {% endfor %}
+        <button type="submit" class="btn">{{ _('Show the preview') }}</button>
+    </form>
+    <form method="post" action="{{ url_for('collection.import_cancel', token=token) }}" class="cf-plain">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn">{{ _('Cancel') }}</button>
+    </form>
+</main>
+{% endblock %}

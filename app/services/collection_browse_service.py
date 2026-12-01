@@ -16,8 +16,8 @@ from typing import Any
 import sqlalchemy as sa
 
 from app import db
-from app.models import (Card, CardColor, CardColorIdentity, CardFace, CardSet, CollectionView, Deck,
-                        DeckComponent, PlayerCollectionCard as E)
+from app.models import (Card, CardColor, CardColorIdentity, CardFace, CardSet, CollectionEntryTag, CollectionTag,
+                        CollectionView, Deck, DeckComponent, PlayerCollectionCard as E)
 from app.services.card_search_service import (COLOR_MODES, RARITIES, _color_condition, _colors, _float, _int,
                                               _text)
 from app.services.collection_service import (COLL_STATUS_IN_DECK, COLL_STATUS_NO_COPY, COLL_STATUS_SPARE,
@@ -31,9 +31,10 @@ NOT_COUNTED_LAYOUTS = ('token', 'double_faced_token', 'emblem', 'art_series')
 
 STATUS_FILTERS = {'in_deck': COLL_STATUS_IN_DECK, 'spare': COLL_STATUS_SPARE, 'no_copy': COLL_STATUS_NO_COPY}
 STATUS_RANK = {COLL_STATUS_SPARE: 0, COLL_STATUS_IN_DECK: 1, COLL_STATUS_NO_COPY: 2}
-SORTS = ('name', 'price', 'set', 'type', 'count', 'added', 'availability')
+SORTS = ('name', 'price', 'set', 'type', 'count', 'added', 'availability', 'location')
+NO_LOCATION = '-'        # the location filter value for "no location"
 LANGUAGES = tuple(code for code, _label in LANGUAGE_CHOICES)
-MULTI = ('colors', 'identity', 'rarity', 'finish', 'language', 'condition', 'status')
+MULTI = ('colors', 'identity', 'rarity', 'finish', 'language', 'condition', 'status', 'tag')
 
 
 # --- cleaning untrusted input -----------------------------------------------------------------
@@ -69,6 +70,21 @@ def clean_filters(raw: Any) -> dict:
         picked = _pick(raw.get(key), allowed, norm)
         if picked:
             out[key] = picked
+    location = _text(raw.get('location'))
+    if location:
+        out['location'] = location[:60]
+    tags = raw.get('tag')
+    if isinstance(tags, str):
+        tags = [tags]
+    if isinstance(tags, (list, tuple)):
+        picked = []
+        for tag in tags:
+            name = _text(tag)
+            if name and name[:40].lower() not in [p.lower() for p in picked]:
+                picked.append(name[:40])
+        if picked:
+            out['tag'] = picked[:20]
+            out['tag_mode'] = 'all' if raw.get('tag_mode') == 'all' else 'any'
     for key in ('price_min', 'price_max'):
         value = _float(raw.get(key))
         if value is not None:
@@ -193,6 +209,17 @@ def _statement(parts: Parts, player_id: int, f: dict, *columns):
         stmt = stmt.where(price <= f['price_max'])
     if f.get('status'):
         stmt = stmt.where(status.in_([STATUS_FILTERS[s] for s in f['status']]))
+    if f.get('location'):
+        stmt = stmt.where(E.location == ('' if f['location'] == NO_LOCATION else f['location']))
+    if f.get('tag'):
+        wanted = [t.lower() for t in f['tag']]
+        tagged = (sa.select(CollectionEntryTag.entry_id)
+                  .join(CollectionTag, CollectionTag.id == CollectionEntryTag.tag_id)
+                  .where(CollectionTag.player_id == player_id, sa.func.lower(CollectionTag.name).in_(wanted))
+                  .group_by(CollectionEntryTag.entry_id))
+        if f.get('tag_mode') == 'all':
+            tagged = tagged.having(sa.func.count(sa.distinct(sa.func.lower(CollectionTag.name))) == len(wanted))
+        stmt = stmt.where(E.id.in_(tagged))
     return stmt
 
 
@@ -200,6 +227,7 @@ def _order(options: dict, status_rank, price):
     expressions = {
         'name': sa.func.lower(E.name), 'price': price, 'set': Card.released_at, 'type': Card.type_line,
         'count': E.count, 'added': E.created_at, 'availability': status_rank,
+        'location': sa.func.lower(E.location),
     }
     order = []
     for key, direction in ((options['sort'], options['dir']), (options['sort2'], options['dir2'])):
@@ -224,19 +252,28 @@ def _totals(parts: Parts, player_id: int, filters: dict) -> tuple:
         sa.func.coalesce(sa.func.sum(E.count), 0),
         sa.func.sum(price * E.count),
         sa.func.coalesce(sa.func.sum(sa.case((price.is_(None), 1), else_=0)), 0),
+        sa.func.sum(E.purchase_price * E.count),
     )).one())
 
 
 def collection_totals(player_id: int) -> dict:
-    """Entries, cards, value and entries without a price of the whole collection."""
-    entries, cards, value, unpriced = _totals(Parts(player_id), player_id, {})
-    return {'entries': int(entries), 'cards': int(cards), 'value': _money(value), 'unpriced': int(unpriced)}
+    """Entries, cards, value, entries without a price and the total paid of the whole collection."""
+    entries, cards, value, unpriced, paid = _totals(Parts(player_id), player_id, {})
+    return {'entries': int(entries), 'cards': int(cards), 'value': _money(value), 'unpriced': int(unpriced),
+            'paid': _money(paid)}
+
+
+def matching_ids(player_id: int, filters: dict, limit: int) -> list[int]:
+    """Ids of the entries matching the filters (for "apply to everything that matches"), at most ``limit``+1."""
+    parts = Parts(player_id)
+    stmt = _statement(parts, player_id, filters, E.id).order_by(E.id).limit(limit + 1)
+    return list(db.session.scalars(stmt))
 
 
 def browse(player_id: int, filters: dict, options: dict) -> dict:
     """One page of the collection plus the totals of everything that matches the filters."""
     parts = Parts(player_id)
-    entries, cards, value, unpriced = _totals(parts, player_id, filters)
+    entries, cards, value, unpriced, paid = _totals(parts, player_id, filters)
     per, group = options['per'], options['group']
 
     if group:
@@ -247,7 +284,7 @@ def browse(player_id: int, filters: dict, options: dict) -> dict:
         rows = _entry_page(parts, player_id, filters, {**options, 'page': page})
     pages = max(1, (total_rows + per - 1) // per)
     return {'rows': rows, 'entries': int(entries), 'cards': int(cards), 'value': _money(value),
-            'unpriced': int(unpriced), 'total_rows': total_rows, 'page': page,
+            'paid': _money(paid), 'unpriced': int(unpriced), 'total_rows': total_rows, 'page': page,
             'pages': pages, 'per': per, 'group': group}
 
 
@@ -263,10 +300,14 @@ def _entry_page(parts: Parts, player_id: int, filters: dict, options: dict) -> l
     if card_ids:
         images = dict(db.session.execute(sa.select(CardFace.card_id, CardFace.image_uri)
                                          .where(CardFace.card_id.in_(card_ids), CardFace.face_index == 0)).all())
+    from app.services.collection_edit_service import tag_names_by_entry
+    tags = tag_names_by_entry([r[0].id for r in result])
     rows = []
     for entry, type_line, rarity, oracle_id, status_value, price_value in result:
         unit = _money(price_value)
         rows.append({
+            'location': entry.location or '', 'notes': entry.notes, 'tags': tags.get(entry.id, []),
+            'purchase_price': float(entry.purchase_price) if entry.purchase_price is not None else None,
             'id': entry.id, 'name': entry.name, 'set_code': entry.set_code, 'set_name': entry.set_name,
             'collector_number': entry.collector_number, 'finish': entry.finish, 'condition': entry.condition,
             'language': entry.language, 'count': entry.count, 'image': images.get(entry.card_id),

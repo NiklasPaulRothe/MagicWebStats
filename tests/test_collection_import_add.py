@@ -83,11 +83,19 @@ def _client(app, user_id=1):
     return app.test_client(user=_db.session.get(User, user_id))
 
 
-def _upload(client, text, mode=None):
+def _upload(client, text, mode=None, confirm=True, fmt=None):
+    """Upload the file, look at the preview, and confirm it (the import has two steps since S10b)."""
     data = {"csv_file": (io.BytesIO(text.encode("utf-8")), "export.csv")}
     if mode is not None:
         data["mode"] = mode
-    return client.post("/collection/import", data=data, content_type="multipart/form-data")
+    if fmt is not None:
+        data["format"] = fmt
+    response = client.post("/collection/import", data=data, content_type="multipart/form-data")
+    location = response.headers.get("Location", "")
+    if confirm and "/collection/import/" in location:
+        assert client.get(location).status_code == 200
+        return client.post(location.rsplit("?", 1)[0] + "/apply")
+    return response
 
 
 def _entries(app):
@@ -152,11 +160,11 @@ def test_import_replace_mode_replaces_collection(app, setup):
     assert _entries(app) == [("jace-new", "Normal", "NM", "EN", 1)]
 
 
-def test_import_default_mode_is_replace(app, setup):
+def test_import_default_mode_is_add(app, setup):
     client = _client(app)
     _upload(client, MANABOX_HEADER + _mb_row("Chandra, Torch of Defiance", "chandra"))
     _upload(client, MANABOX_HEADER + _mb_row("Jace, Reality Sculptor", "jace-new"))
-    assert _entries(app) == [("jace-new", "Normal", "NM", "EN", 1)]
+    assert _entries(app) == [("chandra", "Normal", "NM", "EN", 1), ("jace-new", "Normal", "NM", "EN", 1)]
 
 
 def test_import_add_mode_merges(app, setup):

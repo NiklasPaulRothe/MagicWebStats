@@ -695,6 +695,57 @@ class CardTag(db.Model):
         sa.DateTime(timezone=True), server_default=sa.func.now())
 
 
+class AcquireItem(db.Model):
+    """A card the owner wants to buy (S10c, migration 017). ``deck_id`` NULL = the general wishlist."""
+
+    __tablename__ = 'acquire_items'
+    __table_args__ = (
+        sa.CheckConstraint('count > 0 AND count <= 99', name='ck_acquire_items_count'),
+        # One item per owner, list, printing, finish and language; the wishlist (deck_id NULL) counts as list 0.
+        sa.Index('uq_acquire_items', 'player_id', sa.text('COALESCE(deck_id, 0)'), 'card_id', 'finish',
+                 'language', unique=True),
+        {'schema': DB_SCHEMA},
+    )
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    player_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.players.id', ondelete='CASCADE'), nullable=False)
+    deck_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'))
+    card_id: so.Mapped[str] = so.mapped_column(
+        sa.String, sa.ForeignKey(f'{DB_SCHEMA}.cards.id', ondelete='CASCADE'), nullable=False)
+    finish: so.Mapped[str] = so.mapped_column(sa.String, nullable=False, default='Normal')
+    language: so.Mapped[str] = so.mapped_column(sa.String, nullable=False, default='EN')
+    count: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False, default=1)
+    note: so.Mapped[Optional[str]] = so.mapped_column(sa.String(200))
+    created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now())
+
+
+class CollectionTag(db.Model):
+    """An owner's tag for collection entries (S10b, migration 016). Names are unique ignoring case."""
+
+    __tablename__ = 'collection_tags'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    player_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.players.id', ondelete='CASCADE'), nullable=False)
+    name: so.Mapped[str] = so.mapped_column(sa.String(40), nullable=False)
+    created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now())
+
+
+class CollectionEntryTag(db.Model):
+    __tablename__ = 'collection_entry_tags'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    entry_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.player_collection.id', ondelete='CASCADE'), primary_key=True)
+    tag_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.collection_tags.id', ondelete='CASCADE'), primary_key=True)
+
+
 class CollectionView(db.Model):
     """A saved view of the collection page: filters, sort and view (S10a, migration 015)."""
 
@@ -1203,11 +1254,14 @@ class PlayerCollectionCard(db.Model):
 
     __tablename__ = 'player_collection'
     __table_args__ = (
+        # The location is part of the key (S10b, migration 016): one card can sit in two places.
         sa.UniqueConstraint(
-            'player_id', 'scryfall_id', 'finish', 'condition', 'language',
+            'player_id', 'scryfall_id', 'finish', 'condition', 'language', 'location',
             name='uq_player_collection_entry',
         ),
         sa.CheckConstraint('count > 0', name='ck_player_collection_count'),
+        sa.CheckConstraint('purchase_price IS NULL OR purchase_price >= 0',
+                           name='ck_player_collection_purchase_price'),
         {'schema': DB_SCHEMA},
     )
 
@@ -1237,6 +1291,11 @@ class PlayerCollectionCard(db.Model):
 
     # Summed quantity of this distinct physical card.
     count: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False, default=1)
+
+    # S10b: where the copies are (free text, empty = none), a note, and what was paid per copy (EUR).
+    location: so.Mapped[str] = so.mapped_column(sa.String(60), nullable=False, default='', server_default='')
+    notes: so.Mapped[Optional[str]] = so.mapped_column(sa.Text)
+    purchase_price: so.Mapped[Optional[float]] = so.mapped_column(sa.Numeric(10, 2))
 
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()

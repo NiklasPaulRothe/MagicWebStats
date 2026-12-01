@@ -318,7 +318,8 @@ def import_player_collection(
     existing_by_key: dict[tuple, PlayerCollectionCard] = {}
     if not replace:
         for row in PlayerCollectionCard.query.filter(
-            PlayerCollectionCard.player_id == player_id
+            PlayerCollectionCard.player_id == player_id,
+            PlayerCollectionCard.location == '',     # entries without a location (S10b)
         ).all():
             existing_by_key[(
                 row.scryfall_id, row.finish, row.condition, row.language
@@ -475,6 +476,7 @@ def add_single_card(
             PlayerCollectionCard.finish == finish,
             PlayerCollectionCard.condition == condition,
             PlayerCollectionCard.language == language,
+            PlayerCollectionCard.location == '',
         )
     )
     if existing is not None:

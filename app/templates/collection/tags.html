@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Collection tags') }}</h1>
+        <p><a href="{{ url_for('collection.collection') }}">{{ _('← Back to the collection') }}</a></p>
+    </header>
+    {% if not tags %}
+    <p class="collection-empty">{{ _('You have no tags yet. Add them when you edit an entry or in a bulk change.') }}</p>
+    {% else %}
+    <p>{{ _('Renaming a tag to a name that already exists joins the two. Deleting a tag removes it from all entries, nothing else changes.') }}</p>
+    <table class="collection-table" id="tags">
+        <thead><tr><th>{{ _('Tag') }}</th><th>{{ _('Entries') }}</th><th>{{ _('Cards') }}</th><th></th></tr></thead>
+        <tbody>
+        {% for tag in tags %}
+        <tr>
+            <td><a href="{{ url_for('collection.collection', tag=tag.name) }}">{{ tag.name }}</a></td>
+            <td>{{ tag.entries }}</td><td>{{ tag.cards }}</td>
+            <td>
+                <form method="post" action="{{ url_for('collection.collection_tag_action', tag_id=tag.id) }}" class="cf-plain">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="text" name="name" maxlength="40" value="{{ tag.name }}" aria-label="{{ _('New name') }}">
+                    <button type="submit" name="action" value="rename" class="btn">{{ _('Rename') }}</button>
+                    <button type="submit" name="action" value="delete" class="btn">{{ _('Delete') }}</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</main>
+{% endblock %}

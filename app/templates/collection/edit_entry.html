@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection collection-page-narrow" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Edit %(name)s', name=entry.name) }}</h1>
+        <p><a href="{{ back }}">{{ _('← Back to the collection') }}</a></p>
+    </header>
+    <p>{{ entry.set_name or entry.set_code or '' }}{% if entry.collector_number %} &middot; #{{ entry.collector_number }}{% endif %}
+        &middot; {{ ngettext('%(num)s copy', '%(num)s copies', entry.count) }}</p>
+
+    <form method="post" class="collection-edit-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="back" value="{{ back }}">
+        <label>{{ _('Copies to change') }}
+            <input type="number" name="move" min="1" max="{{ entry.count }}" value="{{ entry.count }}">
+        </label>
+        <p class="collection-hint">{{ _('Enter fewer than all copies to move only some of them: the others keep their current values.') }}</p>
+        <label>{{ _('Finish') }}
+            <select name="finish">{% for x in finish_choices %}<option value="{{ x }}"{% if x == entry.finish %} selected{% endif %}>{{ x }}</option>{% endfor %}</select>
+        </label>
+        <label>{{ _('Condition') }}
+            <select name="condition">{% for x in condition_choices %}<option value="{{ x }}"{% if x == entry.condition %} selected{% endif %}>{{ x }}</option>{% endfor %}</select>
+        </label>
+        <label>{{ _('Language') }}
+            <select name="language">{% for code, label in language_choices %}<option value="{{ code }}"{% if code == entry.language %} selected{% endif %}>{{ label }} ({{ code }})</option>{% endfor %}</select>
+        </label>
+        {% if printings %}
+        <label>{{ _('Printing') }}
+            <select name="card_id">{% for p in printings %}<option value="{{ p.id }}"{% if p.id == entry.card_id %} selected{% endif %}>{{ p.set_name }} ({{ p.set_code|upper }}){% if p.collector_number %} #{{ p.collector_number }}{% endif %}</option>{% endfor %}</select>
+        </label>
+        {% endif %}
+        <label>{{ _('Location') }}
+            <input type="text" name="location" maxlength="60" value="{{ entry.location }}">
+        </label>
+        <label>{{ _('Purchase price per copy (EUR)') }}
+            <input type="number" name="purchase_price" step="0.01" min="0" value="{{ entry.purchase_price if entry.purchase_price is not none else '' }}">
+        </label>
+        <label>{{ _('Tags (separated by commas)') }}
+            <input type="text" name="tags" value="{{ tags }}">
+        </label>
+        <label>{{ _('Note') }}
+            <textarea name="notes" rows="3" maxlength="500">{{ entry.notes or '' }}</textarea>
+        </label>
+        <p class="collection-hint">{{ _('When the result equals another entry (same printing, finish, condition, language and location), the copies are added to that entry. The purchase price then becomes the average weighted by the number of copies.') }}</p>
+        <button type="submit" class="btn">{{ _('Save') }}</button>
+        <a href="{{ back }}">{{ _('Cancel') }}</a>
+    </form>
+</main>
+{% endblock %}

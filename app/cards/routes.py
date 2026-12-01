@@ -77,7 +77,7 @@ def search_context(args, *, deck=None):
     return {'filters': filters, 'options': options, 'result': result, 'prev_url': prev_url,
             'next_url': next_url, 'presets': list_presets(current_user, deck),
             'has_player': getattr(current_user, 'player_id', None) is not None,
-            'search_deck': deck}
+            'search_deck': deck, 'here': request.full_path.rstrip('?')}
 
 
 @bp.route('/cards/search', methods=['GET'])

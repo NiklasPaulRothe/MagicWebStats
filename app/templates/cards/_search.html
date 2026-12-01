@@ -203,6 +203,17 @@
                 <button type="submit" class="btn">{{ _('Add') }}</button>
             </form>
             {% endif %}
+            {% if ctx.has_player %}
+            <form method="post" action="{{ url_for('collection.acquire_add') }}" class="cs-add cs-wish">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="back" value="{{ ctx.here }}">
+                <input type="hidden" name="card_id" value="{{ c.card_id }}">
+                <input type="hidden" name="count" value="1">
+                <select name="finish" aria-label="{{ _('Finish') }}"><option value="Normal">{{ _('Normal') }}</option><option value="Foil">{{ _('Foil') }}</option><option value="Etched">{{ _('Etched') }}</option></select>
+                <select name="language" aria-label="{{ _('Language') }}">{% for code in ['EN', 'DE', 'FR', 'IT', 'SP', 'PT', 'JP', 'KR', 'RU', 'CS', 'CT'] %}<option value="{{ code }}">{{ code }}</option>{% endfor %}</select>
+                <button type="submit" class="btn">{{ _('Add to wishlist') }}</button>
+            </form>
+            {% endif %}
         </div>
     </li>
     {% else %}
