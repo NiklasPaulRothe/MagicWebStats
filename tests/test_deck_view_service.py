@@ -113,6 +113,18 @@ def test_entry_fields(app, deck):
     assert elves["collection_status"] is None  # no viewer
 
 
+def test_the_partner_is_a_commander_too(app, deck):
+    deck.partner = "Buddy"
+    _db.session.add(_card("cmd", "Leader", type_line="Legendary Creature — Elf"))
+    _db.session.add(_card("p", "Buddy", type_line="Legendary Creature — Dog"))
+    _db.session.add(DeckComponent(deck_id=1, card_id="cmd", name="Leader", count=1, in_deck=True))
+    _db.session.add(DeckComponent(deck_id=1, card_id="p", name="Buddy", count=1, in_deck=True))
+    _db.session.commit()
+    entries = {e["name"]: e for e in build_deck_entries(_db.session.get(Deck, 1))}
+    assert entries["Leader"]["is_commander"] and entries["Buddy"]["is_commander"]
+    assert entries["Buddy"]["type_group"] == COMMANDER_GROUP
+
+
 def test_missing_price_is_none_and_not_counted(app, deck):
     _db.session.add(_card("a", "Priced", price=Decimal("4.00")))
     _db.session.add(_card("b", "Unpriced"))

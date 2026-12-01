@@ -104,6 +104,19 @@ def test_commander_board_must_match_the_deck_names():
     assert codes(evaluate('Commander', no_board, CTX)) == ['commander_sync']
 
 
+def test_a_partner_deck_is_not_out_of_sync():
+    a = L('A', board='commander', type_line='Legendary Creature — Elf', text='Partner')
+    b = L('B', board='commander', type_line='Legendary Creature — Elf', text='Partner')
+    ctx = Context(format='Commander', letters={'G'}, deck_commander='A', deck_partner='B')
+    both = commander_deck(commander=a) + [b]
+    assert 'commander_sync' not in codes(evaluate('Commander', both, ctx))
+    # Only the commander is on the board so far: the partner is not a mismatch.
+    assert 'commander_sync' not in codes(evaluate('Commander', commander_deck(commander=a), ctx))
+    # A card on the board that is neither commander nor partner still is.
+    other = L('Z', board='commander', type_line='Legendary Creature — Elf', text='Partner')
+    assert 'commander_sync' in codes(evaluate('Commander', commander_deck(commander=a) + [other], ctx))
+
+
 def test_partner_pairs():
     a = L('A', board='commander', type_line='Legendary Creature — Elf', text='Partner')
     b = L('B', board='commander', type_line='Legendary Creature — Elf', text='Partner')

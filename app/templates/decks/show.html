@@ -275,7 +275,9 @@
 
 {% if version_results %}
 <section class="dd-card" id="dd-version-results" aria-label="{{ _('Games per version') }}">
-    <h2 class="dd-card__title">{{ _('Games per version') }}</h2>
+  {# Collapsed by default; the table opens on click. #}
+  <details class="dd-collapsible">
+    <summary class="dd-card__title dd-collapsible__bar">{{ _('Games per version') }} <small>({{ version_results|length }})</small></summary>
     <div class="dd-table-wrap">
         <table class="dd-table">
             <thead>
@@ -306,6 +308,7 @@
     {% if played_version and played_version != deck_version %}
     <p class="dd-muted">{{ _('New games record version %(played)s, the version marked as currently played. The deck is at version %(current)s.', played=played_version, current=deck_version) }}</p>
     {% endif %}
+  </details>
 </section>
 {% endif %}
 

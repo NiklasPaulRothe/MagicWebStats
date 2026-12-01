@@ -195,6 +195,7 @@ JS_MESSAGES = [
     N_('Companion'),
     N_('Close'),
     N_('No cards'),
+    N_('Main category: %(category)s'),
     N_('Other'),
     N_('Uncategorized'),
     N_('Lands'),

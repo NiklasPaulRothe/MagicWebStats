@@ -219,8 +219,13 @@ def check_commander_sync(lines: list[Line], ctx: Context) -> list[dict]:
         return []
     board_keys = [name_keys(ln.name) | name_keys(ln.front_name) for ln in board]
     field_keys = [name_keys(n) for n in fields]
-    ok = (all(any(bk & fk for fk in field_keys) for bk in board_keys)
-          and all(any(fk & bk for bk in board_keys) for fk in field_keys))
+    # Every card on the commander board is the deck's commander or partner.
+    on_board_ok = all(any(bk & fk for fk in field_keys) for bk in board_keys)
+    # The commander itself must be on the board. The partner is a commander too, but it may sit in another
+    # stack or not be in the list yet; that is not a mismatch.
+    required = field_keys[:1] if board_keys else field_keys
+    present = all(any(fk & bk for bk in board_keys) for fk in required)
+    ok = on_board_ok and present
     if ok:
         return []
     return [finding('commander_sync',

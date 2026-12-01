@@ -156,7 +156,9 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None, board=BOARD
         image_back = faces[1].image_uri if len(faces) > 1 else None
 
         keys = name_keys(name) | (name_keys(card.name) if card else set())
-        is_commander = bool(keys & commander_keys)
+        # Commander and partner are both commanders: a card on the commander board, or one named as the deck's
+        # commander or partner, goes into the one Commander stack.
+        is_commander = bool(keys & commander_keys) or boards_by_line[comp.id].kind == 'commander'
         # The commander shows its own chosen printing like every other card.
         # deck.image_uri (the deck's cover image) is used for deck tiles only.
 

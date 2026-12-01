@@ -435,3 +435,21 @@
 .dd-comment-form textarea, .dd-comment__actions textarea { width: 100%; }
 .dd-comment-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .dd-comment.is-unread { border-left: 3px solid var(--color-accent); padding-left: var(--space-2); }
+
+/* ── A card whose body is collapsed by default (games per version) ───────── */
+.dd-collapsible__bar { cursor: pointer; list-style: none; display: flex; align-items: center; gap: var(--space-2); user-select: none; }
+.dd-collapsible__bar::-webkit-details-marker { display: none; }
+.dd-collapsible__bar::after {
+    content: '';
+    margin-left: auto;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--color-muted);
+    border-bottom: 2px solid var(--color-muted);
+    transform: rotate(45deg);
+    transition: transform var(--dur-fast) var(--ease);
+}
+.dd-collapsible[open] > .dd-collapsible__bar::after { transform: rotate(-135deg); }
+.dd-collapsible__bar small { color: var(--color-faint); font-weight: normal; }
+.dd-collapsible > .dd-collapsible__bar { margin-bottom: 0; }
+.dd-collapsible[open] > .dd-collapsible__bar { margin-bottom: var(--space-3); }

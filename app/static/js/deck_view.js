@@ -91,7 +91,9 @@
         },
         category: function (e) {
             if (e.is_commander) { return [commanderGroup()]; }
-            var cats = settings.category_mode === 'all' ? e.categories : e.categories.slice(0, 1);
+            // An imported category called "Commander" is the same stack as the commander group, not a second one.
+            var cats = (settings.category_mode === 'all' ? e.categories : e.categories.slice(0, 1));
+            if (cats.some(isCommanderCategory)) { return [commanderGroup()]; }
             if (!cats.length) { return [{ key: '\uffff', label: t('Uncategorized'), rank: 2, category: null }]; }
             return cats.map(function (c) { return { key: 'c:' + c, label: c, rank: 1, category: c }; });
         },
@@ -141,6 +143,7 @@
         none: function () { return [{ key: 'all', label: t('All cards'), rank: 0 }]; }
     };
     function commanderGroup() { return { key: '\u0000cmd', label: t('Commander'), rank: -1 }; }
+    function isCommanderCategory(c) { var n = String(c || '').trim().toLowerCase(); return n === 'commander' || n === 'commanders'; }
 
     // The companion is its own group in every grouping and sits fully on the right of the stacks.
     var COMPANION_KEY = '\u0001companion';
@@ -340,7 +343,11 @@
             var ul = el('ul', 'card-stack');
             ul.setAttribute('role', 'list');
             g.cards.forEach(function (e) {
-                var li = el('li', 'stack-card' + hlClass(e));
+                // With "all categories", a card in a stack that is not its first category is greyed out there.
+                var secondary = g.category && settings.category_mode === 'all' && e.categories.length > 1
+                    && e.categories[0] !== g.category;
+                var li = el('li', 'stack-card' + hlClass(e) + (secondary ? ' is-secondary' : ''));
+                if (secondary) { li.title = t('Main category: %(category)s', { category: e.categories[0] }); }
                 var b = cardButton(e, 'stack-card-btn');
                 b.setAttribute('aria-label', e.count > 1 ? t('View %(name)s (x%(count)s)', { name: e.name, count: e.count })
                                                          : t('View %(name)s', { name: e.name }));

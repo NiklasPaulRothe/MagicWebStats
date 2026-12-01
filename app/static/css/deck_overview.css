@@ -1366,3 +1366,18 @@ textarea.edit-deck-input {
 .dv-rules-list { margin: 0.4rem 0 0.4rem 1.2rem; padding: 0; }
 .dv-rules-note { opacity: 0.75; }
 .dv-warn { color: #f4c430; }
+
+/* "All categories": a card shown again in a secondary category is greyed out there; full on hover or focus. */
+/* Like Archidekt: a white, partly opaque layer over the whole card, so dark and white cards are both marked. */
+.stack-card.is-secondary .stack-card-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 4.75% / 3.5%;
+    background: rgba(255, 255, 255, 0.55);
+    pointer-events: none;
+    transition: opacity .15s ease;
+}
+.stack-card.is-secondary .stack-card-qty { z-index: 2; }
+.stack-card.is-secondary:hover .stack-card-btn::after,
+.stack-card.is-secondary:focus-within .stack-card-btn::after { opacity: 0; }
