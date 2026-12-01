@@ -547,7 +547,9 @@ IMPORT_TTL_SECONDS = 3600
 def _import_dir() -> str:
     import os
     from flask import current_app
-    path = os.path.join(current_app.instance_path, 'collection_imports')
+    # COLLECTION_IMPORT_DIR lets the tests keep these files out of the real instance folder.
+    path = current_app.config.get('COLLECTION_IMPORT_DIR') or os.path.join(
+        current_app.instance_path, 'collection_imports')
     os.makedirs(path, exist_ok=True)
     return path
 

@@ -25,6 +25,11 @@ def app():
     from app import create_app
 
     application = create_app(config_class=TestingConfig)
+    # Uploaded collection files wait in a folder until confirmed: keep them out of the real instance folder.
+    import shutil
+    import tempfile
+    import_dir = tempfile.mkdtemp(prefix="collection_imports_")
+    application.config["COLLECTION_IMPORT_DIR"] = import_dir
 
     with application.app_context():
         # Attach a schema named 'magic_stats_owner' for SQLite compatibility
@@ -36,6 +41,7 @@ def app():
         yield application
         _db.session.remove()
         _db.drop_all()
+    shutil.rmtree(import_dir, ignore_errors=True)
 
 
 @pytest.fixture()

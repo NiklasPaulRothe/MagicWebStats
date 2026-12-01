@@ -14,6 +14,8 @@ lib64
 __pycache__
 
 .env
+# Runtime data of the running app (uploaded collection files waiting for a confirmation, and so on).
+instance/
 app/logs/
 logs/
 files/
