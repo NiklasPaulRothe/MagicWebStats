@@ -16,7 +16,7 @@ from app.models import Deck, Player, User, Game, Participant, DeckFolder
 from app.services.audit import write_audit_log
 from app.services.deck_edit_service import (
     DeckEditError, can_edit, can_view_cards, clone_deck, create_deck, delete_deck, detach_deck,
-    game_count, update_details,
+    game_count, set_budget, update_details,
 )
 from app.services.deck_history import record_event, version_changes
 from app.services.deck_service import (
@@ -154,6 +154,8 @@ def deck_edit(deck_id):
                 update_details(deck, user, name=form.name.data, status=_sent('status'),
                                format=_sent('format'), notes=_sent('notes'),
                                visibility=_sent('visibility'))
+                if 'budget_eur' in request.form:
+                    set_budget(deck, user, form.budget_eur.data)
             except DeckEditError as error:
                 db.session.rollback()
                 flash(str(error))
@@ -174,6 +176,7 @@ def deck_edit(deck_id):
     form.status.default = deck.status
     form.format.default = deck.format
     form.notes.default = deck.notes or ''
+    form.budget_eur.default = f'{deck.budget_eur:.2f}' if deck.budget_eur is not None else ''
     form.process()
 
     current_version = f"{deck.version}.{deck.patch}.{deck.change}"
@@ -954,6 +957,9 @@ def deck_overview(deck_id):
         'settings_source': settings_source,
     }
 
+    from app.services.deck_analysis_service import budget_status
+    budget = budget_status(deck_price_total(deck.id)['total'], deck.budget_eur)
+
     missing = None
     if is_owner:                       # the owner only (S10c): what the collection does not cover
         from app.services.deck_availability_service import missing_summary
@@ -963,6 +969,7 @@ def deck_overview(deck_id):
         'decks/overview.html',
         deck_id=deck.id,
         missing=missing,
+        budget=budget,
         deckname=deck.name,
         commander=deck.commander,
         payload=payload,
@@ -999,6 +1006,20 @@ def deck_entries(deck_id):
     entries = build_deck_entries(deck, _viewer_player_id(), board=_board_selection(deck))
     _apply_rules(deck, entries)
     return jsonify({'ok': True, 'entries': entries, 'prices': price_summary(entries)})
+
+
+@bp.route('/<int:deck_id>/analysis', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_analysis(deck_id):
+    """Curve, pips, types, mana production, legality, bracket estimate, roles and prices (spec S11a)."""
+    from app.services.deck_analysis_service import analyse_deck
+    from app.services.format_rules_service import check_deck
+
+    deck = db.get_or_404(models.Deck, deck_id)
+    _require_card_access(deck)
+    return render_template(
+        'decks/analysis.html', deck=deck, analysis=analyse_deck(deck), rules=check_deck(deck),
+        is_owner=can_edit(deck, current_user))
 
 
 # --- Saved overview settings (spec S4a, Requirement 7) ---

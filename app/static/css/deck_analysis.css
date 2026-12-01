@@ -1,0 +1,19 @@
+/* Deck analysis page (S11a): bars are plain HTML and CSS, no script. */
+.deck-analysis { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+.da-section { margin: 1.5rem 0; }
+.da-section h2 { margin-bottom: .5rem; }
+.da-table { border-collapse: collapse; width: 100%; max-width: 40rem; }
+.da-table th, .da-table td { text-align: left; padding: .2rem .6rem; }
+.da-table td:last-child { width: 50%; }
+.da-bar-track { display: block; background: rgba(128, 128, 128, .2); height: .8rem; border-radius: 3px; }
+.da-bar { display: block; height: 100%; background: #6a8fd8; border-radius: 3px; }
+.da-bar.da-c-W { background: #e8e0b0; }
+.da-bar.da-c-U { background: #4a90d9; }
+.da-bar.da-c-B { background: #6b5b73; }
+.da-bar.da-c-R { background: #d9534f; }
+.da-bar.da-c-G { background: #4a9d5b; }
+.da-big { font-size: 1.4rem; font-weight: bold; margin: .3rem 0; }
+.da-facts { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; }
+.da-facts dt { font-weight: bold; }
+.da-facts dd { margin: 0; }
+.da-warning { padding: .5rem .8rem; border: 1px solid #d9a441; border-radius: 4px; background: rgba(217, 164, 65, .15); }

@@ -148,6 +148,16 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.decks (
 
 -- Deckbuilder (migration deckbuilder/004) for an already-built database.
 ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false;
+
+-- Optional deck budget in EUR (S11a; migration deckbuilder/018).
+ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS budget_eur NUMERIC(10, 2);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_decks_budget_eur') THEN
+        ALTER TABLE magic_stats_owner.decks
+            ADD CONSTRAINT ck_decks_budget_eur CHECK (budget_eur IS NULL OR budget_eur >= 0);
+    END IF;
+END $$;
 -- Deckbuilder (migration deckbuilder/007) for an already-built database.
 ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'site';
 -- Deck details (S6a; migration deckbuilder/010). For an already-built database

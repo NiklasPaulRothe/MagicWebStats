@@ -22,6 +22,8 @@
                 <p>{{ form.visibility.label }} {{ form.visibility() }}</p>
                 <p>{{ form.status.label }} {{ form.status() }}</p>
                 <p>{{ form.format.label }} {{ form.format() }}</p>
+                <p>{{ form.budget_eur.label }} {{ form.budget_eur(size=10, inputmode="decimal") }}</p>
+                {% for error in form.budget_eur.errors %}<span style="color: red;">[{{ error }}]</span>{% endfor %}
                 <p>{{ form.notes.label }}<br>{{ form.notes(rows="4", style="width: 100%; max-width: 600px;") }}</p>
 
                 <p style="margin-top: 20px;">{{ form.submit }}</p>

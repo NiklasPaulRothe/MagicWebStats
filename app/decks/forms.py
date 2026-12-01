@@ -51,6 +51,8 @@ class DeckEditForm(FlaskForm):
     format = SelectField(_l('Format'), choices=[(f, f) for f in DECK_FORMATS],
                          default=DECK_FORMAT_COMMANDER, validate_choice=False)
     notes = TextAreaField(_l('Notes'), validators=[Optional()])
+    # Optional budget in EUR (S11a); empty clears it. The service parses and checks the value.
+    budget_eur = StringField(_l('Budget in EUR (optional)'), validators=[Optional()])
 
     # The deck being edited. Set by the route before validation; names are
     # unique per player (spec S5a), so only this owner's other decks count.

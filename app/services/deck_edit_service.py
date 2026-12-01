@@ -6,6 +6,8 @@ deck event (the audit log entry is written by the route, as elsewhere).
 
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
+
 import sqlalchemy as sa
 from flask_login import current_user
 
@@ -170,6 +172,40 @@ def update_details(deck: Deck, user, *, name=None, status=None, format=None, not
         # history is visible to the owner and admins only (S6d).
         record_event(deck.id, 'details', changed)
     return changed
+
+
+BUDGET_MAX = 1_000_000
+
+
+def parse_budget(raw) -> Decimal | None:
+    """A budget typed by the owner: ``''`` means none; a comma or a point may be the decimal mark."""
+    from app.i18n import _
+    text = (str(raw) if raw is not None else '').strip().replace(',', '.')
+    if not text:
+        return None
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        raise DeckEditError(_('The budget must be a number.'))
+    if not value.is_finite() or value < 0 or value > BUDGET_MAX:
+        raise DeckEditError(_('The budget must be between 0 and %(max)s.', max=BUDGET_MAX))
+    return value.quantize(Decimal('0.01'))
+
+
+def set_budget(deck: Deck, user, raw) -> bool:
+    """Set or clear the optional budget in EUR (S11a). A warning only, not part of the undo history.
+
+    Does not commit. Returns True when the value changed.
+    """
+    from app.i18n import _
+    if not can_edit(deck, user):
+        raise DeckEditError(_('You are not allowed to edit this deck.'))
+    value = parse_budget(raw)
+    before = Decimal(str(deck.budget_eur)) if deck.budget_eur is not None else None
+    if before == value:
+        return False
+    deck.budget_eur = value
+    return True
 
 
 def game_count(deck_id: int) -> int:

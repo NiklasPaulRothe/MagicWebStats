@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_overview.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_analysis.css') }}">
+{% endblock %}
+
+{% macro bar(value, maximum, css='') %}
+<span class="da-bar-track"><span class="da-bar {{ css }}" style="width: {{ (100 * value / maximum)|round|int if maximum else 0 }}%"></span></span>
+{% endmacro %}
+
+{% block content %}
+<main class="deck-analysis" id="main-content">
+    <header class="da-header">
+        <h1>{{ _('Analysis of %(name)s', name=deck.name) }}</h1>
+        <p><a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a>
+           &middot; {{ deck.format }}
+           &middot; {{ ngettext('%(num)s card', '%(num)s cards', analysis.cards) }}</p>
+        <p class="dv-muted">{{ _('The analysis counts the boards that count toward the deck, without the companion. Tokens are ignored.') }}</p>
+    </header>
+
+    {% if analysis.budget and analysis.budget.over %}
+    <p class="da-warning" id="da-over-budget">&#9888; {{ _('The deck costs %(total)s, which is %(diff)s over the budget of %(limit)s.', total=analysis.budget.total|eur, diff=analysis.budget.difference|eur, limit=analysis.budget.limit|eur) }}</p>
+    {% endif %}
+
+    {# Legality #}
+    <section class="da-section" id="da-legality">
+        <h2>{{ _('Legality') }}</h2>
+        {% if not rules.has_rules %}
+        <p>{{ _('Nothing is checked for the format %(format)s.', format=deck.format) }}</p>
+        {% elif not rules.findings %}
+        <p>{{ _('%(format)s: no problems found.', format=rules.format) }}</p>
+        {% else %}
+        <p>{{ _('%(format)s:', format=rules.format) }} {{ ngettext('%(num)s problem', '%(num)s problems', rules.problems) }}</p>
+        <ul class="dv-rules-list">
+            {% for f in rules.findings %}<li class="dv-rules-{{ f.severity }}">{{ f.message }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+
+    {# Bracket #}
+    {% if analysis.bracket %}
+    {% set b = analysis.bracket %}
+    <section class="da-section" id="da-bracket">
+        <h2>{{ _('Commander bracket (estimate)') }}</h2>
+        <p class="da-big" id="da-bracket-value">{{ _('Estimated bracket %(value)s', value=b.value) }}</p>
+        <p>
+            {% if b.reason == 'cedh' %}{{ _('The deck is marked as cEDH.') }}
+            {% elif b.reason == 'mld' %}{{ _('The deck has mass land destruction.') }}
+            {% elif b.reason == 'game_changers' and b.value == '4' %}{{ _('The deck has more than 3 game changers.') }}
+            {% elif b.reason == 'game_changers' %}{{ _('The deck has 1 to 3 game changers.') }}
+            {% else %}{{ _('No game changers and no mass land destruction. Bracket 1 and 2 cannot be told apart from the cards.') }}{% endif %}
+        </p>
+        <p class="dv-muted">{{ _('This is an estimate from the cards only. Two-card combos are not detected.') }}</p>
+        <dl class="da-facts">
+            <dt>{{ _('Game changers') }}</dt>
+            <dd>{{ b.game_changer_count }}{% if b.game_changers %}: {{ b.game_changers|join(', ') }}{% endif %}</dd>
+            <dt>{{ _('Mass land destruction') }}</dt>
+            <dd>{{ b.mld|length }}{% if b.mld %}: {{ b.mld|join(', ') }}{% endif %}</dd>
+            <dt>{{ _('Extra turns') }}</dt>
+            <dd>{{ b.extra_turn_count }}{% if b.extra_turns %}: {{ b.extra_turns|join(', ') }}{% endif %}</dd>
+            <dt>{{ _('Tutors') }}</dt>
+            <dd>{{ b.tutor_count }}{% if b.tutors %}: {{ b.tutors|join(', ') }}{% endif %}</dd>
+        </dl>
+        {% if not b.tag_data %}<p class="dv-muted">{{ _('No tag data: mass land destruction, extra turns and tutors cannot be found.') }}</p>{% endif %}
+    </section>
+    {% endif %}
+
+    {# Curve #}
+    <section class="da-section" id="da-curve">
+        <h2>{{ _('Mana curve') }}</h2>
+        {% if analysis.curve.nonland %}
+        <p>{{ _('Average mana value of the nonland cards: %(avg)s', avg=analysis.curve.average) }}</p>
+        <table class="da-table">
+            <thead><tr><th>{{ _('Mana value') }}</th><th>{{ _('Cards') }}</th><th></th></tr></thead>
+            <tbody>
+            {% for bucket in analysis.curve.buckets %}
+            <tr><td>{{ bucket.label }}</td><td>{{ bucket.count }}</td><td>{{ bar(bucket.count, analysis.curve.max) }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p>{{ _('The deck has no nonland cards.') }}</p>
+        {% endif %}
+    </section>
+
+    {# Pips #}
+    <section class="da-section" id="da-pips">
+        <h2>{{ _('Colour symbols') }}</h2>
+        <table class="da-table">
+            <thead><tr><th>{{ _('Colour') }}</th><th>{{ _('Symbols') }}</th><th>{{ _('Share') }}</th><th></th></tr></thead>
+            <tbody>
+            {% for p in analysis.pips.colors %}
+            <tr><td>{{ p.color }}</td><td>{{ p.count }}</td><td>{{ p.share }}%</td><td>{{ bar(p.count, analysis.pips.max, 'da-c-' ~ p.color) }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <p class="dv-muted">{{ _('Generic symbols: %(generic)s. Colourless symbols: %(colorless)s. A hybrid symbol counts for each of its colours.', generic=analysis.pips.generic, colorless=analysis.pips.colorless) }}</p>
+    </section>
+
+    {# Types #}
+    <section class="da-section" id="da-types">
+        <h2>{{ _('Card types') }}</h2>
+        <table class="da-table">
+            <thead><tr><th>{{ _('Type') }}</th><th>{{ _('Cards') }}</th><th></th></tr></thead>
+            <tbody>
+            {% for row in analysis.types if row.count %}
+            <tr><td>{{ row.label }}</td><td>{{ row.count }}</td><td>{{ bar(row.count, row.max) }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <p>{{ _('Lands: %(lands)s', lands=analysis.roles.lands) }}</p>
+    </section>
+
+    {# Production #}
+    <section class="da-section" id="da-production">
+        <h2>{{ _('Mana production') }}</h2>
+        <table class="da-table">
+            <thead><tr><th>{{ _('Colour') }}</th><th>{{ _('Lands') }}</th><th>{{ _('Other cards') }}</th><th>{{ _('Total') }}</th><th>{{ _('Share of sources') }}</th><th>{{ _('Share of symbols') }}</th></tr></thead>
+            <tbody>
+            {% for r in analysis.production %}
+            <tr><td>{{ r.color }}</td><td>{{ r.lands }}</td><td>{{ r.others }}</td><td>{{ r.total }}</td>
+                <td>{% if r.source_share is not none %}{{ r.source_share }}%{% else %}&mdash;{% endif %}</td>
+                <td>{% if r.pip_share is not none %}{{ r.pip_share }}%{% else %}&mdash;{% endif %}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <p class="dv-muted">{{ _('The data comes from Scryfall. Cards that fetch lands or copy mana are not counted.') }}</p>
+    </section>
+
+    {# Roles #}
+    <section class="da-section" id="da-roles">
+        <h2>{{ _('Roles') }}</h2>
+        <dl class="da-facts">
+            <dt>{{ _('Lands') }}</dt><dd>{{ analysis.roles.lands }}</dd>
+            {% if analysis.roles.tag_data %}
+            <dt>{{ _('Ramp') }}</dt><dd>{{ analysis.roles.ramp }}</dd>
+            <dt>{{ _('Card draw') }}</dt><dd>{{ analysis.roles.draw }}</dd>
+            <dt>{{ _('Removal') }}</dt><dd>{{ analysis.roles.removal }}</dd>
+            <dt>{{ _('Board wipes') }}</dt><dd>{{ analysis.roles.wipes }}</dd>
+            {% endif %}
+        </dl>
+        {% if not analysis.roles.tag_data %}<p id="da-no-tags">{{ _('No tag data for the cards of this deck.') }}</p>{% endif %}
+    </section>
+
+    {# Prices #}
+    <section class="da-section" id="da-prices">
+        <h2>{{ _('Prices') }}</h2>
+        <table class="da-table">
+            <thead><tr><th>{{ _('Board') }}</th><th>{{ _('Cards') }}</th><th>{{ _('Price') }}</th><th>{{ _('Counts toward the price') }}</th></tr></thead>
+            <tbody>
+            {% for b in analysis.prices.boards %}
+            <tr><td>{{ b.name }}</td><td>{{ b.cards }}</td>
+                <td>{{ b.price|eur }}{% if b.missing %} <small class="dv-muted">({{ ngettext('%(num)s card without a price', '%(num)s cards without a price', b.missing) }})</small>{% endif %}</td>
+                <td>{% if b.counts_price %}{{ _('yes') }}{% else %}{{ _('no') }}{% endif %}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <p id="da-price-total">{{ _('Total of the boards that count: %(total)s', total=analysis.prices.total|eur) }}
+            {% if analysis.budget %}&middot; {{ _('Budget: %(limit)s', limit=analysis.budget.limit|eur) }}{% endif %}</p>
+        {% if analysis.prices.top %}
+        <h3>{{ _('Most expensive cards') }}</h3>
+        <ol id="da-top-prices">
+            {% for c in analysis.prices.top %}
+            <li>{{ c.count }}&times; {{ c.name }} &middot; {{ c.price_each|eur }}{% if c.count > 1 %} ({{ c.price|eur }}){% endif %}</li>
+            {% endfor %}
+        </ol>
+        {% endif %}
+        {% if is_owner and not analysis.budget %}
+        <p class="dv-muted"><a href="{{ url_for('decks.deck_edit', deck_id=deck.id) }}">{{ _('Set a budget for this deck') }}</a></p>
+        {% endif %}
+    </section>
+</main>
+{% endblock %}
