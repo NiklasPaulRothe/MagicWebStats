@@ -8,21 +8,16 @@
 <main class="deck-overview" id="main-content"
       data-deck-id="{{ deck_id }}"
       data-is-owner="{{ '1' if is_owner else '' }}">
+    {% set hub_tab = 'cards' %}
+    {% include 'decks/_hub.html' %}
     <header class="deck-overview-header">
-        <div class="deck-overview-titlebar">
-            <h1>{{ deckname }}</h1>
-            {% if is_owner %}
-            <button type="button" class="edit-deck-btn" id="edit-deck-btn">{{ _('Edit deck') }}</button>
-            {% endif %}
-        </div>
         <p class="deck-overview-sub">
-            {% if commander %}<span class="deck-overview-commander">{{ commander }}</span> &middot; {% endif %}
             <span id="dv-count">{{ ngettext('%(num)s card', '%(num)s cards', total_cards) }}</span>
             &middot; <span id="dv-price" class="dv-price" title="{{ _('Price of the boards that count toward price: %(boards)s. Whole deck: %(total)s', boards=price_boards.boards|join(', '), total=price_boards.total|eur) }}">{{ prices.total|eur }}</span>
             <span id="dv-price-missing" class="dv-muted"{% if not prices.missing %} hidden{% endif %}>({{ ngettext('%(num)s card without a price', '%(num)s cards without a price', prices.missing) }})</span>
             {% if budget and budget.over %}&middot; <a href="{{ url_for('decks.deck_analysis', deck_id=deck_id) }}" id="dv-over-budget" class="dv-warn">&#9888; {{ _('%(diff)s over the budget of %(limit)s', diff=budget.difference|eur, limit=budget.limit|eur) }}</a>{% endif %}
             {% if missing %}&middot; <a href="{{ url_for('decks.deck_missing', deck_id=deck_id) }}" id="dv-missing">{{ _('%(n)s cards missing, %(price)s', n=missing.copies, price=missing.total|eur) }}</a>{% endif %}
-            {% if is_owner %}&middot; <span class="deck-overview-version">v{{ deck_version }}</span>{% endif %}
+            {% if is_owner %}<button type="button" class="edit-deck-btn" id="edit-deck-btn">{{ _('Edit deck') }}</button>{% endif %}
         </p>
     </header>
     {% include 'decks/_rules.html' %}
@@ -33,10 +28,7 @@
            href="{{ url_for('decks.deck_overview', deck_id=deck_id, board=tab.key) if tab.key != 'counted' else url_for('decks.deck_overview', deck_id=deck_id) }}"
            {% if tab.key == board_selected %}aria-current="page"{% endif %}>{{ tab.name }} <small>{{ tab.count }}</small></a>
         {% endfor %}
-        <a class="dv-seg-btn" id="dv-analysis-link" href="{{ url_for('decks.deck_analysis', deck_id=deck_id) }}">{{ _('Analysis') }}</a>
         {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_boards', deck_id=deck_id) }}">{{ _('Manage boards') }}</a>{% endif %}
-        {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_cards_edit', deck_id=deck_id) }}">{{ _('Edit cards') }}</a>{% endif %}
-        {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_history', deck_id=deck_id) }}">{{ _('History') }}</a>{% endif %}
         {% if is_owner and deck_has_source %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_sync_check', deck_id=deck_id) }}">{{ _('Check for changes') }}</a>{% endif %}
         <details class="dv-export" id="dv-export">
             <summary class="dv-seg-btn">{{ _('Export') }}</summary>

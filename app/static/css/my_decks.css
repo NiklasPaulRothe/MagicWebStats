@@ -776,3 +776,247 @@
     .my-decks-breadcrumbs .crumb { display: inline-flex; align-items: center; min-height: 40px; }
     .item-menu-item { min-height: 40px; }
 }
+
+/* ── Folder tree, deck area and folder summary side by side (mockup A) ─────── */
+
+.md-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+}
+.md-center, .md-right { min-width: 0; }
+
+.md-tree {
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-2);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: var(--fs-sm);
+}
+.md-tree-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 3px var(--space-2) 3px calc(var(--space-2) + (var(--depth, 0) * 14px));
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+    text-decoration: none;
+}
+.md-tree-link small { color: var(--color-faint); }
+.md-tree-link:hover, .md-tree-link:focus-visible { color: var(--color-text-strong); background: var(--color-surface-2); outline: none; }
+.md-tree-link.is-current { color: var(--color-accent); font-weight: var(--fw-semibold); }
+.md-tree-link.is-dragover { outline: 2px dashed var(--color-accent); background: var(--color-accent-tint); }
+
+.md-right .md-summary {
+    margin-top: 0;
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-2) var(--space-3);
+}
+
+/* The tree is a horizontal strip on phones and tablets. */
+@media (max-width: 1099px) {
+    .md-tree { flex-direction: row; flex-wrap: wrap; }
+    .md-tree-link { padding-left: var(--space-2); border: 1px solid var(--accent-border); border-radius: var(--radius-pill); }
+}
+
+@media (min-width: 1100px) {
+    .md-layout { grid-template-columns: 200px minmax(0, 1fr) 240px; }
+    .md-tree, .md-right { position: sticky; top: var(--space-3); }
+}
+
+/* ── Design pass: full width, no underlines, a one-line tool bar ───────────── */
+
+/* The page uses the whole screen. The old caps of six columns are gone: the grid adds columns as the
+   screen grows. */
+.my-decks .deck-grid,
+.my-decks .folder-section { max-width: none; margin-inline: 0; }
+.my-decks .deck-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+@media (min-width: 1800px) { .my-decks .deck-grid { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); } }
+.my-decks .folder-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+
+/* Links are not underlined on this page; the pointer and the colour show what can be clicked. */
+.my-decks a { text-decoration: none; }
+.my-decks .md-tree-link:hover, .my-decks .my-decks-breadcrumbs .crumb:hover { text-decoration: underline; }
+.my-decks .deck-card-name, .my-decks .folder-card-name { color: var(--color-text-strong); }
+.my-decks .deck-card-commander { color: var(--color-accent); }
+.my-decks .deck-card-stats span { text-decoration: none; }
+.my-decks .deck-card-stats .md-version { color: var(--color-accent); }
+.my-decks .deck-card-stats .md-vis { color: var(--color-win); }
+.my-decks .deck-card-stats .md-vis.is-private { color: var(--color-warn); }
+
+/* Tool bar: labels sit left of their fields so it fits on one or two lines instead of three. */
+.my-decks .md-toolbar { align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3);
+    background: var(--color-surface-2); border: 1px solid var(--accent-border); border-radius: var(--radius-md); }
+.my-decks .md-toolbar .md-field { flex-direction: row; align-items: center; gap: 6px; }
+.my-decks .md-toolbar .md-input { min-height: 34px; }
+
+/* The page title row: title, then the path, then the count, in one line. */
+.my-decks-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
+.my-decks-header h1 { margin: 0; font-size: var(--fs-xl); }
+.my-decks-header .my-decks-sub { margin-left: auto; }
+
+/* The folder tree and the summary use the room a big screen has. */
+@media (min-width: 1100px) { .md-layout { grid-template-columns: 220px minmax(0, 1fr) 280px; } }
+@media (min-width: 1800px) { .md-layout { grid-template-columns: 240px minmax(0, 1fr) 320px; } }
+
+/* ── Design pass 2: two columns, the summary as a bar above the decks, buttons on the right ── */
+
+@media (min-width: 1100px) { .md-layout { grid-template-columns: 210px minmax(0, 1fr); } }
+@media (min-width: 1800px) { .md-layout { grid-template-columns: 230px minmax(0, 1fr); } }
+
+.my-decks .md-summary {
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+}
+.my-decks .md-summary-title { padding: var(--space-2) var(--space-3); min-height: 0; }
+.my-decks .md-summary[open] .md-summary-title { border-bottom: 1px solid var(--accent-border); }
+.my-decks .md-summary-options { padding: var(--space-2) var(--space-3) 0; }
+.my-decks .md-summary-body { padding: var(--space-2) var(--space-3) var(--space-3); }
+.my-decks .md-summary-line { font-size: var(--fs-md); color: var(--color-text-strong); margin: 0 0 var(--space-2); }
+
+/* Tokens and emblems are bars of their own with a count, so they are easy to find and to open. */
+.my-decks .md-summary-tokens {
+    margin-top: var(--space-2);
+    background: var(--color-surface-2);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+}
+.my-decks .md-summary-tokens > summary {
+    padding: var(--space-2) var(--space-3);
+    min-height: 0;
+    color: var(--color-accent);
+    font-weight: var(--fw-semibold);
+}
+.my-decks .md-summary-tokens > summary::marker { color: var(--color-accent); }
+.my-decks .md-summary-tokens[open] > summary { border-bottom: 1px solid var(--accent-border); }
+.my-decks .md-summary-tokens .dv-token-list { padding: var(--space-3); margin: 0; }
+
+/* Select, Board templates and New deck: right end of the tool bar, as in the first version of the page. */
+.my-decks .md-toolbar-actions {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+}
+.my-decks .md-toolbar-actions .md-btn {
+    background: transparent;
+    border: 1px solid var(--accent-border-strong);
+    border-radius: var(--radius-md);
+    color: var(--color-text);
+    padding: 6px 14px;
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+}
+.my-decks .md-toolbar-actions .md-btn:hover,
+.my-decks .md-toolbar-actions .md-btn:focus-visible { border-color: var(--color-accent); color: var(--color-text-strong); }
+.my-decks .md-toolbar-actions .md-btn--quiet { border-color: transparent; text-decoration: underline; }
+
+/* The folder list can shrink to a narrow strip to leave the room to the decks. */
+.md-tree-toggle {
+    align-self: flex-end;
+    background: transparent;
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+    cursor: pointer;
+    padding: 0 var(--space-2);
+    line-height: 1.4;
+}
+.md-tree-toggle:hover, .md-tree-toggle:focus-visible { color: var(--color-accent); border-color: var(--color-accent); outline: none; }
+@media (min-width: 1100px) {
+    .md-layout.is-tree-collapsed { grid-template-columns: 44px minmax(0, 1fr); }
+    .md-layout.is-tree-collapsed .md-tree { padding: var(--space-1); align-items: center; }
+    .md-layout.is-tree-collapsed .md-tree-link { display: none; }
+}
+
+/* Design pass 3: the summary sits between the folders and the decks as one line; the rest is collapsed. */
+.my-decks .md-summary { margin: 0 0 var(--space-4); padding: 0; background: none; border: none; }
+.my-decks .md-summary-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+}
+.my-decks .md-summary-title { cursor: default; min-height: 0; color: var(--color-accent); font-weight: var(--fw-semibold); }
+.my-decks .md-summary-bar .md-summary-line { margin: 0; font-size: var(--fs-md); color: var(--color-text-strong); }
+.my-decks .md-summary-opts { margin-left: auto; }
+.my-decks .md-summary-opts > summary { cursor: pointer; color: var(--color-muted); font-size: var(--fs-xs); min-height: 0; }
+.my-decks .md-summary-opts[open] { flex: 1 1 100%; }
+.my-decks .md-summary-opts .md-summary-options { padding: var(--space-2) 0 0; }
+.my-decks .md-summary-body { padding: 0; }
+.my-decks .md-summary-body:empty { display: none; }
+.my-decks .md-summary-body .md-dialog-note { margin: var(--space-2) 0 0; }
+
+/* Design pass 4: the summary is one collapsible; its line stays visible in the closed bar. */
+.my-decks .md-summary { background: var(--color-surface); border: 1px solid var(--accent-border); border-radius: var(--radius-md); }
+.my-decks .md-summary > summary.md-summary-bar { border: none; border-radius: var(--radius-md); cursor: pointer; list-style: revert; }
+.my-decks .md-summary[open] > summary.md-summary-bar { border-bottom: 1px solid var(--accent-border); border-radius: var(--radius-md) var(--radius-md) 0 0; }
+.my-decks .md-summary-inner { padding: var(--space-2) var(--space-3) var(--space-3); }
+.my-decks .md-summary-options { padding: 0 0 var(--space-2); }
+.my-decks .md-summary-body { padding: 0; }
+
+/* Select, Board templates and New deck as in the mockup: two dark buttons and a gold primary one. */
+.my-decks .md-toolbar-actions a.md-btn,
+.my-decks .md-toolbar-actions button.md-btn { text-decoration: none; }
+.my-decks .md-toolbar-actions .md-btn {
+    background: var(--color-surface-3);
+    border: 1px solid #3b4049;
+    border-radius: 6px;
+    color: var(--color-text);
+    padding: 4px 14px;
+    min-height: 32px;
+    font-size: var(--fs-xs);
+}
+.my-decks .md-toolbar-actions .md-btn:hover,
+.my-decks .md-toolbar-actions .md-btn:focus-visible { border-color: var(--color-accent); color: var(--color-text-strong); }
+.my-decks .md-toolbar-actions .md-btn--quiet { border: 1px solid #3b4049; }
+.my-decks .md-toolbar-actions .md-btn--primary {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-accent-ink);
+    font-weight: var(--fw-bold);
+}
+.my-decks .md-toolbar-actions .md-btn--primary:hover,
+.my-decks .md-toolbar-actions .md-btn--primary:focus-visible { background: var(--color-accent-strong); color: var(--color-accent-ink); }
+
+/* "New deck" as an empty deck card after the last deck (same dashed look as "New folder"). */
+.my-decks .deck-new { margin: 0; list-style: none; }
+.my-decks .deck-new-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    height: 100%;
+    min-height: 220px;
+    box-sizing: border-box;
+    border: 2px dashed var(--accent-border-strong);
+    border-radius: var(--radius-md);
+    color: var(--color-muted);
+    text-decoration: none;
+    transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+.my-decks .deck-new-link:hover, .my-decks .deck-new-link:focus-visible {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+    background: var(--color-accent-tint);
+    outline: none;
+}
+.my-decks .deck-new-plus { font-size: 2.5rem; line-height: 1; }
+.my-decks .deck-new-label { font-weight: var(--fw-semibold); }

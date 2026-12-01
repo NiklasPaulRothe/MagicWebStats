@@ -8,7 +8,8 @@
 
 {% block content %}
 <main class="deck-container">
-    <h1 style="margin-bottom: 5px;">{{ deckname }}</h1>
+    {% set hub_tab = 'versions' %}
+    {% include 'decks/_hub.html' %}
     <h2 style="color: #f4c430; font-size: 1.2em; margin-top: 0; margin-bottom: 20px;">
         {{ _('Version History') }}
     </h2>

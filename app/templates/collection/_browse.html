@@ -85,8 +85,22 @@
     </details>
 </form>
 
-<details class="collection-views">
-    <summary>{{ _('Saved views') }}</summary>
+{# Saved views as chips (mockup B): one click opens a view; "All" clears the filters. #}
+<div class="cv-chips" id="collection-view-chips">
+    <span class="cv-label">{{ _('Saved views') }}</span>
+    <a class="cv-chip{% if not f and not more_active %} is-active{% endif %}" href="{{ url_for('collection.collection', view=o.view) }}">{{ _('All') }}</a>
+    {% for v in views %}
+    <form method="post" action="{{ url_for('collection.collection_view_action', view_id=v.id) }}" class="cv-chip-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="apply">
+        <button type="submit" class="cv-chip{% if v.is_default %} is-default{% endif %}"{% if v.is_default %} title="{{ _('default') }}"{% endif %}>{{ v.name }}</button>
+    </form>
+    {% endfor %}
+    <a class="cv-chip cv-chip-add" href="#collection-views-manage" onclick="document.getElementById('collection-views-manage').open = true">+ {{ _('Save view') }}</a>
+</div>
+
+<details class="collection-views" id="collection-views-manage">
+    <summary>{{ _('Manage saved views') }}</summary>
     <form method="post" action="{{ url_for('collection.collection_view_save') }}" class="cf-bar cf-plain">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% for key, value in f.items() %}{% if value is iterable and value is not string %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% else %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}

@@ -21,17 +21,17 @@
      data-url-progress="{{ url_for('decks.set_achievement_progress', achievement_id=0) }}"
      data-url-delete="{{ url_for('decks.delete_achievement', achievement_id=0) }}">
 
+{% set hub_tab = 'stats' %}
+{% include 'decks/_hub.html' %}
+
 <header class="dd-head">
     <div class="dd-head__main">
         <nav class="dd-crumbs" aria-label="{{ _('Breadcrumb') }}">
             <a href="{{ url_for('stats.deckstats') }}">{{ _('Decks') }}</a> / <span>{{ owner_name }}</span> /
         </nav>
-        <h1 class="dd-title">{{ deckname }}</h1>
     </div>
     <div class="dd-head__meta">
-        {% if color_identity %}<span class="dd-pill">{{ color_identity }}</span>{% endif %}
-        <span class="dd-muted">v{{ deck_version }}</span>
-        {% if updated_on %}<span class="dd-muted">· {{ _('updated %(date)s', date=updated_on) }}</span>{% endif %}
+        {% if updated_on %}<span class="dd-muted">{{ _('updated %(date)s', date=updated_on) }}</span>{% endif %}
     </div>
     <div class="dd-head__actions">
         {% if decklist_url %}<a class="dd-btn" href="{{ decklist_url }}" target="_blank" rel="noopener noreferrer">{{ _('Decklist') }}</a>{% endif %}

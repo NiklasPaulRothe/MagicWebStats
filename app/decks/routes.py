@@ -1582,6 +1582,7 @@ def my_decks(folder_id=None):
         pinned_cards=[d for d in data['decks'] if d['pinned']] if current_folder is None else [],
         folder_cards=folder_cards,
         all_folders=data['folders'],
+        folder_tree=sorted(data['folders'], key=lambda f: [p['name'].lower() for p in f['path']]),
         identities=data['identities'],
         all_tags=data['tags'],
         list_settings=list_settings,
@@ -2281,7 +2282,17 @@ def deck_line_printing_set(deck_id, line_id):
 def _deck_revision_for_templates():
     """``deck_rev(deck_id)``: the newest event id, embedded in forms so a stale save is noticed."""
     from app.services.deck_history import deck_revision
-    return {'deck_rev': deck_revision}
+    from app.services.deck_hub_service import hub
+
+    def deck_hub(deck_id):
+        """The header and tab data of ``decks/_hub.html``; None when the lookup fails, so no page breaks."""
+        try:
+            return hub(deck_id, current_user)
+        except Exception:                                   # a header must never take a page down
+            logger.exception('Deck hub failed for deck %s', deck_id)
+            db.session.rollback()
+            return None
+    return {'deck_rev': deck_revision, 'deck_hub': deck_hub}
 
 
 def _stale_page(deck_id):

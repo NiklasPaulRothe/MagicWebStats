@@ -12,7 +12,9 @@
 {% block content %}
 <main class="deck-analysis" id="main-content">
     <header class="da-header">
-        <h1>{{ _('Analysis of %(name)s', name=deck.name) }}</h1>
+        {% set deck_id = deck.id %}{% set hub_tab = 'analysis' %}
+        {% include 'decks/_hub.html' %}
+        <h2>{{ _('Analysis of %(name)s', name=deck.name) }}</h2>
         <p><a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a>
            &middot; {{ deck.format }}
            &middot; {{ ngettext('%(num)s card', '%(num)s cards', analysis.cards) }}</p>

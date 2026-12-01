@@ -145,6 +145,8 @@ def load_my_decks(player_id: int) -> dict:
             'folder_path': [p['name'] for p in paths.get(d.folder_id, [])] if d.folder_id else [],
             'tags': tags.get(d.id, []),
             'pinned': bool(d.pinned),
+            'private': d.visibility != 'site',
+            'version': f'{d.version}.{d.patch}.{d.change}',
             'linked': bool(d.decksite and d.archidekt_id),
             'updated': d.updated_at.isoformat() if d.updated_at else None,
             'updated_label': format_date(d.updated_at) if d.updated_at else None,

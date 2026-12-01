@@ -136,6 +136,8 @@
             if (path) { path.hidden = !settings.all_folders; }
             if (!show) { setSelected(card, false); }
         });
+        var newCard = document.getElementById('md-new-deck-card');
+        if (newCard) { grid.appendChild(newCard); }   // the "New deck" card stays after the last deck
         updateEmpty(visible);
         updateCount(visible);
         updateBulkCount();
@@ -865,16 +867,17 @@
     function loadSummary() {
         var body = $('md-summary-body');
         if (!body) { return; }
+        var lineEl = $('md-summary-line') || body;       // the one-line summary has its own place when the page has it
         var params = new URLSearchParams();
         if (hereRaw) { params.set('folder_id', hereRaw); }
         params.set('sub', $('md-sum-sub') && $('md-sum-sub').checked ? '1' : '0');
         params.set('archived', $('md-sum-archived') && $('md-sum-archived').checked ? '1' : '0');
-        body.textContent = t('Loading\u2026');
+        lineEl.textContent = t('Loading\u2026');
         getJSON('/decks/mine/summary?' + params.toString()).then(function (s) {
             body.textContent = '';
             var line = (s.deck_count === 1 ? t('%(num)s deck', { num: s.deck_count }) : t('%(num)s decks', { num: s.deck_count }))
                 + ' \u00b7 ' + formatEur(s.price);
-            body.appendChild(el('p', 'md-summary-line', line));
+            if (lineEl === body) { body.appendChild(el('p', 'md-summary-line', line)); } else { lineEl.textContent = line; }
             if (s.price_missing) {
                 body.appendChild(el('p', 'md-dialog-note', s.price_missing === 1
                     ? t('%(num)s card without a price is not counted.', { num: s.price_missing })
@@ -913,12 +916,12 @@
                 det.appendChild(ul);
                 body.appendChild(det);
             });
-        }).catch(function (err) { body.textContent = err.message; });
+        }).catch(function (err) { lineEl.textContent = err.message; });
     }
     if (summary) {
-        summary.addEventListener('toggle', function () { if (summary.open) { loadSummary(); } });
+        loadSummary();                                 // the one-line summary is always visible
         ['md-sum-sub', 'md-sum-archived'].forEach(function (id) {
-            if ($(id)) { $(id).addEventListener('change', function () { if (summary.open) { loadSummary(); } }); }
+            if ($(id)) { $(id).addEventListener('change', loadSummary); }
         });
     }
 

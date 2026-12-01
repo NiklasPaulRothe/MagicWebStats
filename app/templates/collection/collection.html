@@ -15,10 +15,11 @@
         {% if has_player %}
         {% set shown = whole if whole is not none else data %}
         <p class="collection-sub">
-            {{ ngettext('%(num)s card', '%(num)s cards', shown.cards) }}
+            <span class="hub-pill">{{ ngettext('%(num)s card', '%(num)s cards', shown.cards) }}</span>
             {% if shown.value is not none %}
-            &middot; <span class="collection-total-value">{{ '%.2f'|format(shown.value) }} &euro;</span> {{ _('total') }}
+            <span class="hub-pill is-gold collection-total-value">{{ '%.2f'|format(shown.value) }} &euro;</span> {{ _('total') }}
             {% endif %}
+            <span class="hub-pill">{{ _('Visibility: %(who)s', who=_('every logged-in user') if current_user.collection_visible else _('only me')) }}</span>
         </p>
         <form method="post" action="{{ url_for('collection.collection_visibility') }}" class="cf-plain" id="collection-visibility">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

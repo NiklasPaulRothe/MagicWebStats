@@ -3,7 +3,8 @@
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gamead.css') }}">{% endblock %}
 
 {% block content %}
-    <h1 style="margin-bottom: 5px;">{{ deckname }}</h1>
+    {% set deck_id = deck.id %}{% set hub_tab = 'settings' %}
+    {% include 'decks/_hub.html' %}
     <p style="color: #f4c430; font-size: 0.9em; margin-top: 0; margin-bottom: 30px;">
         {{ _('Version %(version)s', version=current_version) }}
     </p>

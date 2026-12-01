@@ -4,7 +4,9 @@
 
 {% block content %}
 <main>
-    <h1 style="margin-bottom: 5px;">{{ _('History of %(name)s', name=deck.name) }}</h1>
+    {% set deck_id = deck.id %}{% set hub_tab = 'history' %}
+    {% include 'decks/_hub.html' %}
+    <h2 style="margin-bottom: 5px;">{{ _('History of %(name)s', name=deck.name) }}</h2>
     <p>
         <a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a>
         &middot; <a href="{{ url_for('decks.version_history', deck_id=deck.id) }}">{{ _('Versions') }}</a>
