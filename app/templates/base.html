@@ -138,6 +138,13 @@
                                 <span class="nav-link__text">{{ _('Collection') }}</span>
                             </a>
                         </li>
+                        <li>
+                            <a class="nav-link {% if request.endpoint and request.endpoint.startswith('backup.') %}is-active{% endif %}"
+                               href="{{ url_for('backup.index') }}"
+                               {% if request.endpoint and request.endpoint.startswith('backup.') %}aria-current="page"{% endif %}>
+                                <span class="nav-link__text">{{ _('Backup') }}</span>
+                            </a>
+                        </li>
                     </ul>
                 </div>
                 {% endif %}

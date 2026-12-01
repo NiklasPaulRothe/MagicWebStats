@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Restore: what would change') }}</h1>
+        <p>{{ _('Backup of %(user)s from %(date)s', user=result.user, date=result.created_at) }}</p>
+    </header>
+
+    {% if result.mode == 'replace' %}
+    <p class="da-warning" id="restore-replace-warning">&#9888; {{ _('Replace removes %(decks)s of your decks (those without games), all your folders, %(entries)s collection entries, your acquire lists and wishlist, your board templates, saved views and presets. %(kept)s decks with games stay.', decks=result.removed.decks, entries=result.removed.entries, kept=result.removed.kept_with_games) }}</p>
+    {% else %}
+    <p>{{ _('Merge adds what is missing. Nothing of yours is removed.') }}</p>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('backup.restore_apply', token=token) }}" id="restore-apply">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <h2>{{ _('Decks') }}</h2>
+        <p>{{ _('%(new)s new decks, %(existing)s decks with a name you already have.', new=result.decks_new, existing=result.decks_existing) }}</p>
+        {% if result.decks %}
+        <table class="collection-table" id="restore-decks">
+            <thead><tr><th>{{ _('Deck') }}</th><th>{{ _('Cards') }}</th><th>{{ _('What happens') }}</th></tr></thead>
+            <tbody>
+            {% for d in result.decks %}
+            <tr>
+                <td>{{ d.name }}</td>
+                <td>{{ d.lines }}</td>
+                <td>
+                    {% if d.status == 'new' %}
+                        {{ _('created') }}
+                    {% elif d.status == 'invalid' %}
+                        {{ _('not restored') }}: {{ d.reason }}
+                    {% else %}
+                        {{ _('You already have a deck with this name.') }}
+                        {% if d.games %}{{ ngettext('It has %(num)s game.', 'It has %(num)s games.', d.games) }}{% endif %}
+                        <br>
+                        <label><input type="radio" name="deck_{{ d.index }}" value="skip" checked> {{ _('skip') }}</label>
+                        {% if d.override_allowed %}
+                        <label><input type="radio" name="deck_{{ d.index }}" value="override"> {{ _('override (a snapshot of your deck is saved first)') }}</label>
+                        {% else %}
+                        <span class="dv-muted">{{ _('Override is not possible:') }} {{ d.reason }}</span>
+                        {% endif %}
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+
+        {% if result.unknown_total %}
+        <h3>{{ _('Cards that are not found') }} ({{ result.unknown_total }})</h3>
+        <p>{{ _('These lines are left out; everything else is restored.') }}</p>
+        <ul id="restore-unknown">
+            {% for u in result.unknown_cards %}<li>{{ u.name }} <small class="dv-muted">({{ u.deck }})</small></li>{% endfor %}
+        </ul>
+        {% endif %}
+
+        <h2>{{ _('Collection') }}</h2>
+        {% if result.collection %}
+        <p id="restore-collection">{{ _('%(new)s new entries, %(merged)s added to existing entries, %(cards)s cards.', new=result.collection.entries_new, merged=result.collection.entries_merged, cards=result.collection.cards) }}
+            {% if result.collection.problem_count %}{{ ngettext('%(num)s line is not found and left out.', '%(num)s lines are not found and left out.', result.collection.problem_count) }}{% endif %}</p>
+        {% else %}
+        <p>{{ _('The backup has no collection entries.') }}</p>
+        {% endif %}
+
+        <h2>{{ _('Other data') }}</h2>
+        <ul>
+            <li>{{ _('Folders to create: %(n)s', n=result.folders_new) }}</li>
+            <li>{{ _('Acquire list and wishlist items: %(n)s', n=result.acquire) }}</li>
+            <li>{{ _('Board templates: %(n)s', n=result.settings.board_templates) }}</li>
+            <li>{{ _('Card tags: %(n)s', n=result.settings.card_tags) }}</li>
+            <li>{{ _('Saved collection views: %(n)s', n=result.views) }}</li>
+            <li>{{ _('Search presets: %(n)s', n=result.settings.search_presets) }}</li>
+        </ul>
+        <p class="dv-muted">{{ _('Items with a name you already have are kept as they are.') }}</p>
+
+        {% if result.mode == 'replace' %}
+        <p><label>{{ _('Type %(word)s to confirm', word=replace_word) }} <input type="text" name="confirm" required autocomplete="off" id="restore-confirm"></label></p>
+        {% endif %}
+        <button type="submit" class="btn btn-primary">{{ _('Restore') }}</button>
+    </form>
+    <form method="post" action="{{ url_for('backup.restore_cancel', token=token) }}" class="cf-plain">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn">{{ _('Cancel') }}</button>
+    </form>
+</main>
+{% endblock %}

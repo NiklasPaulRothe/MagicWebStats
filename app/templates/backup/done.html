@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Restore done') }}</h1>
+    </header>
+    <ul id="restore-report">
+        <li>{{ _('Decks created: %(n)s', n=report.created|length) }}</li>
+        <li>{{ _('Decks overridden: %(n)s', n=report.overridden|length) }}</li>
+        <li>{{ _('Decks skipped: %(n)s', n=report.skipped|length) }}</li>
+        {% if report.collection %}<li>{{ _('Collection: %(new)s new entries, %(merged)s added to existing entries, %(cards)s cards, %(skipped)s lines left out.', new=report.collection.created, merged=report.collection.merged, cards=report.collection.cards, skipped=report.collection.skipped) }}</li>{% endif %}
+        <li>{{ _('Acquire list and wishlist items added: %(n)s', n=report.acquire) }}</li>
+        {% if report.removed %}<li>{{ _('Removed before the restore: %(decks)s decks, %(entries)s collection entries.', decks=report.removed.decks, entries=report.removed.entries) }}</li>{% endif %}
+        {% if report.snapshots_skipped %}<li>{{ _('Snapshots left out (a deck has at most 50): %(n)s', n=report.snapshots_skipped) }}</li>{% endif %}
+    </ul>
+    {% if report.skipped %}
+    <h2>{{ _('Skipped decks') }}</h2>
+    <ul>{% for s in report.skipped %}<li>{{ s.name }}: {{ s.reason }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if report.unknown %}
+    <h2>{{ _('Cards that were not found') }}</h2>
+    <ul>{% for u in report.unknown[:200] %}<li>{{ u.name }}{% if u.deck %} <small class="dv-muted">({{ u.deck }})</small>{% endif %}</li>{% endfor %}</ul>
+    {% endif %}
+    <p><a href="{{ url_for('decks.my_decks') }}">{{ _('To my decks') }}</a> &middot; <a href="{{ url_for('collection.collection') }}">{{ _('To the collection') }}</a></p>
+</main>
+{% endblock %}
