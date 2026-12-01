@@ -18,7 +18,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.models import (
-    AcquireItem, Achievement, BoardTemplate, CardTag, CollectionEntryTag, CollectionTag, CollectionView, Deck,
+    AcquireItem, Achievement, BoardTemplate, CardPackage, CardTag, CollectionEntryTag, CollectionTag, CollectionView, Deck,
     DeckBoard, DeckComponent, DeckComponentTag, DeckFolder, DeckSnapshot, DeckTag, DeckVersionHistory,
     DeckViewSettings, PlayerCollectionCard, SearchPreset, User)
 
@@ -189,6 +189,11 @@ def build_backup(user: User) -> dict:
                                                   .order_by(CollectionView.id))],
         },
         'acquire': acquire,
+        'packages': [{'name': p.name, 'description': p.description, 'format': p.format, 'public': bool(p.public),
+                      'lines': [{'oracle_id': ln.oracle_id, 'name': ln.name, 'count': ln.count,
+                                 'category': ln.category} for ln in p.lines]}
+                     for p in db.session.scalars(sa.select(CardPackage).where(CardPackage.user_id == user.id)
+                                                 .order_by(CardPackage.id))],
         'settings': {
             'board_templates': [{'name': t.name, 'position': t.position, 'hidden': bool(t.hidden),
                                  'counts_deck': bool(t.counts_deck), 'counts_price': bool(t.counts_price)}

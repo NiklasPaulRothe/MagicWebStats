@@ -293,6 +293,9 @@ def _clear(user) -> dict:
     db.session.execute(sa.delete(AcquireItem).where(AcquireItem.player_id == player_id))
     for model in (BoardTemplate, CollectionView, SearchPreset, DeckViewSettings):
         db.session.execute(sa.delete(model).where(model.user_id == user.id))
+    from app.models import CardPackage
+    for package in list(db.session.scalars(sa.select(CardPackage).where(CardPackage.user_id == user.id))):
+        db.session.delete(package)            # through the session, so its lines go with it everywhere
     db.session.flush()
     return removed
 
@@ -664,5 +667,38 @@ def apply(user, data: dict, mode: str, choices: dict | None = None, confirm: str
     _restore_collection(user, data, report)
     _restore_acquire(user, data, deck_ids, finder, report)
     _restore_settings(user, data, deck_ids)
+    report['packages'] = _restore_packages(user, data)
     db.session.flush()
     return report
+
+
+def _restore_packages(user, data: dict) -> int:
+    """Card packages (S12c) whose name the user does not have yet. Cards by oracle id, else by name."""
+    from app.models import CardPackage, CardPackageLine
+    from app.services.sharing_service import PACKAGE_LINES_MAX, _card_by_name
+    have = {n.lower() for n in db.session.scalars(sa.select(CardPackage.name).where(CardPackage.user_id == user.id))}
+    created = 0
+    for p in _list(data.get('packages')):
+        if not isinstance(p, dict) or not _str(p.get('name')).strip() or _str(p.get('name')).lower() in have:
+            continue
+        have.add(_str(p.get('name')).lower())
+        package = CardPackage(user_id=user.id, name=_str(p.get('name'), 100), description=_str(p.get('description')) or None,
+                              format=_str(p.get('format')) if _str(p.get('format')) in DECK_FORMATS else None,
+                              public=bool(p.get('public')))
+        seen = set()
+        for ln in _list(p.get('lines'))[:PACKAGE_LINES_MAX]:
+            if not isinstance(ln, dict):
+                continue
+            oracle = _str(ln.get('oracle_id'))
+            if not oracle or db.session.scalar(sa.select(Card.id).where(Card.oracle_id == oracle).limit(1)) is None:
+                card = _card_by_name(_str(ln.get('name')))
+                oracle = card.oracle_id if card is not None else ''
+            if not oracle or oracle in seen:
+                continue
+            seen.add(oracle)
+            package.lines.append(CardPackageLine(oracle_id=oracle, name=_str(ln.get('name')) or '_',
+                                                 count=_int(ln.get('count'), 1, 1, 99),
+                                                 category=_str(ln.get('category'), 60) or None))
+        db.session.add(package)
+        created += 1
+    return created

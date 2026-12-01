@@ -158,7 +158,7 @@ def load_my_decks(player_id: int) -> dict:
     for d in decks:
         if d.folder_id:
             direct_counts[d.folder_id] = direct_counts.get(d.folder_id, 0) + 1
-    folder_rows = [{'id': f.id, 'name': f.name, 'parent_id': f.parent_id,
+    folder_rows = [{'id': f.id, 'name': f.name, 'parent_id': f.parent_id, 'shared': bool(f.shared),
                     'deck_count': direct_counts.get(f.id, 0), 'path': paths[f.id]} for f in folders]
 
     identities = sorted({d.color_identity for d in decks if d.color_identity},

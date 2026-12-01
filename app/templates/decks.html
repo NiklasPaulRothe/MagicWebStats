@@ -24,6 +24,15 @@
         <p class="mds-crumbs">{% if owner %}{{ _('Yours') }} /{% else %}{{ _('Players') }} / {{ spieler.name }} /{% endif %}</p>
         <h1 class="dash-title">{% if owner %}{{ _('My Deck Stats') }}{% else %}{{ _("%(name)s's Deck Stats", name=spieler.name) }}{% endif %}</h1>
         <p class="dash-sub" id="mds-summary" aria-live="polite">{{ _('Loading&#8230;') }}</p>
+        {% if shared_folders or collection_link %}
+        <p class="dash-sub" id="mds-shared">
+            {% if shared_folders %}{{ _('Shared folders:') }}
+                {% for f in shared_folders %}<a href="{{ url_for('decks.shared_folder', folder_id=f.id) }}">{{ f.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+            {% endif %}
+            {% if shared_folders and collection_link %}&middot;{% endif %}
+            {% if collection_link %}<a href="{{ url_for('collection.collection_of', player_id=spieler.id) }}" id="mds-collection-link">{{ _('Collection') }}</a>{% endif %}
+        </p>
+        {% endif %}
     </header>
 
     <div class="mds-controls">

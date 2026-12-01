@@ -40,6 +40,9 @@ class User(UserMixin, db.Model):
     bio: so.Mapped[Optional[str]] = so.mapped_column(sa.String(1000))
     # Comments on the user's decks up to this time count as read (S12b, migration 021).
     comments_seen_at: so.Mapped[Optional[datetime]] = so.mapped_column(sa.DateTime(timezone=True))
+    # Every logged-in user may see this user's collection (S12c, migration 022). Default: only the owner.
+    collection_visible: so.Mapped[bool] = so.mapped_column(
+        sa.Boolean, nullable=False, default=False, server_default=sa.false())
 
     def __repr__(self):
         return '<User {}>'.format(self.username)
@@ -1189,6 +1192,49 @@ class DeckComment(db.Model):
     deleted_at: so.Mapped[Optional[datetime]] = so.mapped_column(sa.DateTime(timezone=True))
 
 
+class CardPackage(db.Model):
+    """A named collection of cards a user can add to decks and share (S12c, migration 022)."""
+
+    __tablename__ = 'card_packages'
+    __table_args__ = {'schema': DB_SCHEMA}
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    user_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='CASCADE'), nullable=False, index=True)
+    name: so.Mapped[str] = so.mapped_column(sa.String(100), nullable=False)
+    description: so.Mapped[Optional[str]] = so.mapped_column(sa.Text)
+    format: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    public: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=False, server_default=sa.false())
+    created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now())
+    updated_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now(), onupdate=sa.func.now())
+
+    lines: so.Mapped[list['CardPackageLine']] = so.relationship(
+        back_populates='package', cascade='all, delete-orphan', passive_deletes=True,
+        order_by='CardPackageLine.id')
+
+
+class CardPackageLine(db.Model):
+    """One card of a package: the card (oracle id and name, no printing), a count and a category."""
+
+    __tablename__ = 'card_package_lines'
+    __table_args__ = (
+        sa.CheckConstraint('count > 0 AND count <= 99', name='ck_card_package_lines_count'),
+        {'schema': DB_SCHEMA},
+    )
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    package_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.card_packages.id', ondelete='CASCADE'), nullable=False, index=True)
+    oracle_id: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    name: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    count: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False, default=1)
+    category: so.Mapped[Optional[str]] = so.mapped_column(sa.String(60))
+
+    package: so.Mapped['CardPackage'] = so.relationship(back_populates='lines')
+
+
 class DeckFolder(db.Model):
     """An owner-defined folder for organizing decks, supporting nesting.
 
@@ -1213,6 +1259,9 @@ class DeckFolder(db.Model):
         sa.Integer,
         sa.ForeignKey(f'{DB_SCHEMA}.deck_folders.id', ondelete='CASCADE'),
     )
+    # Every logged-in user may open this folder read only (S12c, migration 022). Each folder has its own switch.
+    shared: so.Mapped[bool] = so.mapped_column(
+        sa.Boolean, nullable=False, default=False, server_default=sa.false())
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()
     )

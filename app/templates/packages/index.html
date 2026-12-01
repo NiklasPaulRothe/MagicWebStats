@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% macro package_table(rows, table_id, show_owner) %}
+<table class="collection-table" id="{{ table_id }}">
+    <thead><tr><th>{{ _('Package') }}</th>{% if show_owner %}<th>{{ _('Owner') }}</th>{% endif %}<th>{{ _('Format') }}</th><th>{{ _('Color identity') }}</th><th>{{ _('Cards') }}</th><th>{{ _('Description') }}</th></tr></thead>
+    <tbody>
+    {% for p in rows %}
+    <tr>
+        <td><a href="{{ url_for('packages.show', package_id=p.id) }}">{{ p.name }}</a>{% if not show_owner and p.public %} <small class="dv-muted">({{ _('public') }})</small>{% endif %}</td>
+        {% if show_owner %}<td>{{ p.owner or _('deleted user') }}</td>{% endif %}
+        <td>{{ p.format or '' }}</td>
+        <td>{% if p.identity %}{{ p.identity }}{% else %}{{ _('colorless') }}{% endif %}</td>
+        <td>{{ p.cards }}</td>
+        <td>{{ (p.description or '')|truncate(120) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Card packages') }}</h1>
+        <p>{{ _('A package is a named collection of cards, for example a mana base or a removal suite. Add it to a deck in one step. A public package can be copied and used by every logged-in user.') }}</p>
+    </header>
+
+    <section id="packages-new">
+        <h2>{{ _('New package') }}</h2>
+        <form method="post" action="{{ url_for('packages.create') }}" class="cf-bar cf-plain">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="name" maxlength="100" required placeholder="{{ _('Name') }}" aria-label="{{ _('Name') }}">
+            <select name="format" aria-label="{{ _('Format') }}">
+                <option value="">{{ _('any format') }}</option>
+                {% for f in formats %}<option value="{{ f }}">{{ f }}</option>{% endfor %}
+            </select>
+            <label class="cf-check"><input type="checkbox" name="public" value="1"> {{ _('public') }}</label>
+            <button type="submit" class="btn">{{ _('Create') }}</button>
+        </form>
+    </section>
+
+    <section>
+        <h2>{{ _('My packages') }}</h2>
+        {% if own %}{{ package_table(own, 'packages-own', false) }}{% else %}<p class="collection-empty" id="packages-own-empty">{{ _('You have no packages yet.') }}</p>{% endif %}
+    </section>
+
+    <section>
+        <h2>{{ _('Public packages of other users') }}</h2>
+        {% if public %}{{ package_table(public, 'packages-public', true) }}{% else %}<p class="collection-empty" id="packages-public-empty">{{ _('No public packages yet.') }}</p>{% endif %}
+    </section>
+</main>
+{% endblock %}

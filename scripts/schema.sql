@@ -911,6 +911,34 @@ ALTER TABLE magic_stats_owner.users ADD COLUMN IF NOT EXISTS comments_seen_at TI
 ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS primer TEXT;
 
 -- ---------------------------------------------------------------------------
+-- 11m. sharing: shared folders, collection visibility, card packages (spec S12c; migration deckbuilder/022)
+-- ---------------------------------------------------------------------------
+-- Shared and public mean visible to every logged-in user. A package names cards, not printings.
+ALTER TABLE magic_stats_owner.deck_folders ADD COLUMN IF NOT EXISTS shared BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE magic_stats_owner.users ADD COLUMN IF NOT EXISTS collection_visible BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS magic_stats_owner.card_packages (
+    id          SERIAL PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES magic_stats_owner.users(id) ON DELETE CASCADE,
+    name        VARCHAR(100) NOT NULL,
+    description TEXT,
+    format      TEXT,
+    public      BOOLEAN NOT NULL DEFAULT false,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_card_packages_user ON magic_stats_owner.card_packages (user_id);
+CREATE INDEX IF NOT EXISTS ix_card_packages_public ON magic_stats_owner.card_packages (public);
+CREATE TABLE IF NOT EXISTS magic_stats_owner.card_package_lines (
+    id         SERIAL PRIMARY KEY,
+    package_id INTEGER NOT NULL REFERENCES magic_stats_owner.card_packages(id) ON DELETE CASCADE,
+    oracle_id  TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    count      INTEGER NOT NULL DEFAULT 1 CHECK (count > 0 AND count <= 99),
+    category   VARCHAR(60)
+);
+CREATE INDEX IF NOT EXISTS ix_card_package_lines_package ON magic_stats_owner.card_package_lines (package_id);
+
+-- ---------------------------------------------------------------------------
 -- 12. audit_log
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.audit_log (

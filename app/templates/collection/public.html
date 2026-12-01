@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% set sort_labels = {'name': _('Name'), 'price': _('Price'), 'set': _('Set (release)'), 'type': _('Type'), 'count': _('Count'), 'added': _('Date added')} %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Collection of %(name)s', name=player.name) }}</h1>
+        <p class="collection-sub" id="public-collection-totals">
+            {{ ngettext('%(num)s card', '%(num)s cards', whole.cards) }}
+            {% if whole.value is not none %}&middot; <span class="collection-total-value">{{ '%.2f'|format(whole.value) }} &euro;</span> {{ _('total') }}{% endif %}
+        </p>
+        {% if admin_view %}<p class="dd-badge" id="collection-admin-badge">{{ _('This collection is private. You see it because you are an admin.') }}</p>{% endif %}
+        <p><a href="{{ url_for('main.user', identifier=player.id) }}">{{ _('Decks of %(name)s', name=player.name) }}</a>
+           &middot; <a href="{{ url_for('collection.collection_of', player_id=player.id, sets=1) }}">{{ _('Set completion') }}</a></p>
+    </header>
+
+    <form method="get" action="{{ url_for('collection.collection_of', player_id=player.id) }}" class="collection-filters" id="public-collection-filters">
+        <div class="cf-bar">
+            <label class="cf-field">{{ _('Name') }} <input type="search" name="name" value="{{ filters.get('name', '') }}" maxlength="100" class="cf-name"></label>
+            <label class="cf-field">{{ _('Type') }} <input type="text" name="type" value="{{ filters.get('type', '') }}" maxlength="100"></label>
+            <label class="cf-field">{{ _('Set') }} <input type="text" name="set" value="{{ filters.get('set', '') }}" maxlength="100"></label>
+            <label class="cf-field">{{ _('Sort by') }}
+                <select name="sort">{% for s in sorts %}<option value="{{ s }}"{% if options.sort == s %} selected{% endif %}>{{ sort_labels.get(s, s) }}</option>{% endfor %}</select>
+                <select name="dir" aria-label="{{ _('Direction') }}"><option value="asc"{% if options.dir == 'asc' %} selected{% endif %}>&#9650;</option><option value="desc"{% if options.dir == 'desc' %} selected{% endif %}>&#9660;</option></select>
+            </label>
+            <label class="cf-field">{{ _('View') }}
+                <select name="view"><option value="grid"{% if options.view == 'grid' %} selected{% endif %}>{{ _('Pictures') }}</option><option value="table"{% if options.view == 'table' %} selected{% endif %}>{{ _('Table') }}</option></select>
+            </label>
+            <label class="cf-field cf-check"><input type="checkbox" name="group" value="1"{% if options.group %} checked{% endif %}> {{ _('One row per card') }}</label>
+            <label class="cf-field">{{ _('Show') }}
+                <select name="per">{% for n in page_sizes %}<option value="{{ n }}"{% if options.per == n %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+            </label>
+            <button type="submit" class="btn">{{ _('Apply') }}</button>
+            <a href="{{ url_for('collection.collection_of', player_id=player.id) }}">{{ _('Clear filters') }}</a>
+        </div>
+    </form>
+
+    {% if sets is not none %}
+    <section id="public-sets">
+        <h2>{{ _('Set completion') }}</h2>
+        <table class="collection-table">
+            <thead><tr><th>{{ _('Set') }}</th><th>{{ _('Owned') }}</th><th>{{ _('Cards') }}</th><th>{{ _('Share') }}</th></tr></thead>
+            <tbody>{% for s in sets %}<tr><td>{{ s.name }}</td><td>{{ s.owned }}</td><td>{{ s.total }}</td><td>{{ s.percent }}%</td></tr>{% endfor %}</tbody>
+        </table>
+    </section>
+    {% endif %}
+
+    <p class="collection-matches">
+        {{ ngettext('%(num)s entry', '%(num)s entries', data.entries) }} &middot;
+        {{ ngettext('%(num)s card', '%(num)s cards', data.cards) }}
+        {% if data.value is not none %}&middot; {{ '%.2f'|format(data.value) }} &euro;{% endif %}
+    </p>
+
+    {% macro pager(label) %}
+    <nav class="collection-pager" aria-label="{{ label }}">
+        {% if prev_url %}<a class="collection-pager-btn" href="{{ prev_url }}" rel="prev">{{ _('&lsaquo; Previous') }}</a>{% endif %}
+        <span class="collection-pager-status">{{ _('page %(page)s of %(pages)s', page=data.page, pages=data.pages) }}</span>
+        {% if next_url %}<a class="collection-pager-btn" href="{{ next_url }}" rel="next">{{ _('Next &rsaquo;') }}</a>{% endif %}
+    </nav>
+    {% endmacro %}
+
+    {% if not data.rows %}
+    <p class="collection-empty">{{ _('No cards match your filters.') }}</p>
+    {% else %}
+    {{ pager(_('Collection pages (top)')) }}
+    {% if data.group %}
+    <table class="collection-table" id="public-collection">
+        <thead><tr><th>{{ _('Card') }}</th><th>{{ _('Type') }}</th><th>{{ _('Printings') }}</th><th>{{ _('Count') }}</th><th>{{ _('Value') }}</th></tr></thead>
+        <tbody>
+        {% for row in data.rows %}
+        <tr><td>{{ row.name }}</td><td>{{ row.type_line or '' }}</td><td>{{ row.printings }}</td><td>{{ row.count }}</td>
+            <td>{% if row.value is not none %}{{ '%.2f'|format(row.value) }} &euro;{% else %}&mdash;{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% elif options.view == 'table' %}
+    <table class="collection-table" id="public-collection">
+        <thead><tr><th>{{ _('Card') }}</th><th>{{ _('Set') }}</th><th>#</th><th>{{ _('Finish') }}</th><th>{{ _('Condition') }}</th><th>{{ _('Language') }}</th><th>{{ _('Count') }}</th><th>{{ _('Price') }}</th><th>{{ _('Value') }}</th></tr></thead>
+        <tbody>
+        {% for card in data.rows %}
+        <tr>
+            <td>{{ card.name }}</td><td>{{ card.set_name or card.set_code or '' }}</td><td>{{ card.collector_number or '' }}</td>
+            <td>{{ card.finish }}</td><td>{{ card.condition }}</td><td>{{ card.language }}</td><td>{{ card.count }}</td>
+            <td>{% if card.price is not none %}{{ '%.2f'|format(card.price) }} &euro;{% else %}&mdash;{% endif %}</td>
+            <td>{% if card.line is not none %}{{ '%.2f'|format(card.line) }} &euro;{% else %}&mdash;{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <ul class="collection-grid" role="list" id="public-collection">
+        {% for card in data.rows %}
+        <li class="collection-card">
+            <div class="collection-card-art">
+                {% if card.image %}<img class="collection-card-img" src="{{ card.image }}" alt="{{ card.name }}" loading="lazy">
+                {% else %}<div class="collection-card-img collection-card-placeholder"><span>{{ card.name }}</span></div>{% endif %}
+                {% if card.count > 1 %}<span class="collection-card-qty" aria-hidden="true">{{ card.count }}</span>{% endif %}
+            </div>
+            <div class="collection-card-info">
+                <span class="collection-card-name">{{ card.name }}</span>
+                <span class="collection-card-set">{{ card.set_name or card.set_code or '' }}{% if card.collector_number %} &middot; #{{ card.collector_number }}{% endif %}</span>
+                <span class="collection-card-footer">
+                    <span class="collection-card-count">x{{ card.count }}</span>
+                    <span class="collection-card-price">{% if card.price is not none %}{{ '%.2f'|format(card.price) }} &euro;{% else %}&mdash;{% endif %}</span>
+                </span>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    {{ pager(_('Collection pages (bottom)')) }}
+    {% endif %}
+</main>
+{% endblock %}

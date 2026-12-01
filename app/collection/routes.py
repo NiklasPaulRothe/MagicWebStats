@@ -82,6 +82,59 @@ def collection():
     )
 
 
+# --- Collection visibility (spec S12c). Private by default; when visible, every logged-in user sees a read-only
+# page without locations, notes and prices paid. ---
+
+@bp.route('/collection/visibility', methods=['POST'])
+@login_required
+def collection_visibility():
+    from app.services.sharing_service import set_collection_visible
+    _own_player()
+    visible = request.form.get('visible') == '1'
+    set_collection_visible(current_user, visible)
+    write_audit_log('collection_visibility', 'User', current_user.id,
+                    f'Collection visible to others: {"yes" if visible else "no"}')
+    db.session.commit()
+    flash(_('Every logged-in user can now see your collection.') if visible
+          else _('Only you can see your collection now.'), 'success')
+    return redirect(url_for('collection.collection'))
+
+
+@bp.route('/collection/of/<int:player_id>', methods=['GET'])
+@login_required
+def collection_of(player_id):
+    """Another player's collection, read only (404 unless they made it visible; admins see every one)."""
+    from urllib.parse import urlencode
+    from app.services import collection_browse_service as browse_service
+    from app.services.sharing_service import may_see_collection, user_of_player
+    player = db.session.get(models.Player, player_id)
+    owner = user_of_player(player_id) if player is not None else None
+    if player is None or not may_see_collection(owner, current_user):
+        abort(404)
+    raw = browse_service.request_values(request.args)
+    raw.pop('location', None)                     # locations stay private
+    raw.pop('tag', None)
+    filters = browse_service.clean_filters(raw)
+    options = browse_service.clean_options(raw)
+    if options.get('sort') == 'location':
+        options['sort'] = 'name'
+    data = browse_service.browse(player_id, filters, options)
+
+    def page_url(number):
+        values = [(k, v) for k in request.args.keys() if k != 'page' for v in request.args.getlist(k)]
+        return url_for('collection.collection_of', player_id=player_id) + '?' + urlencode(values + [('page', number)])
+
+    return render_template(
+        'collection/public.html', player=player, data=data, filters=filters, options=options,
+        whole=browse_service.collection_totals(player_id),
+        sets=browse_service.set_completion(player_id) if request.args.get('sets') == '1' else None,
+        prev_url=page_url(data['page'] - 1) if data['page'] > 1 else None,
+        next_url=page_url(data['page'] + 1) if data['page'] < data['pages'] else None,
+        rarities=browse_service.RARITIES, page_sizes=browse_service.PAGE_SIZES,
+        sorts=[s for s in browse_service.SORTS if s not in ('location', 'availability')],
+        admin_view=owner is not None and owner.id != current_user.id and not owner.collection_visible)
+
+
 # --- Saved views and set completion (spec S10a). Every route is login-protected and works on the
 # current user's own data only. ---
 

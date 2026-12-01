@@ -69,6 +69,9 @@ def create_app(config_class=Config):
     from app.backup import bp as backup_bp
     app.register_blueprint(backup_bp)
 
+    from app.packages import bp as packages_bp
+    app.register_blueprint(packages_bp)
+
     # Expose role-capability helpers to all templates so the sidebar can gate
     # the MANAGE (maintainer+) and ADMIN (admin-only) groups without each view
     # passing flags in. See app/auth for the role hierarchy.

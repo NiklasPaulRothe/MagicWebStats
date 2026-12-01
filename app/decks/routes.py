@@ -1811,6 +1811,36 @@ def delete_folder(folder_id):
     return jsonify({'ok': True, 'parent_id': parent_id, 'decks': moved_decks, 'folders': moved_subs})
 
 
+@bp.route('/folders/<int:folder_id>/shared', methods=['POST'], strict_slashes=False)
+@login_required
+def share_folder(folder_id):
+    """Share a folder with every logged-in user, or stop sharing it (S12c). JSON body: {shared: bool}."""
+    from app.services.sharing_service import set_folder_shared
+    folder, error = _owned_folder_or_error(folder_id)
+    if error:
+        return error
+    shared = (request.get_json(silent=True) or {}).get('shared')
+    if not isinstance(shared, bool):
+        return jsonify({'ok': False, 'message': _('Invalid value.')}), 400
+    set_folder_shared(folder, current_user, shared)
+    write_audit_log('folder_share' if shared else 'folder_unshare', 'DeckFolder', folder.id,
+                    f'{"Shared" if shared else "Stopped sharing"} folder {folder.name}')
+    db.session.commit()
+    return jsonify({'ok': True, 'shared': folder.shared})
+
+
+@bp.route('/folders/<int:folder_id>', methods=['GET'], strict_slashes=False)
+@login_required
+def shared_folder(folder_id):
+    """A shared folder, read only: its site-wide decks and its shared sub-folders (S12c). 404 when not shared."""
+    from app.services.sharing_service import NotVisible, folder_view
+    try:
+        view = folder_view(folder_id, current_user)
+    except NotVisible:
+        abort(404)
+    return render_template('decks/shared_folder.html', **view)
+
+
 @bp.route('/<int:deck_id>/tags', methods=['GET'], strict_slashes=False)
 @login_required
 def deck_tag_list(deck_id):
@@ -2107,7 +2137,14 @@ def deck_cards_edit(deck_id):
     return render_template('decks/cards_edit.html', deck=deck, lines=lines, rules=rules, boards=list_boards(deck.id),
                            linked=is_linked(deck), categories=all_categories,
                            card_tags=available_tags(deck, current_user), search=search,
-                           last_board=session.get(f'search_board_{deck.id}'))
+                           last_board=session.get(f'search_board_{deck.id}'),
+                           packages=_packages_for(current_user))
+
+
+def _packages_for(user):
+    """The user's packages and the public ones of others, for "Add a card package" (S12c)."""
+    from app.services.sharing_service import own_packages, public_packages
+    return own_packages(user) + public_packages(user)
 
 
 @bp.route('/<int:deck_id>/cards', methods=['POST'], strict_slashes=False)

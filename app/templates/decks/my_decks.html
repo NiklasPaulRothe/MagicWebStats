@@ -130,11 +130,11 @@
 
             {% for folder in folder_cards %}
             <li class="folder-card folder-item" data-folder-id="{{ folder.id }}" data-folder-name="{{ folder.name }}"
-                draggable="true">
+                data-shared="{{ '1' if folder.shared else '' }}" draggable="true">
                 <a class="folder-card-link md-tile" href="{{ url_for('decks.my_decks', folder_id=folder.id) }}">
                     <span class="folder-icon" aria-hidden="true">📁</span>
                     <span class="folder-card-titles">
-                        <span class="folder-card-name">{{ folder.name }}</span>
+                        <span class="folder-card-name">{{ folder.name }}{% if folder.shared %} <span class="md-shared-mark" title="{{ _('Shared with every logged-in user') }}">({{ _('shared') }})</span>{% endif %}</span>
                         <span class="folder-card-count" data-count="{{ folder.deck_count }}">{{ ngettext('%(num)s deck', '%(num)s decks', folder.deck_count) }}</span>
                     </span>
                 </a>
@@ -253,6 +253,9 @@
         <button type="button" class="item-menu-item" role="menuitem" data-action="unpin" data-for="deck">{{ _('Unpin') }}</button>
         <button type="button" class="item-menu-item" role="menuitem" data-action="tags" data-for="deck">{{ _('Edit tags') }}</button>
         <button type="button" class="item-menu-item" role="menuitem" data-action="rename" data-for="folder">{{ _('Rename') }}</button>
+        <button type="button" class="item-menu-item" role="menuitem" data-action="share" data-for="folder">{{ _('Share with everyone') }}</button>
+        <button type="button" class="item-menu-item" role="menuitem" data-action="unshare" data-for="folder">{{ _('Stop sharing') }}</button>
+        <button type="button" class="item-menu-item" role="menuitem" data-action="view_shared" data-for="folder">{{ _('Open the shared view') }}</button>
         <button type="button" class="item-menu-item item-menu-danger" role="menuitem" data-action="delete" data-for="folder">{{ _('Delete') }}</button>
     </div>
     <div class="item-menu-panel" data-panel="move" hidden>

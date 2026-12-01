@@ -139,6 +139,13 @@
                             </a>
                         </li>
                         <li>
+                            <a class="nav-link {% if request.endpoint and request.endpoint.startswith('packages.') %}is-active{% endif %}"
+                               href="{{ url_for('packages.index') }}"
+                               {% if request.endpoint and request.endpoint.startswith('packages.') %}aria-current="page"{% endif %}>
+                                <span class="nav-link__text">{{ _('Card packages') }}</span>
+                            </a>
+                        </li>
+                        <li>
                             <a class="nav-link {% if request.endpoint == 'decks.my_deck_comments' %}is-active{% endif %}"
                                href="{{ url_for('decks.my_deck_comments') }}" id="nav-comments"
                                {% if request.endpoint == 'decks.my_deck_comments' %}aria-current="page"{% endif %}>

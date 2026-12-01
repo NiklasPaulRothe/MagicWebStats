@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/autocomplete.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ package.name }}</h1>
+        <p>
+            {% if not own %}{{ _('by %(owner)s', owner=summary.owner or _('deleted user')) }} &middot; {% endif %}
+            {{ ngettext('%(num)s card', '%(num)s cards', summary.cards) }}
+            &middot; {{ _('Color identity:') }} {% if summary.identity %}{{ summary.identity }}{% else %}{{ _('colorless') }}{% endif %}
+            {% if package.format %}&middot; {{ package.format }}{% endif %}
+            {% if own %}&middot; {% if package.public %}{{ _('public') }}{% else %}{{ _('only you') }}{% endif %}{% endif %}
+        </p>
+        <p><a href="{{ url_for('packages.index') }}">{{ _('← All packages') }}</a></p>
+        {% if package.description %}<p class="dd-comment__body" id="package-description">{{ package.description }}</p>{% endif %}
+    </header>
+
+    <table class="collection-table" id="package-lines">
+        <thead><tr><th>{{ _('Count') }}</th><th>{{ _('Card') }}</th><th>{{ _('Category') }}</th>{% if own %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+        {% for line in package.lines %}
+        <tr>
+            <td>
+                {% if own %}
+                <form method="post" action="{{ url_for('packages.set_count', package_id=package.id, line_id=line.id) }}" class="cf-plain">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="number" name="count" value="{{ line.count }}" min="1" max="99" style="width: 4em;" aria-label="{{ _('Count') }}">
+                    <button type="submit" class="btn">{{ _('Save') }}</button>
+                </form>
+                {% else %}{{ line.count }}{% endif %}
+            </td>
+            <td>{{ line.name }}</td>
+            <td>{{ line.category or '' }}</td>
+            {% if own %}
+            <td>
+                <form method="post" action="{{ url_for('packages.remove_line', package_id=package.id, line_id=line.id) }}" class="cf-plain">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn">{{ _('Remove') }}</button>
+                </form>
+            </td>
+            {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="4" id="package-empty">{{ _('This package has no cards yet.') }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    {% if decks and package.lines %}
+    <section id="package-to-deck">
+        <h2>{{ _('Add to one of my decks') }}</h2>
+        <form method="post" action="{{ url_for('packages.to_deck', package_id=package.id) }}" class="cf-bar cf-plain">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select name="deck_id" aria-label="{{ _('Deck') }}">{% for d in decks %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select>
+            <button type="submit" class="btn">{{ _('Add to the mainboard') }}</button>
+        </form>
+        <p class="dv-muted">{{ _('The printing of each card is chosen as for a new card: a copy you own first. A card already on the board adds to its count.') }}</p>
+    </section>
+    {% endif %}
+
+    {% if not own %}
+    <form method="post" action="{{ url_for('packages.copy', package_id=package.id) }}" class="cf-plain" id="package-copy">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn">{{ _('Copy to my packages') }}</button>
+    </form>
+    {% else %}
+    <section id="package-add">
+        <h2>{{ _('Add cards') }}</h2>
+        <form method="post" action="{{ url_for('packages.add_line', package_id=package.id) }}" class="cf-bar cf-plain">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="number" name="count" value="1" min="1" max="99" style="width: 4em;" aria-label="{{ _('Count') }}">
+            <input type="text" name="name" id="package-card-name" maxlength="255" required placeholder="{{ _('Card name') }}" aria-label="{{ _('Card name') }}">
+            <input type="text" name="category" maxlength="60" placeholder="{{ _('Category (optional)') }}" aria-label="{{ _('Category') }}">
+            <button type="submit" class="btn">{{ _('Add') }}</button>
+        </form>
+        <form method="post" action="{{ url_for('packages.add_list', package_id=package.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p><small>{{ _('Or paste a list, one card per line, for example "4 Lightning Bolt". A category in brackets, like "1 Sol Ring [Ramp]", is kept.') }}</small></p>
+            <textarea name="text" rows="6" style="width: 100%; max-width: 600px;" maxlength="204800" aria-label="{{ _('Card list') }}"></textarea>
+            <p><button type="submit" class="btn">{{ _('Add the list') }}</button></p>
+        </form>
+    </section>
+
+    <section id="package-settings">
+        <h2>{{ _('Settings') }}</h2>
+        <form method="post" action="{{ url_for('packages.edit', package_id=package.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p><label>{{ _('Name') }} <input type="text" name="name" value="{{ package.name }}" maxlength="100" required></label></p>
+            <p><label>{{ _('Format') }}
+                <select name="format"><option value="">{{ _('any format') }}</option>{% for f in formats %}<option value="{{ f }}"{% if package.format == f %} selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+            </label></p>
+            <p><label>{{ _('Description') }}<br><textarea name="description" rows="4" maxlength="2000" style="width: 100%; max-width: 600px;">{{ package.description or '' }}</textarea></label></p>
+            <p><label class="cf-check"><input type="checkbox" name="public" value="1"{% if package.public %} checked{% endif %}> {{ _('public: every logged-in user can see, copy and use this package') }}</label></p>
+            <button type="submit" class="btn">{{ _('Save') }}</button>
+        </form>
+        <form method="post" action="{{ url_for('packages.delete', package_id=package.id) }}" class="cf-plain"
+              onsubmit="return confirm({{ _('Delete this package? Decks it was added to keep their cards.')|tojson }});">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-danger" style="background-color: #dc3545; color: white; border-radius: 6px;">{{ _('Delete package') }}</button>
+        </form>
+    </section>
+    <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
+    <script>document.addEventListener('DOMContentLoaded', function () {
+        var input = document.getElementById('package-card-name');
+        if (input && typeof initAutocomplete === 'function') { initAutocomplete(input); }
+    });</script>
+    {% endif %}
+</main>
+{% endblock %}

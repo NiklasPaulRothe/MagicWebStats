@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Folder %(name)s', name=folder.name) }}</h1>
+        <p>{{ _('Decks of %(player)s', player=player.name if player else '') }}
+            {% if parent %}&middot; <a href="{{ url_for('decks.shared_folder', folder_id=parent.id) }}">{{ _('Up to %(name)s', name=parent.name) }}</a>{% endif %}
+            {% if owner %}&middot; <a href="{{ url_for('decks.my_decks', folder_id=folder.id) }}">{{ _('Open in My Decks') }}</a>{% endif %}</p>
+    </header>
+
+    {% if owner %}
+    <p class="da-warning" id="folder-owner-note">
+        {% if folder.shared %}{{ _('This folder is shared: every logged-in user can open this page. They do not see private decks, and only see sub-folders that are shared themselves.') }}
+        {% else %}{{ _('This folder is not shared. Only you see this page.') }}{% endif %}
+    </p>
+    {% endif %}
+
+    {% if subfolders %}
+    <h2>{{ _('Folders') }}</h2>
+    <ul id="shared-subfolders">
+        {% for f in subfolders %}
+        <li><a href="{{ url_for('decks.shared_folder', folder_id=f.id) }}">{{ f.name }}</a>{% if owner and not f.shared %} <small class="dv-muted">({{ _('not shared') }})</small>{% endif %}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
+    <h2>{{ _('Decks') }}</h2>
+    {% if decks %}
+    <table class="collection-table" id="shared-decks">
+        <thead><tr><th>{{ _('Deck') }}</th><th>{{ _('Commander') }}</th><th>{{ _('Color identity') }}</th><th>{{ _('Format') }}</th><th>{{ _('Last change') }}</th><th></th></tr></thead>
+        <tbody>
+        {% for d in decks %}
+        <tr>
+            <td><a href="{{ url_for('decks.deck_show', deck_id=d.id) }}">{{ d.name }}</a></td>
+            <td>{{ d.commander }}</td>
+            <td>{{ d.color_identity }}</td>
+            <td>{{ d.format }}</td>
+            <td>{% if d.last_change %}{{ d.last_change|date_de }}{% endif %}</td>
+            <td>
+                {% if d.archived %}<span class="dd-badge">{{ _('archived') }}</span>{% endif %}
+                {% if d.private %}<span class="dd-badge">{{ _('private: others do not see this deck') }}</span>{% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="collection-empty" id="shared-folder-empty">{{ _('No decks to show in this folder.') }}</p>
+    {% endif %}
+</main>
+{% endblock %}

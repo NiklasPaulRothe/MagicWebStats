@@ -35,6 +35,24 @@
     </section>
     {% endif %}
 
+    {% if not linked and packages %}
+    <details class="form-section" id="package-panel" style="margin-top: 20px;">
+        <summary class="section-header">{{ _('Add a card package') }}</summary>
+        <form method="post" action="{{ url_for('packages.to_deck_chosen') }}" id="package-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="deck_id" value="{{ deck.id }}">
+            <select name="package" aria-label="{{ _('Package') }}">
+                {% for p in packages %}<option value="{{ p.id }}">{{ p.name }} ({{ ngettext('%(num)s card', '%(num)s cards', p.cards) }}){% if p.user_id != current_user.id %} &middot; {{ p.owner }}{% endif %}</option>{% endfor %}
+            </select>
+            <select name="board_id" aria-label="{{ _('Board') }}">
+                {% for board in boards if board.kind != 'commander' %}<option value="{{ board.id }}"{% if board.kind == 'main' %} selected{% endif %}>{{ board.name }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn">{{ _('Add the package') }}</button>
+            <a href="{{ url_for('packages.index') }}">{{ _('Manage packages') }}</a>
+        </form>
+    </details>
+    {% endif %}
+
     {% if not linked %}
     <details class="form-section" id="import-panel" style="margin-top: 20px;">
         <summary class="section-header">{{ _('Import a list') }}</summary>

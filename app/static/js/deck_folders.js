@@ -717,10 +717,12 @@
         menuItem = btn.closest('.deck-card, .folder-item');
         var kind = btn.getAttribute('data-menu-kind');
         var pinned = !!menuItem.getAttribute('data-pinned');
+        var shared = !!menuItem.getAttribute('data-shared');
         actionsPanel.querySelectorAll('.item-menu-item').forEach(function (b) {
             var forKind = b.getAttribute('data-for');
             var action = b.getAttribute('data-action');
-            b.hidden = (forKind && forKind !== kind) || (action === 'pin' && pinned) || (action === 'unpin' && !pinned);
+            b.hidden = (forKind && forKind !== kind) || (action === 'pin' && pinned) || (action === 'unpin' && !pinned)
+                || (action === 'share' && shared) || ((action === 'unshare' || action === 'view_shared') && !shared);
         });
         btn.setAttribute('aria-expanded', 'true');
         menu.hidden = false;
@@ -763,6 +765,15 @@
             } else if (action === 'pin' || action === 'unpin') { setPinned(target, action === 'pin'); }
             else if (action === 'tags') { editTags(target); }
             else if (action === 'rename') { renameFolder(target); }
+            else if (action === 'share' || action === 'unshare') {
+                postJSON('/decks/folders/' + encodeURIComponent(target.getAttribute('data-folder-id')) + '/shared',
+                         { shared: action === 'share' })
+                    .then(function () { window.location.reload(); })
+                    .catch(function (err) { window.alert(err.message); });
+            }
+            else if (action === 'view_shared') {
+                window.location.href = '/decks/folders/' + encodeURIComponent(target.getAttribute('data-folder-id'));
+            }
             else if (action === 'delete') { deleteFolder(target); }
         });
 
