@@ -293,6 +293,7 @@ def build_game_history(
             "participant_data": participant_data,
             "is_win": is_win,
             "pilot": pilot_name,
+            "version": getattr(my_participant, "deck_version", None) if my_participant else None,
         })
 
     return sorted(rows, key=lambda r: r["datum"], reverse=True)

@@ -113,3 +113,62 @@ def test_resolve_deck_id_prefers_exact_display_match(app, game_setup):
         assert resolve_deck_id("Odric Voltron (Odric, Master Tactician)", "Marx") == 12
         with pytest.raises(ValueError):
             resolve_deck_id("Odric (Odric, Lunarch Marshal)", "Chakka")
+
+
+# --- S11b: the version of the deck that was played ------------------------------------------------------
+
+def _version_of(app, player_id):
+    with app.app_context():
+        _db.session.expire_all()
+        return _db.session.scalar(
+            _db.select(Participant.deck_version).where(
+                Participant.game_id == 1885, Participant.player_id == player_id))
+
+
+def _form_with_versions(decks, versions):
+    data = _form(decks)
+    for i, version in enumerate(versions):
+        if version is not None:
+            data[f"participants-{i}-deck_version"] = version
+    return data
+
+
+UNCHANGED = [(1, "Old Marx (Someone)"), (2, "Old Chakka (Someone Else)"), (3, "Host Deck (Host Cmdr)")]
+
+
+def test_edit_form_offers_the_deck_version(app, game_setup):
+    html = _client(app).get("/manage/games/1885/edit").get_data(as_text=True)
+    assert "participants-0-deck_version" in html and "not recorded" in html
+
+
+def test_edit_game_without_a_version_field_keeps_the_stored_version(app, game_setup):
+    with app.app_context():
+        _db.session.execute(_db.update(Participant).where(Participant.player_id == 1).values(deck_version="0.0.0"))
+        _db.session.commit()
+    resp = _client(app).post("/manage/games/1885/edit", data=_form(UNCHANGED))
+    assert resp.status_code == 302 and _version_of(app, 1) == "0.0.0"
+
+
+def test_a_maintainer_can_change_the_version_of_a_game_row(app, game_setup):
+    resp = _client(app).post("/manage/games/1885/edit", data=_form_with_versions(UNCHANGED, ["0.0.0", None, None]))
+    assert resp.status_code == 302 and _version_of(app, 1) == "0.0.0"
+    resp = _client(app).post("/manage/games/1885/edit", data=_form_with_versions(UNCHANGED, ["", None, None]))
+    assert resp.status_code == 302 and _version_of(app, 1) is None
+
+
+def test_a_version_that_does_not_exist_saves_nothing(app, game_setup):
+    resp = _client(app).post("/manage/games/1885/edit", data=_form_with_versions(UNCHANGED, ["5.5.5", None, None]),
+                             follow_redirects=True)
+    body = resp.data.decode("utf-8")
+    assert "Nothing was saved" in body and "Game updated successfully" not in body
+    assert _version_of(app, 1) is None
+
+
+def test_changing_the_deck_takes_the_version_of_the_new_deck(app, game_setup):
+    with app.app_context():
+        deck = _db.session.get(Deck, 11)
+        deck.version, deck.patch, deck.change = 2, 1, 0
+        _db.session.commit()
+    decks = [(1, "Odric (Odric, Lunarch Marshal)"), (2, "Old Chakka (Someone Else)"), (3, "Host Deck (Host Cmdr)")]
+    resp = _client(app).post("/manage/games/1885/edit", data=_form_with_versions(decks, ["0.0.0", None, None]))
+    assert resp.status_code == 302 and _version_of(app, 1) == "2.1.0"

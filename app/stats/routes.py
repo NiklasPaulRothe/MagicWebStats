@@ -13,7 +13,8 @@ import sqlalchemy as sa
 from app.stats.forms import PlayerAddForm, DeckAddForm, GameAddForm, GameEditForm, ParticipantEditSubForm
 from app.models import Player, Deck, Game, Participant, Card, User, AuditLog
 from app.services.audit import write_audit_log
-from app.services.game_service import resolve_player_id, resolve_deck_id
+from app.services.game_service import resolve_player_id, resolve_deck_id, played_version_of
+from app.services.deck_version_service import GameVersionError, check_game_version, version_choices
 from app.services.stats_service import get_players, get_active_decks, get_color_identities, get_color_identity_detail
 from app.i18n import _
 
@@ -223,6 +224,7 @@ def game_edit(game_id):
                     # Resolve the chosen deck. A failure aborts the whole save
                     # (caught below: rollback + error message) instead of
                     # silently keeping the old deck while reporting success.
+                    old_deck_id = participant.deck_id
                     try:
                         participant.deck_id = resolve_deck_id(pf.deck.data, deck_owner_name)
                     except ValueError as exc:
@@ -230,6 +232,14 @@ def game_edit(game_id):
                             f"Deck \u201c{pf.deck.data}\u201d of "
                             f"{deck_owner_name or 'unknown player'} not found."
                         ) from exc
+
+                    # Version played (S11b): a changed deck takes that deck's played version; the same
+                    # deck keeps its stored version unless the maintainer chose another one.
+                    if participant.deck_id != old_deck_id:
+                        participant.deck_version = played_version_of(participant.deck_id)
+                    elif pf.deck_version.data is not None:
+                        participant.deck_version = check_game_version(
+                            db.session.get(Deck, participant.deck_id), pf.deck_version.data)
 
                     # Update other participant fields
                     participant.seat = pf.seat.data
@@ -277,6 +287,9 @@ def game_edit(game_id):
             flash(_('Game updated successfully!'))
             return redirect(url_for('stats.game_hub'))
 
+        except GameVersionError as e:
+            db.session.rollback()
+            flash(_("%(error)s Nothing was saved.", error=e))
         except ValueError as e:
             db.session.rollback()
             logger.error("Validation error in game_edit: %s", e)
@@ -328,6 +341,7 @@ def game_edit(game_id):
             'player_name': player.name,
             'seat': participant.seat,
             'deck': f"{deck.name} ({deck.commander})",
+            'deck_version': participant.deck_version or '',
             'borrowed': is_borrowed,
             'lender': lender_name,
             'early_fast_mana': participant.early_sol_ring,
@@ -338,6 +352,7 @@ def game_edit(game_id):
 
         # Append entry to form.participants
         form.participants.append_entry(entry_data)
+        form.participants[-1].deck_version.choices = version_choices(deck, participant.deck_version)
 
         # Set deck choices for the newly added entry
         form.participants[-1].deck.choices = deck_choices

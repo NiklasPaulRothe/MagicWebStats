@@ -42,6 +42,18 @@ class ParticipantInput:
     removal_played: int | None = None
     targeted_by_removal: int | None = None
     protection_played: int | None = None
+    # Version of the deck that was played (S11b). Not set: a new row takes the deck's played version,
+    # an edited row keeps its stored version when the deck stays the same. Set: the value is used
+    # (None = not recorded).
+    deck_version: str | None = None
+    deck_version_set: bool = False
+
+
+def played_version_of(deck_id: int) -> str | None:
+    """The version a new game row of this deck records: the marked version, else the current one."""
+    from app.services.deck_version_service import played_label
+    deck = db.session.get(Deck, deck_id)
+    return played_label(deck) if deck is not None else None
 
 
 def resolve_player_id(name: str) -> int:
@@ -166,6 +178,7 @@ def create_game(
                 game_id=game.id,
                 player_id=p.player_id,
                 deck_id=p.deck_id,
+                deck_version=(p.deck_version or None) if p.deck_version_set else played_version_of(p.deck_id),
                 seat=p.seat,
                 early_sol_ring=p.early_sol_ring,
                 mulligans=p.mulligans,
@@ -226,7 +239,7 @@ def update_game(game: Game, **kwargs) -> None:
                 row.player_id: row
                 for row in db.session.execute(
                     sa.select(Participant.player_id, Participant.deck_id, Participant.commander,
-                              Participant.partner, Participant.color_identity)
+                              Participant.partner, Participant.color_identity, Participant.deck_version)
                     .where(Participant.game_id == game.id)
                 ).all()
             }
@@ -247,6 +260,8 @@ def update_game(game: Game, **kwargs) -> None:
                     commander=old.commander if keep else None,
                     partner=old.partner if keep else None,
                     color_identity=old.color_identity if keep else None,
+                    deck_version=((p.deck_version or None) if p.deck_version_set
+                                  else old.deck_version if keep else played_version_of(p.deck_id)),
                     seat=p.seat,
                     early_sol_ring=p.early_sol_ring,
                     mulligans=p.mulligans,

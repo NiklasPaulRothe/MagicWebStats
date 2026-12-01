@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_overview.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_analysis.css') }}">
+{% endblock %}
+
+{% macro chooser(key, title) %}
+<fieldset class="dc-side">
+    <legend>{{ title }}</legend>
+    <label>{{ _('Deck') }}
+        <select name="{{ key }}_deck" id="dc-{{ key }}-deck">
+            <option value="">{{ _('Choose a deck') }}</option>
+            {% for d in decks %}
+            <option value="{{ d.id }}"{% if deck_ids[key] == d.id %} selected{% endif %}>{{ d.name }} ({{ d.commander }}), {{ d.owner }}{% if not d.active %} [{{ _('archived') }}]{% endif %}</option>
+            {% endfor %}
+        </select>
+    </label>
+    {% if version_options.get(key) is not none %}
+    <label>{{ _('Version') }}
+        <select name="{{ key }}_version" id="dc-{{ key }}-version">
+            <option value=""{% if not labels[key] %} selected{% endif %}>{{ _('the deck as it is now') }}</option>
+            {% for v in version_options[key] %}
+            <option value="{{ v.label }}"{% if labels[key] == v.label %} selected{% endif %}>{{ v.label }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    {% endif %}
+</fieldset>
+{% endmacro %}
+
+{% macro card_list(items, kind) %}
+<ul class="dc-list">
+    {% for c in items %}
+    <li>
+        {% if kind == 'changed' %}{{ c.name }}: {{ c.a }} &rarr; {{ c.b }}{% else %}{{ c.count }}&times; {{ c.name }}{% endif %}
+        <small class="dv-muted">({{ c.board }})</small>
+    </li>
+    {% endfor %}
+</ul>
+{% endmacro %}
+
+{% block content %}
+<main class="deck-analysis" id="main-content">
+    <header class="da-header">
+        <h1>{{ _('Compare decks and versions') }}</h1>
+        <p class="dv-muted">{{ _('Choose two decks, or the same deck twice, and press Compare. Then choose a version on either side to compare versions.') }}</p>
+    </header>
+
+    <form method="get" action="{{ url_for('decks.deck_compare') }}" class="dc-form" id="dc-form">
+        {{ chooser('a', _('Side A')) }}
+        {{ chooser('b', _('Side B')) }}
+        <button type="submit" class="btn">{{ _('Compare') }}</button>
+    </form>
+
+    {% if error %}
+    <p class="da-warning" id="dc-error">{{ error }}</p>
+    {% endif %}
+
+    {% if result %}
+    <section class="da-section" id="dc-result">
+        <h2>{{ _('Result') }}</h2>
+        <table class="da-table">
+            <thead><tr><th></th><th>{{ _('Side A') }}</th><th>{{ _('Side B') }}</th><th>{{ _('Difference (B minus A)') }}</th></tr></thead>
+            <tbody>
+                <tr><td></td><td>{{ sides.a.title }}</td><td>{{ sides.b.title }}</td><td></td></tr>
+                <tr><td>{{ _('Cards') }}</td><td>{{ result.cards_a }}</td><td>{{ result.cards_b }}</td><td>{{ result.cards_b - result.cards_a }}</td></tr>
+                <tr id="dc-price"><td>{{ _('Price today') }}</td><td>{{ result.price_a|eur }}</td><td>{{ result.price_b|eur }}</td><td>{{ result.price_diff|eur }}</td></tr>
+                <tr><td>{{ _('Lines without a price') }}</td><td>{{ result.missing_a }}</td><td>{{ result.missing_b }}</td><td></td></tr>
+            </tbody>
+        </table>
+        <p class="dv-muted">{{ _('Cards and prices count the main, commander and companion boards, at today\'s prices of the stored printings.') }}</p>
+
+        {% if not (result.only_a or result.only_b or result.changed) %}
+        <p id="dc-identical">{{ _('The two lists are identical.') }}</p>
+        {% endif %}
+
+        {% if result.only_a %}
+        <h3>{{ _('Only in side A') }} ({{ result.only_a|length }})</h3>
+        {{ card_list(result.only_a, 'a') }}
+        {% endif %}
+        {% if result.only_b %}
+        <h3>{{ _('Only in side B') }} ({{ result.only_b|length }})</h3>
+        {{ card_list(result.only_b, 'b') }}
+        {% endif %}
+        {% if result.changed %}
+        <h3>{{ _('Different number of copies') }} ({{ result.changed|length }})</h3>
+        {{ card_list(result.changed, 'changed') }}
+        {% endif %}
+        {% if result.both %}
+        <details>
+            <summary>{{ _('In both lists') }} ({{ result.both|length }})</summary>
+            {{ card_list(result.both, 'both') }}
+        </details>
+        {% endif %}
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

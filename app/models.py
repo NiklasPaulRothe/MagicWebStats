@@ -157,6 +157,8 @@ class Deck(db.Model):
     format: so.Mapped[str] = so.mapped_column(
         sa.String, nullable=False, default=DECK_FORMAT_COMMANDER, server_default=DECK_FORMAT_COMMANDER)
     notes: so.Mapped[Optional[str]] = so.mapped_column(sa.Text)
+    # The version (text V.P.C) marked as "currently played" (S11b, migration 019); NULL = the current version.
+    played_version: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
     # Optional budget in EUR (S11a, migration 018); NULL = none. A warning only, never a block.
     budget_eur: so.Mapped[Optional[float]] = so.mapped_column(sa.Numeric(10, 2))
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
@@ -258,6 +260,8 @@ class Participant(db.Model):
     commander: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
     partner: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
     color_identity: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    # The version (text V.P.C) of the deck that was played (S11b, migration 019); NULL = not recorded.
+    deck_version: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()
     )

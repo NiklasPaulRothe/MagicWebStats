@@ -149,6 +149,9 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.decks (
 -- Deckbuilder (migration deckbuilder/004) for an already-built database.
 ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false;
 
+-- The version of the deck marked as "currently played" (S11b; migration deckbuilder/019); NULL = the current one.
+ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS played_version TEXT;
+
 -- Optional deck budget in EUR (S11a; migration deckbuilder/018).
 ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS budget_eur NUMERIC(10, 2);
 DO $$
@@ -242,6 +245,10 @@ CREATE INDEX IF NOT EXISTS idx_participants_deck_id ON magic_stats_owner.partici
 CREATE INDEX IF NOT EXISTS idx_participants_color_identity ON magic_stats_owner.participants (color_identity);
 -- For an already-built database the columns are added and filled by
 -- scripts/migrations/deckbuilder/006_participant_snapshots.sql.
+
+-- The version (V.P.C) of the deck that was played; NULL = not recorded
+-- (S11b; migration deckbuilder/019).
+ALTER TABLE magic_stats_owner.participants ADD COLUMN IF NOT EXISTS deck_version TEXT;
 
 -- Deferred constraint trigger: a participant's seat can never exceed the
 -- number of players already recorded for that game. Must be deferred to

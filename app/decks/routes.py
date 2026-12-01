@@ -19,6 +19,7 @@ from app.services.deck_edit_service import (
     game_count, set_budget, update_details,
 )
 from app.services.deck_history import record_event, version_changes
+from app.services.deck_version_service import results_per_version
 from app.services.deck_service import (
     version_change, version_patch, version_rework,
     archive_deck, dearchive_deck, update_decklist,
@@ -463,6 +464,8 @@ def version_history(deck_id):
             sa.select(models.User).where(models.User.id.in_([i for i in user_ids if i])))
     } if user_ids - {None} else {}
 
+    from app.services.deck_version_service import current_label, list_versions, played_label
+    versions = list_versions(deck)
     return render_template(
         'decks/version_history.html',
         deck_id=deck.id,
@@ -471,7 +474,70 @@ def version_history(deck_id):
         changes=version_changes(history),
         events=events,
         user_names=user_names,
+        versions=versions,
+        versions_by_label={v.label: v for v in versions},
+        current_version=current_label(deck),
+        played_version=played_label(deck),
+        played_marked=deck.played_version is not None,
+        is_owner=can_edit(deck, current_user),
     )
+
+
+@bp.route('/<int:deck_id>/played-version', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_played_version(deck_id):
+    """Mark a version as currently played, or clear the mark (spec S11b). Owner only."""
+    from app.services.deck_version_service import set_played_version
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    label = (request.form.get('version') or '').strip()
+    try:
+        changed = set_played_version(deck, current_user, label or None)
+        if changed:
+            write_audit_log('deck_played_version', 'Deck', deck.id,
+                            f'Played version of {deck.name}: {label or "current"}')
+        db.session.commit()
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+    else:
+        if changed:
+            flash(_('Version %(version)s is marked as currently played.', version=label) if label
+                  else _('The mark is cleared. New games use the current version.'))
+    return redirect(url_for('decks.version_history', deck_id=deck.id))
+
+
+@bp.route('/compare', methods=['GET'], strict_slashes=False)
+@login_required
+def deck_compare():
+    """Compare two card lists: two versions of a deck, a version with the deck now, or two decks (S11b)."""
+    from app.services import deck_version_service as svc
+    args = request.args
+    sides, deck_ids, labels = {}, {}, {}
+    for key in ('a', 'b'):
+        deck_ids[key] = args.get(f'{key}_deck', type=int)
+        labels[key] = (args.get(f'{key}_version') or '').strip()
+    error, result = None, None
+    if deck_ids['a'] and deck_ids['b']:
+        try:
+            for key in ('a', 'b'):
+                sides[key] = svc.resolve_side(deck_ids[key], labels[key], current_user)
+        except svc.CompareForbidden:
+            abort(403)
+        except svc.CompareError as exc:
+            error = str(exc)
+        else:
+            result = svc.compare_lists(sides['a'].lines, sides['b'].lines)
+    # Versions of each chosen deck, for the second step of the choosers.
+    version_options = {}
+    for key in ('a', 'b'):
+        deck = db.session.get(Deck, deck_ids[key]) if deck_ids[key] else None
+        if deck is not None and can_view_cards(deck, current_user):
+            version_options[key] = [v for v in svc.list_versions(deck) if v.has_cards]
+    return render_template(
+        'decks/compare.html', decks=svc.chooser_decks(current_user), deck_ids=deck_ids, labels=labels,
+        version_options=version_options, sides=sides, result=result, error=error)
 
 @bp.route('/<int:deck_id>', methods=['GET'], strict_slashes=False)
 @login_required
@@ -640,6 +706,8 @@ def deck_show(deck_id):
         cards_visible=cards_visible,
         private_badge=(deck.visibility == models.VISIBILITY_PRIVATE and cards_visible and not is_owner),
         deck_version=f"{deck.version}.{deck.patch}.{deck.change}",
+        played_version=deck.played_version,
+        version_results=results_per_version(participants, games) if participants else [],
         owner_name=deck.player_rel.name if deck.player_rel else "",
         color_identity=deck.color_identity,
         updated_on=format_date(deck.last_change) if deck.last_change else None,

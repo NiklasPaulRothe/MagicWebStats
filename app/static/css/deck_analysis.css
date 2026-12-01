@@ -16,4 +16,8 @@
 .da-facts { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; }
 .da-facts dt { font-weight: bold; }
 .da-facts dd { margin: 0; }
+.dc-form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }
+.dc-side { display: flex; flex-direction: column; gap: .4rem; min-width: 18rem; }
+.dc-side select { max-width: 24rem; }
+.dc-list { columns: 2; margin: .3rem 0 1rem; }
 .da-warning { padding: .5rem .8rem; border: 1px solid #d9a441; border-radius: 4px; background: rgba(217, 164, 65, .15); }

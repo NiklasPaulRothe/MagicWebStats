@@ -33,6 +33,11 @@
                                     {{ pf.deck(style="display:none") }}
                                 </div>
                             </div>
+                            <div class="form-field">
+                                {{ pf.deck_version.label }}
+                                {{ pf.deck_version() }}
+                                <span class="field-hint">{{ _('If you change the deck, the version of the new deck is used.') }}</span>
+                            </div>
                             <div class="borrowed-row">
                                 <div class="form-field">
                                     {{ pf.borrowed.label }}
