@@ -546,6 +546,12 @@ body.modal-open {
     letter-spacing: 0.04em;
 }
 
+/* The reason a printing could not be changed, across the whole grid. */
+.card-printing-list .card-printing-error {
+    grid-column: 1 / -1;
+    color: #f4a261;
+}
+
 .card-printing-empty {
     color: #9aa0a6;
     margin: 0;

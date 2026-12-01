@@ -446,8 +446,13 @@
             body: JSON.stringify({ printing_id: printingId })
         })
             .then(function (resp) {
-                if (!resp.ok) { throw new Error('HTTP ' + resp.status); }
-                return resp.json();
+                // Show the server's reason (e.g. a linked deck is locked) instead of a bare status code.
+                return resp.json().catch(function () { return null; }).then(function (data) {
+                    if (!resp.ok) {
+                        throw new Error((data && data.message) || ('HTTP ' + resp.status));
+                    }
+                    return data;
+                });
             })
             .then(function (data) {
                 if (!data || !data.ok) { throw new Error(t('Could not change printing')); }
@@ -472,11 +477,14 @@
                 }
             })
             .catch(function (err) {
-                clearText(printingList);
+                // Keep the printings visible and show the reason above them (e.g. a linked deck is locked).
+                var old = printingList.querySelector('.card-printing-error');
+                if (old) { old.remove(); }
                 var p = document.createElement('p');
-                p.className = 'card-printing-empty';
+                p.className = 'card-printing-empty card-printing-error';
+                p.setAttribute('role', 'alert');
                 p.textContent = String(err.message || err);
-                printingList.appendChild(p);
+                printingList.insertBefore(p, printingList.firstChild);
             });
     }
 
