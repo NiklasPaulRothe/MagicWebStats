@@ -45,15 +45,15 @@
             </div>
 
             <div class="sidebar__nav">
-                {# ── MAIN ─────────────────────────────────────────────── #}
-                <div class="nav-group">
-                    <span class="nav-group__label">{{ _('Main') }}</span>
+                {# ── PLAYGROUP ────────────────────────────────────────── #}
+                <div class="nav-group" id="nav-group-playgroup">
+                    <span class="nav-group__label">{{ _('Playgroup') }}</span>
                     <ul class="nav-list">
                         <li>
                             <a class="nav-link {% if request.endpoint == 'main.index' %}is-active{% endif %}"
                                href="{{ url_for('main.index') }}"
                                {% if request.endpoint == 'main.index' %}aria-current="page"{% endif %}>
-                                <span class="nav-link__text">{{ _('Playgroup') }}</span>
+                                <span class="nav-link__text">{{ _('Dashboard') }}</span>
                             </a>
                         </li>
                         <li>
@@ -103,14 +103,11 @@
                 </div>
                 {% endif %}
 
-                {# ── YOURS (authenticated only) ───────────────────────── #}
-                {% if not current_user.is_anonymous %}
-                <div class="nav-group">
-                    <span class="nav-group__label">{{ _('Yours') }}</span>
+                {# ── STATS (your own; both pages belong to a player, so an account without one has none) ── #}
+                {% if not current_user.is_anonymous and current_user.player_id is not none %}
+                <div class="nav-group" id="nav-group-stats">
+                    <span class="nav-group__label">{{ _('Personal stats') }}</span>
                     <ul class="nav-list">
-                        {# Both pages belong to a player; an account without one has neither (the links
-                           could not even be built). #}
-                        {% if current_user.player_id is not none %}
                         <li>
                             <a class="nav-link {% if request.endpoint == 'main.player' %}is-active{% endif %}"
                                href="{{ url_for('main.player', identifier=current_user.player_id) }}"
@@ -122,15 +119,23 @@
                             <a class="nav-link {% if request.endpoint == 'main.user' %}is-active{% endif %}"
                                href="{{ url_for('main.user', identifier=current_user.player_id) }}"
                                {% if request.endpoint == 'main.user' %}aria-current="page"{% endif %}>
-                                <span class="nav-link__text">{{ _('My Deck Stats') }}</span>
+                                <span class="nav-link__text">{{ _('Deck stats') }}</span>
                             </a>
                         </li>
-                        {% endif %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                {# ── DECKBUILDING (authenticated only) ────────────────── #}
+                {% if not current_user.is_anonymous %}
+                <div class="nav-group" id="nav-group-deckbuilding">
+                    <span class="nav-group__label">{{ _('Deckbuilding') }}</span>
+                    <ul class="nav-list">
                         <li>
                             <a class="nav-link {% if request.endpoint == 'decks.my_decks' %}is-active{% endif %}"
                                href="{{ url_for('decks.my_decks') }}"
                                {% if request.endpoint == 'decks.my_decks' %}aria-current="page"{% endif %}>
-                                <span class="nav-link__text">{{ _('My Decks') }}</span>
+                                <span class="nav-link__text">{{ _('Decks') }}</span>
                             </a>
                         </li>
                         <li>
@@ -154,6 +159,8 @@
                                 <span class="nav-link__text">{{ _('Trading') }}</span>
                             </a>
                         </li>
+                        {# Comments are hidden for now (config SHOW_COMMENTS); the page and the data stay. #}
+                        {% if config.get('SHOW_COMMENTS') %}
                         <li>
                             <a class="nav-link {% if request.endpoint == 'decks.my_deck_comments' %}is-active{% endif %}"
                                href="{{ url_for('decks.my_deck_comments') }}" id="nav-comments"
@@ -163,6 +170,16 @@
                                 {% if unread %}<span class="nav-badge" id="comments-badge" title="{{ ngettext('%(num)s new comment on your decks', '%(num)s new comments on your decks', unread) }}">{{ unread }}</span>{% endif %}
                             </a>
                         </li>
+                        {% endif %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                {# ── MANAGE (every logged-in user: the backup; maintainers and admins also the games) ── #}
+                {% if not current_user.is_anonymous %}
+                <div class="nav-group" id="nav-group-manage">
+                    <span class="nav-group__label">{{ _('Manage') }}</span>
+                    <ul class="nav-list">
                         <li>
                             <a class="nav-link {% if request.endpoint and request.endpoint.startswith('backup.') %}is-active{% endif %}"
                                href="{{ url_for('backup.index') }}"
@@ -170,15 +187,7 @@
                                 <span class="nav-link__text">{{ _('Backup') }}</span>
                             </a>
                         </li>
-                    </ul>
-                </div>
-                {% endif %}
-
-                {# ── MANAGE (maintainers and admins) ──────────────────── #}
-                {% if is_maintainer %}
-                <div class="nav-group">
-                    <span class="nav-group__label">{{ _('Manage') }}</span>
-                    <ul class="nav-list">
+                        {% if is_maintainer %}
                         <li>
                             <a class="nav-link {% if request.endpoint == 'stats.game_hub' %}is-active{% endif %}"
                                href="{{ url_for('stats.game_hub') }}"
@@ -193,6 +202,7 @@
                                 <span class="nav-link__text">{{ _('Add Game') }}</span>
                             </a>
                         </li>
+                        {% endif %}
                     </ul>
                 </div>
                 {% endif %}
