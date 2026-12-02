@@ -15,7 +15,12 @@ import sqlalchemy as sa
 from app import db
 from app.models import DeckViewSettings
 
-MAX_BYTES = 4096
+MAX_BYTES = 8192
+# The arrangement of the category stacks (drag and drop): lanes from left to right, each a list of stack keys
+# from top to bottom. Per user and deck, never part of the default.
+LAYOUT_MAX_LANES = 16
+LAYOUT_MAX_KEYS = 120
+LAYOUT_KEY_MAX = 80
 
 VIEW_MODES = ('stacks', 'table', 'list')
 GROUP_KEYS = ('type', 'category', 'tag', 'color', 'color_identity', 'cmc', 'rarity', 'set',
@@ -35,7 +40,32 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     'columns': list(TABLE_COLUMNS),
     'tokens_open': False,
     'filter': {},
+    'layout': [],
 }
+
+
+def _clean_layout(value) -> list[list[str]]:
+    """Lanes of stack keys: strings only, each key once, within the limits; empty lanes are kept (a stack may
+    be moved into a lane of its own)."""
+    if not isinstance(value, list):
+        return []
+    seen, lanes, total = set(), [], 0
+    for lane in value[:LAYOUT_MAX_LANES]:
+        keys = []
+        for key in lane if isinstance(lane, list) else []:
+            if not isinstance(key, str) or not key or len(key) > LAYOUT_KEY_MAX or key in seen:
+                continue
+            if any(ord(ch) < 32 or ch in '\ufffe\uffff' for ch in key):   # Postgres JSON refuses \u0000
+                continue
+            if total >= LAYOUT_MAX_KEYS:
+                break
+            seen.add(key)
+            keys.append(key)
+            total += 1
+        lanes.append(keys)
+    while lanes and not lanes[-1]:
+        lanes.pop()
+    return lanes
 
 
 def _choice(value, allowed, default):
@@ -113,6 +143,7 @@ def clean_settings(raw: Any) -> dict:
         'columns': columns,
         'tokens_open': raw.get('tokens_open') is True,
         'filter': _clean_filter(raw.get('filter')),
+        'layout': _clean_layout(raw.get('layout')),
     }
 
 
@@ -146,6 +177,8 @@ def save_settings(user_id: int, deck_id: Optional[int], raw: Any) -> dict:
     saving the deck default keeps them.
     """
     settings = clean_settings(raw)
+    if deck_id is None:
+        settings['layout'] = []        # the stack layout belongs to one deck, never to the default
     row = _row(user_id, deck_id)
     stored = dict(settings)
     if deck_id is None and row is not None and isinstance(row.settings, dict) and LIST_KEY in row.settings:

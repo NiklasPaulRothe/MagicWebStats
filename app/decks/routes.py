@@ -1126,6 +1126,17 @@ def deck_overview(deck_id):
         'settings_source': settings_source,
     }
 
+    # Drag and drop of cards: the owner of a deck that is not linked. Stacks can be arranged by every viewer.
+    from app.services.deck_card_service import is_linked as _is_linked
+    payload['can_drop'] = bool(is_owner and not _is_linked(deck))
+    # The owner of a linked deck may try it, and is told why it does not work.
+    payload['drop_locked'] = bool(is_owner and _is_linked(deck))
+    payload['board_selected'] = board
+    if payload['can_drop']:
+        from app.services.deck_board_service import deck_boards as _list_boards
+        payload['boards'] = [{'id': b.id, 'name': b.name, 'kind': b.kind, 'counts_deck': bool(b.counts_deck)}
+                             for b in _list_boards(deck.id)]
+
     from app.services.deck_analysis_service import budget_status
     budget = budget_status(deck_price_total(deck.id)['total'], deck.budget_eur)
 
@@ -1188,9 +1199,87 @@ def deck_entries(deck_id):
 
     deck = db.get_or_404(models.Deck, deck_id)
     _require_card_access(deck)
-    entries = build_deck_entries(deck, _viewer_player_id(), board=_board_selection(deck))
+    viewer = _viewer_player_id()
+    board = _board_selection(deck)
+    entries = build_deck_entries(deck, viewer, board=board)
     _apply_rules(deck, entries)
-    return jsonify({'ok': True, 'entries': entries, 'prices': price_summary(entries)})
+    # Sideboard and maybeboard lists and the board counts, so a drag and drop can refresh the page in place.
+    strips = [{**sb, 'entries': build_deck_entries(deck, viewer, board=sb['id'])} for sb in _strip_boards(deck)]
+    tabs = [{'key': str(t['key']), 'count': t['count']} for t in _board_tabs(deck, board)]
+    return jsonify({'ok': True, 'entries': entries, 'prices': price_summary(entries), 'strips': strips,
+                    'tabs': tabs})
+
+
+# --- Drag and drop on the cards page (owner, deck not linked). JSON in, JSON out; CSRF via X-CSRFToken. ---
+
+def _drop_action(deck_id, action, audit_action):
+    from app.services.deck_card_service import is_linked
+    deck = db.get_or_404(models.Deck, deck_id)
+    if not can_edit(deck, current_user):
+        return jsonify({'ok': False, 'message': _('Not allowed.')}), 403
+    if is_linked(deck):
+        return jsonify({'ok': False, 'message': _(
+            'This deck is linked to its source. Detach it to edit its cards.')}), 403
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({'ok': False, 'message': _('Invalid request.')}), 400
+    try:
+        result = action(deck, payload)
+        write_audit_log(audit_action, 'Deck', deck.id, f'{audit_action}: {deck.name}')
+        db.session.commit()
+    except DeckEditError as error:
+        db.session.rollback()
+        return jsonify({'ok': False, 'message': str(error)}), 409
+    return jsonify({'ok': True, **result})
+
+
+def _int_or_none(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.isdigit():
+        return int(value)
+    return None
+
+
+@bp.route('/<int:deck_id>/cards/drop', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_card_drop(deck_id):
+    """A card line dropped on a board and/or a category stack: ``{line_id, board_id?, categories?}``."""
+    from app.services.deck_drop_service import drop_line
+
+    def action(deck, payload):
+        line_id = _int_or_none(payload.get('line_id'))
+        if line_id is None:
+            raise DeckEditError(_('Card not found in this deck.'))
+        categories = payload.get('categories')
+        if categories is not None and not (isinstance(categories, list)
+                                           and all(isinstance(c, str) for c in categories)):
+            raise DeckEditError(_('Invalid request.'))
+        changed = drop_line(deck, current_user, line_id, board_id=_int_or_none(payload.get('board_id')),
+                            categories=categories)
+        return {'changed': changed}
+
+    return _drop_action(deck_id, action, 'deck_card_drop')
+
+
+@bp.route('/<int:deck_id>/cards/drop-new', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_card_drop_new(deck_id):
+    """A card dropped from the search panel, Scryfall or EDHREC: ``{card_id?, candidates?, board_id?, category?}``."""
+    from app.services.deck_drop_service import drop_new_card
+
+    def action(deck, payload):
+        candidates = payload.get('candidates')
+        candidates = [c for c in candidates if isinstance(c, str)] if isinstance(candidates, list) else []
+        card_id = payload.get('card_id') if isinstance(payload.get('card_id'), str) else None
+        category = payload.get('category') if isinstance(payload.get('category'), str) else None
+        line = drop_new_card(deck, current_user, candidates, board_id=_int_or_none(payload.get('board_id')),
+                             category=category, card_id=card_id)
+        return {'name': line.name, 'line_id': line.id, 'message': _('Added %(name)s.', name=line.name)}
+
+    return _drop_action(deck_id, action, 'deck_card_add')
 
 
 @bp.route('/<int:deck_id>/analysis', methods=['GET'], strict_slashes=False)

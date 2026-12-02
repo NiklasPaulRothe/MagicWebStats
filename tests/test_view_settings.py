@@ -114,7 +114,7 @@ def test_viewer_can_save_own_settings_for_foreign_deck(app, setup):
 def test_rejects_non_object_and_oversized(app, setup):
     c = _client(app, 1)
     assert c.put("/decks/1/view-settings", json=[1, 2]).status_code == 400
-    assert c.put("/decks/1/view-settings", json={"filter": {"name": "x" * 5000}}).status_code == 400
+    assert c.put("/decks/1/view-settings", json={"filter": {"name": "x" * 9000}}).status_code == 400
 
 
 def test_unknown_deck_404(app, setup):

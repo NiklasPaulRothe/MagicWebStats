@@ -481,3 +481,25 @@
 @media (max-width: 760px) {
     .da-pair-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ── Drag and drop on the cards page ───────────────────────────────────────────────────────────── */
+
+.deck-overview .stack-card[draggable="true"], .dv-board-strip-card[draggable="true"],
+.cs-result[draggable="true"] { cursor: grab; }
+.deck-overview .stack-heading.is-draggable { cursor: grab; }
+.deck-overview .stack-heading.is-draggable:active { cursor: grabbing; }
+.is-drop-target { outline: 2px dashed var(--color-accent); outline-offset: 3px; border-radius: var(--radius-md); }
+.deck-overview .stack-column.is-drop-target .stack-heading { background: var(--color-surface-2); }
+/* An empty lane is invisible, except while a stack is dragged: then it shows where it can go. */
+.deck-overview .stack-lane.is-empty { min-height: 1px; }
+.is-dragging-stack .deck-overview .stack-lane.is-empty,
+.is-dragging-stack .stack-lane.is-empty { min-height: 160px; border: 1px dashed var(--accent-border); border-radius: var(--radius-md); }
+.stack-drop-marker { height: 4px; margin: -2px 0; border-radius: 2px; background: var(--color-accent); }
+.dv-drop-status {
+    position: fixed; bottom: var(--space-4); left: 50%; transform: translateX(-50%); z-index: 1400;
+    padding: var(--space-2) var(--space-4); border-radius: var(--radius-md);
+    background: var(--color-surface-2); border: 1px solid var(--accent-border-strong); color: var(--color-text-strong);
+    box-shadow: var(--shadow-md); font-size: var(--fs-sm);
+}
+.dv-drop-status[hidden] { display: none; }
+.dv-drop-status.is-error { border-color: var(--color-warn); color: var(--color-warn); }

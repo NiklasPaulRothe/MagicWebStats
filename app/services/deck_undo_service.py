@@ -30,7 +30,8 @@ from app.services.deck_history import record_event
 
 UNDO = 'undo'
 LINE_KINDS = frozenset({'card_add', 'card_quantity', 'card_remove', 'printing_change', 'category_set',
-                        'category_rename', 'category_remove', 'board_move', 'collection_mark'})
+                        'category_rename', 'category_remove', 'board_move', 'collection_mark',
+                        'card_drop'})
 BOARD_KINDS = frozenset({'board_create', 'board_update', 'board_delete'})
 DECK_KINDS = frozenset({'details', 'cover_image'})
 RESTORE_KINDS = frozenset({'snapshot_restore'})
@@ -371,6 +372,14 @@ def describe_event(event: DeckEvent) -> str:
         return _('Category %(name)s removed', name=d.get('name'))
     if k == 'board_move':
         return _('Moved %(count)s cards to %(board)s', count=d.get('count', 0), board=d.get('to'))
+    if k == 'card_drop':
+        if d.get('to') and d.get('categories') is not None:
+            return _('Moved %(name)s to %(board)s, category %(category)s', name=name, board=d.get('to'),
+                     category=(d.get('categories') or [_('none')])[0])
+        if d.get('to'):
+            return _('Moved %(name)s to %(board)s', name=name, board=d.get('to'))
+        return _('Categories of %(name)s: %(categories)s', name=name,
+                 categories=', '.join(d.get('categories') or []) or _('none'))
     if k == 'board_create':
         return _('Board %(name)s created', name=name)
     if k == 'board_update':

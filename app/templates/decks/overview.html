@@ -31,7 +31,7 @@
     <div class="dv-main">
     <nav class="dv-seg" id="dv-boards" aria-label="{{ _('Boards') }}">
         {% for tab in board_tabs %}
-        <a class="dv-seg-btn{% if tab.key == board_selected %} is-active{% endif %}"
+        <a class="dv-seg-btn{% if tab.key == board_selected %} is-active{% endif %}" data-board-key="{{ tab.key }}"
            href="{{ url_for('decks.deck_overview', deck_id=deck_id, board=tab.key) if tab.key != 'counted' else url_for('decks.deck_overview', deck_id=deck_id) }}"
            {% if tab.key == board_selected %}aria-current="page"{% endif %}>{{ tab.name }} <small>{{ tab.count }}</small></a>
         {% endfor %}
@@ -106,6 +106,8 @@
                 <option value="all">{{ _('All categories') }}</option>
             </select>
         </label>
+        <button type="button" class="dv-btn" id="dv-layout-reset" hidden
+                title="{{ _('Put the stacks back in their automatic order') }}">{{ _('Reset stack layout') }}</button>
         {% for n in (1, 2) %}
         <label class="dv-field">{{ _('Sort by') if n == 1 else _('then by') }}
             <select id="dv-sort{{ n }}" class="dv-input">
@@ -208,7 +210,7 @@
         </div>
         {{ cs.search_form(url_for('decks.deck_overview', deck_id=deck_id), search.filters, search.options, search.has_player, deck=search_deck, extra_hidden=({'board': board_selected} if board_selected != 'counted' else none)) }}
         {{ cs.presets_box(search.presets, search_deck, request.full_path) }}
-        {{ cs.results(search, add={'deck': search_deck, 'boards': search_boards, 'last_board': search_last_board, 'back': request.full_path}) }}
+        {{ cs.results(search, add={'deck': search_deck, 'boards': search_boards, 'last_board': search_last_board, 'back': request.full_path, 'drag': True}) }}
     </aside>
     <script>
     // Open or collapse the card search; the choice is remembered in this browser. A search that was just

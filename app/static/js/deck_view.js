@@ -27,6 +27,12 @@
     var TYPE_ORDER = data.type_order || [];
     var COMMANDER = 'Commander';
     var highlight = null;      // category being highlighted, or null
+    // Drag and drop of cards (owner of a deck that is not linked); boards of the deck and the selected tab.
+    var canDrop = !!data.can_drop;
+    var dropLocked = !!data.drop_locked;     // owner of a linked deck: a drag is answered with a warning
+    var LOCKED_TEXT = t('This deck is linked to its source. Detach it to edit its cards.');
+    var BOARDS = data.boards || [];
+    var boardSelected = data.board_selected;
 
     var STATUS_ORDER = ['in_deck_ok', 'in_deck_faulty', 'available', 'owned_no_copy',
                         'owned_other', 'proxy', 'not_owned'];
@@ -336,10 +342,32 @@
         var lanes = [], heights = [];
         for (var i = 0; i < usable; i++) { lanes.push(el('div', 'stack-lane')); heights.push(0); }
         var card = cssNumber('--card-width', 168), peek = cssNumber('--stack-peek', 30);
+        var arranged = layoutOn();
+        // A saved arrangement (category stacks only): stacks go where they were put; a lane that does not fit
+        // the screen any more joins the last lane. Stacks without a place fill the shortest lane, as before.
+        var placed = {};
+        if (arranged) {
+            (settings.layout || []).forEach(function (keys, i) {
+                keys.forEach(function (k, order) { placed[fromLayoutKey(k)] = { lane: Math.min(i, usable - 1), order: i * 1000 + order }; });
+            });
+            groups = groups.slice().sort(function (a, b) {
+                var pa = placed[a.key], pb = placed[b.key];
+                if (pa && pb) { return pa.order - pb.order; }
+                return pa ? -1 : (pb ? 1 : 0);
+            });
+        }
         groups.forEach(function (g) {
             var col = el('section', 'stack-column' + (g.key === '\u0000cmd' || g.key === COMMANDER ? ' stack-column-commander' : ''));
             col.setAttribute('aria-label', g.label);
-            col.appendChild(heading(g));
+            col.setAttribute('data-group-key', g.key);
+            var head = heading(g);
+            if (arranged && g.key !== COMPANION_KEY) {
+                head.draggable = true;
+                head.classList.add('is-draggable');
+                head.setAttribute('data-drag-stack', g.key);
+                head.title = t('Drag to move this stack');
+            }
+            col.appendChild(head);
             var ul = el('ul', 'card-stack');
             ul.setAttribute('role', 'list');
             g.cards.forEach(function (e) {
@@ -348,12 +376,13 @@
                     && e.categories[0] !== g.category;
                 var li = el('li', 'stack-card' + hlClass(e) + (secondary ? ' is-secondary' : ''));
                 if (secondary) { li.title = t('Main category: %(category)s', { category: e.categories[0] }); }
+                if (canDrop || dropLocked) { li.draggable = true; li.setAttribute('data-line-id', e.component_id); }
                 var b = cardButton(e, 'stack-card-btn');
                 b.setAttribute('aria-label', e.count > 1 ? t('View %(name)s (x%(count)s)', { name: e.name, count: e.count })
                                                          : t('View %(name)s', { name: e.name }));
                 if (e.image) {
                     var img = el('img', 'stack-card-img');
-                    img.src = e.image; img.alt = e.name; img.loading = 'lazy';
+                    img.src = e.image; img.alt = e.name; img.loading = 'lazy'; img.draggable = false;
                     b.appendChild(img);
                 } else {
                     var ph = el('div', 'stack-card-img stack-card-placeholder');
@@ -374,16 +403,28 @@
             });
             col.appendChild(ul);
             if (g.key === COMPANION_KEY) { companionLane.appendChild(col); return; }
-            var shortest = 0;
-            for (var k = 1; k < heights.length; k++) { if (heights[k] < heights[shortest]) { shortest = k; } }
-            lanes[shortest].appendChild(col);
+            var target = 0;
+            if (placed[g.key]) { target = placed[g.key].lane; }
+            else { for (var k = 1; k < heights.length; k++) { if (heights[k] < heights[target]) { target = k; } } }
+            lanes[target].appendChild(col);
             // heading + the first card in full + the peek of every other card + the gap below
-            heights[shortest] += 44 + card * 88 / 63 + Math.max(0, g.cards.length - 1) * peek + 18;
+            heights[target] += 44 + card * 88 / 63 + Math.max(0, g.cards.length - 1) * peek + 18;
         });
-        lanes.forEach(function (lane) { if (lane.childNodes.length) { wrap.appendChild(lane); } });
+        // With category stacks every lane is shown, also an empty one, so a stack can be moved into it.
+        lanes.forEach(function (lane) {
+            if (lane.childNodes.length) { wrap.appendChild(lane); }
+            else if (arranged) { lane.classList.add('is-empty'); wrap.appendChild(lane); }
+        });
         if (companionLane) { wrap.appendChild(companionLane); }
         return wrap;
     }
+
+    // Stacks can be arranged by hand when they are category stacks (any viewer, saved per user and deck).
+    function layoutOn() { return settings.group === 'category' && settings.mode !== 'table' && settings.mode !== 'list'; }
+    // The saved layout uses readable keys for the commander and "uncategorized" stacks (the database's JSON
+    // cannot hold the control characters of the internal keys).
+    function toLayoutKey(k) { return k === '\u0000cmd' ? '*commander' : (k === '\uffff' ? '*uncategorized' : k); }
+    function fromLayoutKey(k) { return k === '*commander' ? '\u0000cmd' : (k === '*uncategorized' ? '\uffff' : k); }
 
     // Lay the stacks out again when the width changes enough to change the number of lanes
     // (window resize, or the search panel opening and closing).
@@ -565,6 +606,7 @@
             if (!openStrips[s.id]) { return; }
             var sec = el('section', 'dv-board-strip');
             sec.setAttribute('aria-label', s.name);
+            sec.setAttribute('data-board-id', s.id);
             var head = el('div', 'dv-board-strip-head');
             var total = s.entries.reduce(function (n, e) { return n + e.count; }, 0);
             head.appendChild(el('h2', null, s.name));
@@ -579,11 +621,12 @@
             ul.setAttribute('role', 'list');
             s.entries.forEach(function (e) {
                 var li = el('li', 'dv-board-strip-card');
+                if (canDrop || dropLocked) { li.draggable = true; li.setAttribute('data-line-id', e.component_id); }
                 var b = cardButton(e, 'stack-card-btn');
                 b.setAttribute('aria-label', t('View %(name)s', { name: e.name }));
                 if (e.image) {
                     var img = el('img', 'stack-card-img');
-                    img.src = e.image; img.alt = e.name; img.loading = 'lazy';
+                    img.src = e.image; img.alt = e.name; img.loading = 'lazy'; img.draggable = false;
                     b.appendChild(img);
                 } else {
                     var ph = el('div', 'stack-card-img stack-card-placeholder');
@@ -652,6 +695,7 @@
         if ($('dv-group')) { $('dv-group').value = settings.group; }
         if ($('dv-catmode')) { $('dv-catmode').value = settings.category_mode; }
         if ($('dv-catmode-wrap')) { $('dv-catmode-wrap').hidden = settings.group !== 'category'; }
+        if ($('dv-layout-reset')) { $('dv-layout-reset').hidden = !(layoutOn() && (settings.layout || []).length); }
         [1, 2].forEach(function (n) {
             var s = settings.sort[n - 1];
             var sel = $('dv-sort' + n), dir = $('dv-dir' + n);
@@ -822,6 +866,374 @@
         }
     });
 
+    // Fetch the lines again (and the sideboard / maybeboard lists and the board counts), keeping the selected
+    // board tab (?board=).
+    function reload() {
+        return fetch('/decks/' + encodeURIComponent(deckId) + '/entries' + (window.location.search || ''), { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
+            .then(function (d) {
+                entries = d.entries || [];
+                if (d.strips) { strips = d.strips; }
+                (d.tabs || []).forEach(function (tab) {
+                    var small = document.querySelector('#dv-boards [data-board-key="' + tab.key + '"] small, #dv-boards [data-strip="' + tab.key + '"] small');
+                    if (small) { small.textContent = String(tab.count); }
+                });
+                strips.forEach(function (s) {
+                    var small = document.querySelector('#dv-boards [data-strip="' + s.id + '"] small');
+                    if (small) { small.textContent = String(s.count); }
+                });
+                render();
+            });
+    }
+
+    /* ── drag and drop ───────────────────────────────────────────────────────────────────────────────
+       1. A card line onto another stack, a sideboard/maybeboard list or button, or a board tab: it moves
+          there with all its copies. On category stacks the category changes as on Archidekt: the card leaves
+          the stack it came from for the one it is dropped on; with Ctrl it keeps its categories and gets the
+          new one as well.
+       2. A card from the search panel, Scryfall or EDHREC: one copy is added where it is dropped.
+       3. A category stack by its header: to another place in any lane, also an empty one (saved per user).
+       Cards: the owner of a deck that is not linked. Stacks: every viewer. */
+    var dragging = null;          // {type: 'line'|'new'|'stack', ...} while a drag from this page runs
+    var dropTarget = null;
+    var stackMarker = null;
+    var UNCATEGORIZED_KEY = '\uffff';
+
+    function boardOf(kind) {
+        for (var i = 0; i < BOARDS.length; i++) { if (BOARDS[i].kind === kind) { return BOARDS[i]; } }
+        return null;
+    }
+    function boardById(id) {
+        for (var i = 0; i < BOARDS.length; i++) { if (String(BOARDS[i].id) === String(id)) { return BOARDS[i]; } }
+        return null;
+    }
+    function lineEntry(id) {
+        var all = entries.slice();
+        strips.forEach(function (s) { all = all.concat(s.entries); });
+        for (var i = 0; i < all.length; i++) { if (String(all[i].component_id) === String(id)) { return all[i]; } }
+        return null;
+    }
+
+    // The board a card goes to when it is dropped on a stack.
+    function boardForStack(key, entry) {
+        if (key === '\u0000cmd') { return boardOf('commander'); }
+        if (key === COMPANION_KEY) { return boardOf('companion'); }
+        if (boardSelected !== 'counted' && boardSelected !== undefined && boardSelected !== null) {
+            return boardById(boardSelected);
+        }
+        // "Main": a card already on a board that counts toward the deck stays there; others come to the main board.
+        var current = entry ? boardById(entry.board_id) : null;
+        if (current && current.counts_deck && current.kind !== 'commander' && current.kind !== 'companion') { return current; }
+        return boardOf('main');
+    }
+
+    // The categories after a drop on stack ``key`` (null: unchanged). Only for category stacks.
+    function categoriesAfter(entry, fromCategory, key, add) {
+        if (settings.group !== 'category' || key === '\u0000cmd' || key === COMPANION_KEY) { return null; }
+        var cur = (entry.categories || []).slice();
+        if (key === UNCATEGORIZED_KEY) {
+            if (add || !fromCategory) { return null; }
+            return cur.filter(function (c) { return c !== fromCategory; });
+        }
+        if (key.indexOf('c:') !== 0) { return null; }
+        var target = key.slice(2);
+        if (add) { return cur.indexOf(target) === -1 ? cur.concat([target]) : null; }
+        if (fromCategory && cur.indexOf(fromCategory) !== -1) {
+            var out = [];
+            cur.forEach(function (c) {
+                var name = c === fromCategory ? target : c;
+                if (out.indexOf(name) === -1) { out.push(name); }
+            });
+            return out;
+        }
+        // From a list without a category stack (sideboard, commander, uncategorized): it becomes the first category.
+        return [target].concat(cur.filter(function (c) { return c !== target; }));
+    }
+    function sameList(a, b) {
+        if (!a || !b || a.length !== b.length) { return false; }
+        for (var i = 0; i < a.length; i++) { if (a[i] !== b[i]) { return false; } }
+        return true;
+    }
+
+    // Where a drag over ``node`` would land: {kind: 'stack'|'board'|'deck', key?, boardId?, node}.
+    function zoneAt(node) {
+        if (!node || !node.closest) { return null; }
+        var col = node.closest('#dv-board .stack-column[data-group-key]');
+        if (col) { return { kind: 'stack', key: col.getAttribute('data-group-key'), node: col }; }
+        var strip = node.closest('.dv-board-strip[data-board-id]');
+        if (strip) { return { kind: 'board', boardId: strip.getAttribute('data-board-id'), node: strip }; }
+        var toggle = node.closest('#dv-boards [data-strip]');
+        if (toggle) { return { kind: 'board', boardId: toggle.getAttribute('data-strip'), node: toggle }; }
+        var tab = node.closest('#dv-boards [data-board-key]');
+        if (tab) {
+            var k = tab.getAttribute('data-board-key');
+            var b = k === 'counted' ? boardOf('main') : boardById(k);
+            return b ? { kind: 'board', boardId: String(b.id), node: tab } : null;
+        }
+        var area = node.closest('#dv-board');
+        if (area) { return { kind: 'deck', node: area }; }
+        return null;
+    }
+
+    function setTarget(zone) {
+        var node = zone ? zone.node : null;
+        if (dropTarget === node) { return; }
+        if (dropTarget) { dropTarget.classList.remove('is-drop-target'); }
+        dropTarget = node;
+        if (dropTarget) { dropTarget.classList.add('is-drop-target'); }
+    }
+
+    function isExternal(dt) {
+        if (!dt || !dt.types) { return false; }
+        var types = Array.prototype.slice.call(dt.types);
+        return types.indexOf('text/uri-list') !== -1 || types.indexOf('text/plain') !== -1 || types.indexOf('text/html') !== -1;
+    }
+
+    // Everything the browser handed over that may name a card: links, image addresses, text.
+    function candidates(dt) {
+        var out = [];
+        function push(v) { if (v && out.indexOf(v) === -1) { out.push(v); } }
+        try {
+            var html = dt.getData('text/html');
+            if (html) {
+                var doc = new DOMParser().parseFromString(html, 'text/html');   // read only, nothing is inserted
+                doc.querySelectorAll('img[src]').forEach(function (i) { push(i.getAttribute('src')); });
+                doc.querySelectorAll('a[href]').forEach(function (a) { push(a.getAttribute('href')); });
+                doc.querySelectorAll('img[alt]').forEach(function (i) { push(i.getAttribute('alt')); });
+            }
+        } catch (err) { /* no html */ }
+        try { push(dt.getData('text/uri-list')); } catch (err) { /* ignore */ }
+        try { push(dt.getData('text/plain')); } catch (err) { /* ignore */ }
+        return out.slice(0, 20);
+    }
+
+    var statusBox = null;
+    function say(text, isError) {
+        if (!statusBox) {
+            statusBox = el('div', 'dv-drop-status');
+            statusBox.setAttribute('role', 'status');
+            statusBox.setAttribute('aria-live', 'polite');
+            document.body.appendChild(statusBox);
+        }
+        statusBox.textContent = text;
+        statusBox.classList.toggle('is-error', !!isError);
+        statusBox.hidden = false;
+        clearTimeout(say.timer);
+        say.timer = setTimeout(function () { statusBox.hidden = true; }, isError ? 6000 : 2500);
+    }
+
+    function post(url, body) {
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRFToken': csrfToken() },
+            body: JSON.stringify(body)
+        }).then(function (r) {
+            return r.json().catch(function () { return { ok: false }; }).then(function (d) {
+                if (!r.ok || !d.ok) { throw new Error(d.message || t('Could not save the change.')); }
+                return d;
+            });
+        });
+    }
+
+    function dropLine(zone, add) {
+        var entry = lineEntry(dragging.lineId);
+        if (!entry) { return; }
+        var body = { line_id: entry.component_id };
+        if (zone.kind === 'board') {
+            body.board_id = parseInt(zone.boardId, 10);
+        } else if (zone.kind === 'stack') {
+            if (zone.key === dragging.fromKey && !add) { return; }
+            var b = boardForStack(zone.key, entry);
+            if (b) { body.board_id = b.id; }
+            var cats = categoriesAfter(entry, dragging.fromCategory, zone.key, add);
+            if (cats && !sameList(cats, entry.categories || [])) { body.categories = cats; }
+        } else { return; }
+        if (String(body.board_id) === String(entry.board_id)) { delete body.board_id; }
+        if (body.board_id === undefined && body.categories === undefined) { return; }
+        post('/decks/' + encodeURIComponent(deckId) + '/cards/drop', body)
+            .then(function () { return reload(); })
+            .catch(function (err) { say(err.message, true); });
+    }
+
+    function dropNew(zone, dt) {
+        var body = {};
+        if (dragging && dragging.type === 'new') {
+            if (dragging.exact) { body.card_id = dragging.cardId; }
+            body.candidates = [dragging.name];
+        } else {
+            body.candidates = candidates(dt);
+            if (!body.candidates.length) { return; }
+        }
+        if (zone.kind === 'board') { body.board_id = parseInt(zone.boardId, 10); }
+        else if (zone.kind === 'stack') {
+            var b = boardForStack(zone.key, null);
+            if (b) { body.board_id = b.id; }
+            if (settings.group === 'category' && zone.key.indexOf('c:') === 0) { body.category = zone.key.slice(2); }
+        } else if (boardSelected !== 'counted' && boardById(boardSelected)) {
+            body.board_id = boardById(boardSelected).id;
+        }
+        post('/decks/' + encodeURIComponent(deckId) + '/cards/drop-new', body)
+            .then(function (d) { say(d.message || ''); return reload(); })
+            .catch(function (err) { say(err.message, true); });
+    }
+
+    // Stacks: the place a dragged stack would take in the lane under the pointer.
+    function laneAt(e) {
+        var lane = e.target.closest ? e.target.closest('#dv-board .stack-lane') : null;
+        if (lane && !lane.classList.contains('stack-lane-companion')) { return lane; }
+        // Between two lanes or below them: the lane whose column is nearest.
+        var best = null, dist = Infinity;
+        board.querySelectorAll('.stack-lane:not(.stack-lane-companion)').forEach(function (l) {
+            var r = l.getBoundingClientRect();
+            if (e.clientY < r.top - 40) { return; }
+            var d = e.clientX < r.left ? r.left - e.clientX : (e.clientX > r.right ? e.clientX - r.right : 0);
+            if (d < dist) { dist = d; best = l; }
+        });
+        return dist < 60 ? best : null;
+    }
+    function stackIndex(lane, y) {
+        var cols = Array.prototype.filter.call(lane.children, function (c) {
+            return c.classList.contains('stack-column') && c.getAttribute('data-group-key') !== dragging.key;
+        });
+        for (var i = 0; i < cols.length; i++) {
+            var r = cols[i].getBoundingClientRect();
+            if (y < r.top + Math.min(r.height / 2, 60)) { return { index: i, before: cols[i] }; }
+        }
+        return { index: cols.length, before: null };
+    }
+    function showMarker(lane, spot) {
+        if (!stackMarker) { stackMarker = el('div', 'stack-drop-marker'); stackMarker.setAttribute('aria-hidden', 'true'); }
+        if (spot.before) { lane.insertBefore(stackMarker, spot.before); } else { lane.appendChild(stackMarker); }
+    }
+    function hideMarker() { if (stackMarker && stackMarker.parentNode) { stackMarker.parentNode.removeChild(stackMarker); } }
+
+    function dropStack(lane, spot) {
+        var lanes = [];
+        board.querySelectorAll('.stack-lane:not(.stack-lane-companion)').forEach(function (l) {
+            var keys = [];
+            Array.prototype.forEach.call(l.children, function (c) {
+                var k = c.getAttribute && c.getAttribute('data-group-key');
+                if (k && k !== dragging.key) { keys.push(toLayoutKey(k)); }
+            });
+            if (l === lane) { keys.splice(spot.index, 0, toLayoutKey(dragging.key)); }
+            lanes.push(keys);
+        });
+        // Stacks that are hidden by the filter keep their place.
+        var shown = {};
+        lanes.forEach(function (keys) { keys.forEach(function (k) { shown[k] = true; }); });
+        (settings.layout || []).forEach(function (keys, i) {
+            keys.forEach(function (k) {
+                if (!shown[k] && i < lanes.length) { lanes[i].push(k); shown[k] = true; }
+            });
+        });
+        settings.layout = lanes;
+        changed();
+    }
+
+    function endDrag() {
+        dragging = null;
+        setTarget(null);
+        hideMarker();
+        document.body.classList.remove('is-dragging-stack', 'is-dragging-card');
+    }
+
+    document.addEventListener('dragstart', function (e) {
+        var node = e.target;
+        if (!node || !node.closest) { return; }
+        var head = node.closest('#dv-board [data-drag-stack]');
+        if (head) {
+            dragging = { type: 'stack', key: head.getAttribute('data-drag-stack') };
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('application/x-mtgstats-stack', dragging.key);
+            document.body.classList.add('is-dragging-stack');
+            return;
+        }
+        if (dropLocked && node.closest('[data-line-id]')) {
+            e.preventDefault();                  // a linked deck: the cards stay where they are, and why
+            say(LOCKED_TEXT, true);
+            return;
+        }
+        if (!canDrop) { return; }
+        var card = node.closest('[data-line-id]');
+        if (card) {
+            var col = card.closest('.stack-column[data-group-key]');
+            var key = col ? col.getAttribute('data-group-key') : null;
+            dragging = { type: 'line', lineId: card.getAttribute('data-line-id'), fromKey: key,
+                         fromCategory: key && key.indexOf('c:') === 0 ? key.slice(2) : null };
+            e.dataTransfer.effectAllowed = 'copyMove';
+            e.dataTransfer.setData('application/x-mtgstats-line', dragging.lineId);
+            document.body.classList.add('is-dragging-card');
+            return;
+        }
+        var result = node.closest('#dv-search .cs-result[data-card-id]');
+        if (result) {
+            dragging = { type: 'new', cardId: result.getAttribute('data-card-id'),
+                         name: result.getAttribute('data-card-name') || '', exact: result.getAttribute('data-exact') === '1' };
+            e.dataTransfer.effectAllowed = 'copy';
+            e.dataTransfer.setData('application/x-mtgstats-new', dragging.cardId);
+            document.body.classList.add('is-dragging-card');
+            return;
+        }
+        // Anything else dragged on this page (the header art, a token picture, a link) is not a card to add.
+        dragging = { type: 'other' };
+    });
+    document.addEventListener('dragend', endDrag);
+
+    document.addEventListener('dragover', function (e) {
+        if (dragging && dragging.type === 'stack') {
+            var lane = laneAt(e);
+            if (!lane) { hideMarker(); return; }
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            showMarker(lane, stackIndex(lane, e.clientY));
+            return;
+        }
+        if (dropLocked && !dragging && isExternal(e.dataTransfer) && zoneAt(e.target)) {
+            // A card from Scryfall or EDHREC over a linked deck: "not allowed" cursor and the reason.
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'none';
+            say(LOCKED_TEXT, true);
+            return;
+        }
+        if (!canDrop || (dragging && dragging.type === 'other') || !(dragging || isExternal(e.dataTransfer))) { return; }
+        var zone = zoneAt(e.target);
+        if (!zone || (zone.kind === 'deck' && dragging && dragging.type === 'line')) { setTarget(null); return; }
+        e.preventDefault();
+        var add = e.ctrlKey || e.metaKey;
+        e.dataTransfer.dropEffect = (dragging && dragging.type === 'line' && !add) ? 'move' : 'copy';
+        setTarget(zone);
+    });
+    document.addEventListener('dragleave', function (e) {
+        if (!e.relatedTarget) { setTarget(null); }
+    });
+
+    document.addEventListener('drop', function (e) {
+        if (dragging && dragging.type === 'stack') {
+            var lane = laneAt(e);
+            if (lane) { e.preventDefault(); dropStack(lane, stackIndex(lane, e.clientY)); }
+            endDrag();
+            return;
+        }
+        if (dropLocked && !dragging && isExternal(e.dataTransfer) && zoneAt(e.target)) {
+            e.preventDefault();                  // never let the browser open the dropped link instead
+            say(LOCKED_TEXT, true);
+            endDrag();
+            return;
+        }
+        if (!canDrop || (dragging && dragging.type === 'other') || !(dragging || isExternal(e.dataTransfer))) { endDrag(); return; }
+        var zone = zoneAt(e.target);
+        if (!zone) { endDrag(); return; }
+        e.preventDefault();
+        var add = e.ctrlKey || e.metaKey;
+        if (dragging && dragging.type === 'line') { dropLine(zone, add); }
+        else { dropNew(zone, e.dataTransfer); }
+        endDrag();
+    });
+
+    if ($('dv-layout-reset')) {
+        $('dv-layout-reset').addEventListener('click', function () { settings.layout = []; changed(); });
+    }
+
     /* ── public API for card_modal.js and collection_marker.js ───────────── */
     window.deckView = {
         // The deck line behind a card button (by data-component-id), or null.
@@ -833,12 +1245,7 @@
             return null;
         },
         formatPrice: eur,
-        reload: function () {
-            // Keep the selected board tab (?board=) when the lines are fetched again.
-            return fetch('/decks/' + encodeURIComponent(deckId) + '/entries' + (window.location.search || ''), { headers: { 'Accept': 'application/json' } })
-                .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
-                .then(function (d) { entries = d.entries || []; render(); });
-        }
+        reload: reload
     };
 
     // First visit from a phone: start in the compact list (not saved until changed).

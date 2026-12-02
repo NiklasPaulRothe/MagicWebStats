@@ -174,7 +174,7 @@
    {% if r.pages > 1 %}&middot; {{ _('page %(page)s of %(pages)s', page=r.page, pages=r.pages) }}{% endif %}</p>
 <ul class="cs-results" id="search-results">
     {% for c in r.results %}
-    <li class="cs-result" data-card-id="{{ c.card_id }}">
+    <li class="cs-result" data-card-id="{{ c.card_id }}"{% if add and add.drag %} draggable="true" data-card-name="{{ c.name }}" data-exact="{{ 1 if r.view == 'prints' else 0 }}" title="{{ _('Drag into the deck to add it') }}"{% endif %}>
         {% if c.image %}<img src="{{ c.image }}" alt="{{ c.name }}" loading="lazy" class="cs-img" data-preview="{{ c.image }}">{% endif %}
         <div class="cs-info">
             <strong>{{ c.name }}</strong> {% if c.mana_cost %}<span class="cs-cost">{{ c.mana_cost }}</span>{% endif %}
