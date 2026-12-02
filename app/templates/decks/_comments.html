@@ -52,6 +52,9 @@
 </article>
 {% endmacro %}
 
+{# The comments are not shown for now (owner decision); the routes and the data stay. A page turns them on
+   again with `show_comments=True`. #}
+{% if show_comments or config.get('SHOW_COMMENTS') %}
 <section class="dd-card dd-comments" id="comments" aria-label="{{ _('Comments') }}">
     <h2 class="dd-card__title">{{ _('Comments') }}</h2>
     {% for thread in comment_threads %}
@@ -72,3 +75,4 @@
     {% endfor %}
     {{ comment_form() }}
 </section>
+{% endif %}

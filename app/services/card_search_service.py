@@ -12,6 +12,7 @@ popularity sort; 60 results per page.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import sqlalchemy as sa
@@ -138,6 +139,108 @@ def clean_options(raw: Any) -> dict:
         'dir': 'desc' if raw.get('dir') == 'desc' else 'asc',
         'page': _int(raw.get('page'), 1, 10000) or 1,
     }
+
+
+# --- the search line: optional Scryfall-like syntax ----------------------------------------------
+# "elf t:creature c:g mv<=3" -> name "elf", type "creature", colors G, mana value at most 3. Plain words stay
+# the name. Unknown keys stay part of the name, so nothing typed is lost. The result is merged over the form's
+# own filters and cleaned by ``clean_filters`` like any other input.
+
+_TOKEN = re.compile(r'(-?)([a-z]+)(:|<=|>=|=|<|>)("[^"]*"|\S+)|("[^"]*"|\S+)', re.I)
+_TEXT_KEYS = {'t': 'type', 'type': 'type', 'o': 'text', 'oracle': 'text', 'text': 'text',
+              's': 'set', 'set': 'set', 'e': 'set', 'edition': 'set', 'tag': 'oracle_tag', 'otag': 'oracle_tag',
+              'function': 'oracle_tag', 'name': 'name', 'n': 'name'}
+_COLOR_KEYS = {'c': 'colors', 'color': 'colors', 'id': 'identity', 'ci': 'identity', 'identity': 'identity',
+               'commander': 'identity'}
+_NUMBER_KEYS = {'mv': 'cmc', 'cmc': 'cmc', 'pow': 'power', 'power': 'power', 'tou': 'toughness',
+                'toughness': 'toughness', 'eur': 'price', 'price': 'price'}
+_RARITY_WORDS = {'c': 'common', 'common': 'common', 'u': 'uncommon', 'uncommon': 'uncommon', 'r': 'rare',
+                 'rare': 'rare', 'm': 'mythic', 'mythic': 'mythic', 's': 'special', 'special': 'special'}
+_COLOR_WORDS = {'white': 'W', 'blue': 'U', 'black': 'B', 'red': 'R', 'green': 'G', 'colorless': 'C',
+                'azorius': 'WU', 'dimir': 'UB', 'rakdos': 'BR', 'gruul': 'RG', 'selesnya': 'GW',
+                'orzhov': 'WB', 'izzet': 'UR', 'golgari': 'BG', 'boros': 'RW', 'simic': 'GU'}
+_LEGAL_WORDS = {'commander': 'commander', 'edh': 'commander', 'brawl': 'brawl', 'pauper': 'pauper',
+                'modern': 'modern', 'standard': 'standard', 'vintage': 'vintage'}
+
+
+def _unquote(value: str) -> str:
+    return value[1:-1] if len(value) >= 2 and value[0] == value[-1] == '"' else value
+
+
+def parse_query(text: str) -> dict:
+    """Filters from the search line (raw values; ``clean_filters`` validates them)."""
+    out: dict[str, Any] = {}
+    words: list[str] = []
+    for m in _TOKEN.finditer((text or '')[:TEXT_MAX * 3]):
+        neg, key, op, value, plain = m.groups()
+        if plain is not None:
+            words.append(_unquote(plain))
+            continue
+        k, v = key.lower(), _unquote(value)
+        if k in _TEXT_KEYS and op == ':' and not neg:
+            field = _TEXT_KEYS[k]
+            if field == 'name':
+                words.append(v)
+            else:
+                out[field] = (out.get(field, '') + ' ' + v).strip() if field in ('type', 'text') else v
+        elif k in _COLOR_KEYS and not neg:
+            letters = _COLOR_WORDS.get(v.lower(), v.upper())
+            if letters and all(ch in 'WUBRGC' for ch in letters):
+                field = _COLOR_KEYS[k]
+                out[field] = list(dict.fromkeys(letters))
+                out[f'{field}_mode'] = {'=': 'exactly', '<=': 'at_most', '<': 'at_most'}.get(
+                    op, 'at_most' if field == 'identity' and op == ':' else 'including')
+            else:
+                words.append(m.group(0))
+        elif k in _NUMBER_KEYS and not neg:
+            field = _NUMBER_KEYS[k]
+            try:
+                number = float(v.replace(',', '.'))
+            except ValueError:
+                words.append(m.group(0))
+                continue
+            if field != 'price':
+                number = int(number)
+            lo, hi = f'{field}_min', f'{field}_max'
+            if op in (':', '='):
+                out[lo] = out[hi] = number
+            elif op in ('<=', '<'):
+                out[hi] = number - (1 if op == '<' and field != 'price' else 0)
+            else:
+                out[lo] = number + (1 if op == '>' and field != 'price' else 0)
+        elif k in ('r', 'rarity') and v.lower() in _RARITY_WORDS and not neg:
+            out.setdefault('rarity', []).append(_RARITY_WORDS[v.lower()])
+        elif k in ('f', 'format', 'legal') and v.lower() in _LEGAL_WORDS and not neg:
+            out['legal'] = _LEGAL_WORDS[v.lower()]
+        elif k == 'is' and v.lower() in ('owned', 'free', 'firstprint', 'promo', 'ub', 'fullart', 'reprint'):
+            field = {'firstprint': 'first_print', 'fullart': 'full_art'}.get(v.lower(), v.lower())
+            out[field] = 'exclude' if neg else 'require'
+        else:
+            words.append(m.group(0))
+    if words:
+        out['name'] = ' '.join(words)
+    return out
+
+
+def expand_query(values: dict) -> dict:
+    """``values`` with the search line's syntax turned into filters (the keys win over the form's fields)."""
+    values = dict(values or {})
+    line = values.get('name')
+    if isinstance(line, str) and has_syntax(line):
+        parsed = parse_query(line)
+        values.pop('name', None)
+        values.update(parsed)
+    return values
+
+
+def has_syntax(text: str) -> bool:
+    """True when the search line uses at least one key (``t:``, ``mv<=3`` …)."""
+    for m in _TOKEN.finditer(text or ''):
+        neg, key, op, value, plain = m.groups()
+        if plain is None and key and key.lower() in (set(_TEXT_KEYS) | set(_COLOR_KEYS) | set(_NUMBER_KEYS)
+                                                     | {'r', 'rarity', 'f', 'format', 'legal', 'is'}):
+            return True
+    return False
 
 
 def request_values(args) -> dict:
@@ -298,8 +401,10 @@ def conditions(filters: dict, *, deck=None, owned=None, claimed=None) -> list:
 SORT_COLUMNS = {'name': Card.name, 'price': Card.price_eur, 'cmc': Card.cmc, 'released': Card.released_at}
 
 
-def search(filters: dict, options: dict, *, player_id=None, deck=None) -> dict:
-    """One page of results: ``{'results', 'total', 'page', 'pages', 'view'}``."""
+def search(filters: dict, options: dict, *, player_id=None, deck=None, page_size: int = PAGE_SIZE) -> dict:
+    """One page of results: ``{'results', 'total', 'page', 'pages', 'view'}``. ``page_size`` is at most
+    ``PAGE_SIZE`` (the panel beside the cards shows a short list)."""
+    PAGE = max(1, min(int(page_size), PAGE_SIZE))
     owned, claimed = collection_counts(player_id)
     conds = conditions(filters, deck=deck, owned=owned, claimed=claimed)
     page, view = options['page'], options['view']
@@ -312,7 +417,7 @@ def search(filters: dict, options: dict, *, player_id=None, deck=None) -> dict:
         order = [sa.case((Card.id.in_(owned_ids), 0), else_=1),          # owned printings first
                  (column.desc() if desc else column.asc()).nulls_last(), Card.name, Card.id]
         cards = list(db.session.scalars(sa.select(Card).where(*conds).order_by(*order)
-                                        .offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)))
+                                        .offset((page - 1) * PAGE).limit(PAGE)))
     else:
         agg = {'name': sa.func.min(Card.name), 'price': sa.func.min(Card.price_eur),
                'cmc': sa.func.min(Card.cmc), 'released': sa.func.max(Card.released_at)}[options['sort']]
@@ -322,11 +427,11 @@ def search(filters: dict, options: dict, *, player_id=None, deck=None) -> dict:
         key = grouped.c.k.desc() if desc else grouped.c.k.asc()
         oracle_ids = list(db.session.scalars(
             sa.select(grouped.c.oracle_id).order_by(key.nulls_last(), grouped.c.n, grouped.c.oracle_id)
-            .offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)))
+            .offset((page - 1) * PAGE).limit(PAGE)))
         printings = list(db.session.scalars(sa.select(Card).where(Card.oracle_id.in_(oracle_ids or ['-']), *conds)))
         cards = [representative([p for p in printings if p.oracle_id == oid], owned) for oid in oracle_ids]
     results = describe(cards, owned=owned, claimed=claimed, player_id=player_id, deck=deck)
-    pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+    pages = max(1, (total + PAGE - 1) // PAGE)
     return {'results': results, 'total': total, 'page': page, 'pages': pages, 'view': view}
 
 

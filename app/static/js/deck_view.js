@@ -288,6 +288,31 @@
         return b;
     }
 
+    // − count + for one line (owner, deck not linked). On a card it shows on hover or focus, in the corner that
+    // stays visible in a stack; in the table and the list it sits where the count is.
+    function stepper(e, cls) {
+        var box = el('span', 'dv-step ' + cls);
+        box.setAttribute('role', 'group');
+        box.setAttribute('aria-label', t('Copies of %(name)s', { name: e.name }));
+        var minus = el('button', 'dv-step-btn', '\u2212');
+        minus.type = 'button';
+        minus.setAttribute('data-step', '-1');
+        minus.setAttribute('data-line', e.component_id);
+        minus.title = e.count > 1 ? t('One copy less') : t('Remove from the deck');
+        minus.setAttribute('aria-label', minus.title);
+        if (e.count <= 1) { minus.classList.add('is-remove'); }
+        var plus = el('button', 'dv-step-btn', '+');
+        plus.type = 'button';
+        plus.setAttribute('data-step', '1');
+        plus.setAttribute('data-line', e.component_id);
+        plus.title = t('One copy more');
+        plus.setAttribute('aria-label', plus.title);
+        box.appendChild(minus);
+        box.appendChild(el('span', 'dv-step-n', String(e.count)));
+        box.appendChild(plus);
+        return box;
+    }
+
     function hlClass(e) {
         if (!highlight) { return ''; }
         return e.categories.indexOf(highlight) !== -1 ? ' is-hl' : ' is-dim';
@@ -395,6 +420,7 @@
                     b.appendChild(q);
                 }
                 li.appendChild(b);
+                if (canDrop) { li.appendChild(stepper(e, 'dv-step-card')); }
                 var m = marker(e);
                 if (m) { li.appendChild(m); }
                 var w = warnMark(e);
@@ -441,7 +467,10 @@
     function cell(col, e) {
         var td = el('td', 'dv-col-' + col);
         switch (col) {
-            case 'count': td.textContent = String(e.count); break;
+            case 'count':
+                if (canDrop) { td.appendChild(stepper(e, 'dv-step-inline')); }
+                else { td.textContent = String(e.count); }
+                break;
             case 'name':
                 var b = cardButton(e, 'stack-card-btn dv-name-btn');
                 b.textContent = e.name;
@@ -545,7 +574,8 @@
             var ul = el('ul', 'dv-list-items');
             g.cards.forEach(function (e) {
                 var li = el('li', 'dv-list-item' + hlClass(e));
-                li.appendChild(el('span', 'dv-list-count', e.count + '\u00d7'));
+                if (canDrop) { li.appendChild(stepper(e, 'dv-step-inline dv-list-count')); }
+                else { li.appendChild(el('span', 'dv-list-count', e.count + '\u00d7')); }
                 var b = cardButton(e, 'stack-card-btn dv-name-btn');
                 b.textContent = e.name;
                 li.appendChild(b);
@@ -635,6 +665,7 @@
                 }
                 if (e.count > 1) { b.appendChild(el('span', 'stack-card-qty', String(e.count))); }
                 li.appendChild(b);
+                if (canDrop) { li.appendChild(stepper(e, 'dv-step-card')); }
                 ul.appendChild(li);
             });
             if (!s.entries.length) { ul.appendChild(el('li', 'dv-muted', t('No cards'))); }
@@ -1244,6 +1275,27 @@
         else { dropNew(zone, e.dataTransfer); }
         endDrag();
     });
+
+    /* ── − / + on a card, in the table and in the list ─────────────────────────────────────────────── */
+    var stepping = {};            // line id -> a change is on its way (one at a time per line)
+    document.addEventListener('click', function (ev) {
+        var btn = ev.target.closest ? ev.target.closest('.dv-step-btn[data-step]') : null;
+        if (!btn || !canDrop) { return; }
+        ev.preventDefault();
+        ev.stopPropagation();
+        var line = btn.getAttribute('data-line');
+        if (stepping[line]) { return; }
+        stepping[line] = true;
+        var delta = parseInt(btn.getAttribute('data-step'), 10);
+        var n = btn.parentNode.querySelector('.dv-step-n');
+        if (n) { n.textContent = String(Math.max(0, (parseInt(n.textContent, 10) || 0) + delta)); }   // shown at once
+        btn.parentNode.classList.add('is-busy');
+        post('/decks/' + encodeURIComponent(deckId) + '/cards/' + encodeURIComponent(line) + '/step', { delta: delta })
+            .then(function (d) { if (d.removed) { say(d.message || ''); } })
+            .catch(function (err) { say(err.message, true); })
+            .then(function () { return reload(); })
+            .then(function () { delete stepping[line]; }, function () { delete stepping[line]; });
+    }, true);
 
     if ($('dv-layout-reset')) {
         $('dv-layout-reset').addEventListener('click', function () { settings.layout = []; changed(); });

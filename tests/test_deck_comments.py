@@ -191,13 +191,15 @@ def test_the_primer_length_is_limited():
 
 # --- pages ---------------------------------------------------------------------------------------
 
-def test_the_deck_page_shows_primer_and_comments(app, base):
+def test_the_deck_page_shows_the_primer_but_not_the_comments(app, base):
     _deck().primer = 'Play [[Lightning Bolt]]'
     svc.add_comment(_deck(), _user(2), '<b>not bold</b>')
     _db.session.commit()
     html = _client(app, 3).get('/decks/overview/1').get_data(as_text=True)
     assert 'id="primer"' in html and 'data-card-id="bolt"' in html and 'id="card-modal"' in html
-    assert 'id="comments"' in html and '&lt;b&gt;not bold&lt;/b&gt;' in html
+    # The comments are hidden for now (owner decision); they are kept in the database.
+    assert 'id="comments"' not in html and 'not bold' not in html
+    assert len(svc.threads(_deck(), _user(2))) == 1
 
 
 def test_a_private_deck_shows_no_comments_to_others(app, base):
@@ -241,8 +243,8 @@ def test_the_comments_page_marks_comments_as_read(app, base):
     _db.session.commit()
     client = _client(app, 1)
     menu = client.get('/decks/1').get_data(as_text=True)
-    assert 'id="comments-badge"' in menu
-    html = client.get('/decks/comments').get_data(as_text=True)
+    assert 'id="comments-badge"' not in menu and 'id="nav-comments"' not in menu   # hidden for now
+    html = client.get('/decks/comments').get_data(as_text=True)                   # the page still works
     assert 'Hello Alice' in html and 'my-comments' in html
     assert svc.unread_count(_user(1)) == 0
 

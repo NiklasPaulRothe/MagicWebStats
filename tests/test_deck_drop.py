@@ -258,6 +258,50 @@ def test_a_viewer_of_someone_elses_deck_gets_no_warning(app, base):
     assert '"can_drop": false' in html and '"drop_locked": false' in html
 
 
+# --- − / + on a card ------------------------------------------------------------------------
+
+def test_plus_and_minus_change_the_copies_one_at_a_time(app, base):
+    line = _line(count=4)
+    client = _client(app, 1)
+    r = client.post(f"/decks/1/cards/{line.id}/step", json={"delta": 1})
+    assert r.status_code == 200 and r.get_json()["count"] == 5
+    assert client.post(f"/decks/1/cards/{line.id}/step", json={"delta": -1}).get_json()["count"] == 4
+    assert _db.session.get(DeckComponent, line.id).count == 4
+    kinds = list(_db.session.scalars(sa.select(DeckEvent.kind).order_by(DeckEvent.id)))
+    assert kinds == ["card_quantity", "card_quantity"]                     # each one its own change
+
+
+def test_minus_on_the_last_copy_removes_the_card(app, base):
+    line = _line(count=1)
+    r = _client(app, 1).post(f"/decks/1/cards/{line.id}/step", json={"delta": -1})
+    assert r.status_code == 200 and r.get_json()["removed"] is True
+    assert _db.session.get(DeckComponent, line.id) is None
+    assert _db.session.scalar(sa.select(DeckEvent.kind)) == "card_remove"
+
+
+def test_the_step_route_checks_its_input(app, base):
+    line = _line(count=999)
+    client = _client(app, 1)
+    assert client.post(f"/decks/1/cards/{line.id}/step", json={"delta": 2}).status_code == 409
+    assert client.post(f"/decks/1/cards/{line.id}/step", json={"delta": 1}).status_code == 409   # at most 999
+    assert client.post("/decks/1/cards/999999/step", json={"delta": 1}).status_code == 409
+
+
+def test_the_step_route_is_for_the_owner_of_a_deck_that_is_not_linked(app, base):
+    line = _line()
+    assert _client(app, 2).post(f"/decks/1/cards/{line.id}/step", json={"delta": 1}).status_code == 403
+
+
+def test_the_step_route_refuses_a_linked_deck(app, base):
+    line = _line(deck_id=2)
+    assert _client(app, 1).post(f"/decks/2/cards/{line.id}/step", json={"delta": 1}).status_code == 403
+
+
+def test_the_step_route_needs_a_login(app, base):
+    r = app.test_client().post("/decks/1/cards/1/step", json={"delta": 1})
+    assert r.status_code in (301, 302) and "/login" in r.headers["Location"]
+
+
 # --- the stack layout ----------------------------------------------------------------------
 
 def test_the_layout_is_cleaned():

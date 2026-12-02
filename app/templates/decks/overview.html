@@ -6,6 +6,7 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/deck_overview.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/card_search.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/search_panel.css') }}">
 {# The primer and the comments use the deck page's card styles. #}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/deckdetail.css') }}">
 {% endblock %}
@@ -214,16 +215,7 @@
 
     {# The card search beside the cards (spec S7 panel, now on the cards page). It collapses; the choice is remembered. #}
     {% if search %}
-    {% import "cards/_search.html" as cs with context %}
-    <aside class="dv-side" id="dv-search" aria-label="{{ _('Card search') }}">
-        <div class="dv-side-head">
-            <h2>{{ _('Search cards') }}</h2>
-            <button type="button" class="dv-btn" id="dv-search-close" aria-label="{{ _('Collapse the search') }}">&raquo;</button>
-        </div>
-        {{ cs.search_form(url_for('decks.deck_overview', deck_id=deck_id), search.filters, search.options, search.has_player, deck=search_deck, extra_hidden=({'board': board_selected} if board_selected != 'counted' else none)) }}
-        {{ cs.presets_box(search.presets, search_deck, request.full_path) }}
-        {{ cs.results(search, add={'deck': search_deck, 'boards': search_boards, 'last_board': search_last_board, 'back': request.full_path, 'drag': True}) }}
-    </aside>
+    {% include 'decks/_search_panel.html' %}
     <script>
     // Open or collapse the card search; the choice is remembered in this browser. A search that was just
     // sent (s=1) always shows the panel.
@@ -545,6 +537,7 @@
 
 <script src="{{ url_for('static', filename='js/deck_view.js') }}" defer></script>
 {% if is_owner and not deck_linked %}<script src="{{ url_for('static', filename='js/deck_add_card.js') }}" defer></script>{% endif %}
+{% if search %}<script src="{{ url_for('static', filename='js/deck_search_panel.js') }}" defer></script>{% endif %}
 <script src="{{ url_for('static', filename='js/card_modal.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/card_preview.js') }}" defer></script>
 {% if is_owner %}

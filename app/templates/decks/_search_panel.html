@@ -1,0 +1,285 @@
+{# The card search beside the deck's cards (design: filter tabs and a dense list; the search line also takes
+   Scryfall-like keys). Expects `search` (cards.routes.search_context), `search_deck`, `search_boards`,
+   `board_selected`, `deck_id`. The full result list opens in a popup with large tiles (_search_all.html). #}
+{% set f = search.form_filters %}
+{% set r = search.result %}
+{% set tab = request.args.get('tab') if request.args.get('tab') in ('basics', 'numbers', 'printing', 'mine') else 'basics' %}
+{% if tab == 'mine' and not search.has_player %}{% set tab = 'basics' %}{% endif %}
+{% set tab_keys = {
+    'basics': ['type', 'text', 'oracle_tag', 'colors', 'identity', 'rarity', 'deck_identity', 'deck_legal'],
+    'numbers': ['cmc_min', 'cmc_max', 'power_min', 'power_max', 'toughness_min', 'toughness_max', 'price_min', 'price_max'],
+    'printing': ['set', 'legal', 'first_print', 'ub', 'promo', 'funny', 'oversized', 'full_art', 'reprint', 'frame', 'border', 'finish'],
+    'mine': ['owned', 'free']} %}
+{% set target_board = board_selected if board_selected != 'counted' else (search_boards|selectattr('kind', 'equalto', 'main')|map(attribute='id')|first) %}
+
+{% macro seg3(name, label) %}
+{# any / only / without as three small segments (radio buttons) #}
+<div class="sp-seg3" role="radiogroup" aria-label="{{ label }}">
+    <span class="sp-seg3-label">{{ label }}</span>
+    {% for value, text in [('', _('any')), ('require', _('only')), ('exclude', _('without'))] %}
+    <label class="sp-seg3-opt"><input type="radio" name="{{ name }}" value="{{ value }}"{% if (f.get(name) or '') == value %} checked{% endif %}><span>{{ text }}</span></label>
+    {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro pips(name) %}
+<div class="sp-pips" role="group" aria-label="{{ _('Color') if name == 'colors' else _('Color identity') }}">
+    {% for c, label in [('W', _('White')), ('U', _('Blue')), ('B', _('Black')), ('R', _('Red')), ('G', _('Green')), ('C', _('Colorless'))] %}
+    <label class="sp-pip sp-pip-{{ c }}" title="{{ label }}"><input type="checkbox" name="{{ name }}" value="{{ c }}"{% if c in f.get(name, []) %} checked{% endif %}><span aria-hidden="true">{{ c }}</span><span class="dv-sr-only">{{ label }}</span></label>
+    {% endfor %}
+    <select name="{{ name }}_mode" class="sp-input sp-input-small" aria-label="{{ _('How the colors match') }}">
+        {% for value, text in [('including', _('including')), ('exactly', _('exactly')), ('at_most', _('at most'))] %}
+        <option value="{{ value }}"{% if f.get(name ~ '_mode') == value %} selected{% endif %}>{{ text }}</option>
+        {% endfor %}
+    </select>
+</div>
+{% endmacro %}
+
+{% macro range_pair(label, lo, hi, step=1) %}
+<div class="sp-range">
+    <span class="sp-label">{{ label }}</span>
+    <input type="number" class="sp-input" name="{{ lo }}" min="0" step="{{ step }}" value="{{ f.get(lo, '') }}" aria-label="{{ label }} {{ _('from') }}" placeholder="{{ _('from') }}">
+    <span class="sp-dash">&ndash;</span>
+    <input type="number" class="sp-input" name="{{ hi }}" min="0" step="{{ step }}" value="{{ f.get(hi, '') }}" aria-label="{{ label }} {{ _('to') }}" placeholder="{{ _('to') }}">
+</div>
+{% endmacro %}
+
+{% macro mana(cost) %}{% for sym in (cost or '').replace('{', '').split('}') if sym %}<span class="sp-sym sp-sym-{{ sym|replace('/', '') }}">{{ sym }}</span>{% endfor %}{% endmacro %}
+
+<aside class="dv-side sp-panel" id="dv-search" aria-label="{{ _('Card search') }}">
+    <div class="sp-head">
+        <h2 class="sp-title">{{ _('Search cards') }}</h2>
+        <details class="sp-presets" id="search-presets">
+            <summary class="sp-btn">{{ _('Presets') }} &#9662;</summary>
+            <div class="sp-menu">
+                {% for p in search.presets %}
+                <div class="sp-menu-row">
+                    <a href="{{ url_for('decks.deck_overview', deck_id=deck_id) }}?preset={{ p.id }}">{{ p.name }}</a>
+                    <small>{% if p.deck_id %}{{ _('this deck') }}{% else %}{{ _('all decks') }}{% endif %}{% if p.is_default %} &middot; {{ _('default') }}{% endif %}</small>
+                    <form method="post" action="{{ url_for('cards.card_search_preset_default', preset_id=p.id) }}" class="sp-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="back" value="{{ request.full_path }}">
+                        <input type="hidden" name="on" value="{{ '0' if p.is_default else '1' }}">
+                        <button type="submit" class="sp-link">{{ _('No longer default') if p.is_default else _('Make default') }}</button>
+                    </form>
+                    <form method="post" action="{{ url_for('cards.card_search_preset_delete', preset_id=p.id) }}" class="sp-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="back" value="{{ request.full_path }}">
+                        <button type="submit" class="sp-link">{{ _('Delete') }}</button>
+                    </form>
+                </div>
+                {% else %}
+                <p class="sp-muted">{{ _('No presets yet.') }}</p>
+                {% endfor %}
+                <form method="post" action="{{ url_for('cards.card_search_preset_save') }}" id="preset-save-form" class="sp-preset-save">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="back" value="{{ request.full_path }}">
+                    <input type="hidden" name="deck_id" value="{{ deck_id }}">
+                    {% for k, v in request.args.items(multi=True) %}{% if k not in ('s', 'page', 'deck_id', 'preset', 'tab') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+                    <input type="text" class="sp-input" name="preset_name" maxlength="60" required placeholder="{{ _('Preset name') }}" aria-label="{{ _('Preset name') }}">
+                    <select name="scope" class="sp-input" aria-label="{{ _('Scope') }}">
+                        <option value="all">{{ _('for all my decks') }}</option>
+                        <option value="deck">{{ _('for this deck') }}</option>
+                    </select>
+                    <label class="sp-check"><input type="checkbox" name="make_default"> {{ _('use as default') }}</label>
+                    <button type="submit" class="sp-btn">{{ _('Save the current filters') }}</button>
+                </form>
+            </div>
+        </details>
+        <button type="button" class="sp-btn sp-icon" id="dv-search-close" aria-label="{{ _('Collapse the search') }}">&raquo;</button>
+    </div>
+
+    <form method="get" action="{{ url_for('decks.deck_overview', deck_id=deck_id) }}" class="sp-form" id="card-search-form">
+        <input type="hidden" name="s" value="1">
+        <input type="hidden" name="deck_id" value="{{ deck_id }}">
+        {% if board_selected != 'counted' %}<input type="hidden" name="board" value="{{ board_selected }}">{% endif %}
+
+        <div class="sp-line">
+            <input type="search" class="sp-input sp-query" name="name" value="{{ search.query }}" maxlength="300"
+                   placeholder="{{ _('Card name, or keys like t:creature c:g mv<=3') }}" aria-label="{{ _('Card name') }}" spellcheck="false">
+            <details class="sp-help">
+                <summary class="sp-btn sp-icon" aria-label="{{ _('Search keys') }}" title="{{ _('Search keys') }}">?</summary>
+                <div class="sp-menu sp-help-box">
+                    <p>{{ _('Plain words search the name. Optional keys:') }}</p>
+                    <dl>
+                        {% for keys, label in [
+                            ('t:elf', _('type')),
+                            ('o:"draw a card"', _('rules text')),
+                            ('c:gw · c=g · id:bg', _('color (including / exactly), color identity (at most)')),
+                            ('mv<=3 · pow>=4 · tou=2', _('mana value, power, toughness')),
+                            ('r:m · s:mh3 · f:pauper', _('rarity, set, legal in')),
+                            ('tag:ramp · eur<2', _('oracle tag, price in €')),
+                            ('is:owned · -is:owned · is:free', _('your collection'))] %}
+                        <dt>{{ keys }}</dt><dd>{{ label }}</dd>
+                        {% endfor %}
+                    </dl>
+                </div>
+            </details>
+        </div>
+
+        <div class="sp-tabs" role="tablist">
+            {% for key, label in [('basics', _('Basics')), ('numbers', _('Numbers')), ('printing', _('Printing')), ('mine', _('Mine'))] %}
+            {% if key != 'mine' or search.has_player %}
+            {% set active = tab_keys[key]|select('in', f)|list|length %}
+            <input type="radio" name="tab" value="{{ key }}" id="sp-tab-{{ key }}" class="sp-tab-radio"{% if tab == key %} checked{% endif %}>
+            <label for="sp-tab-{{ key }}" class="sp-tab" role="tab">{{ label }}{% if active %} <span class="sp-badge">{{ active }}</span>{% endif %}</label>
+            {% endif %}
+            {% endfor %}
+
+            <div class="sp-pane" data-pane="basics">
+                <div class="sp-grid2">
+                    <label class="sp-field"><span class="sp-label">{{ _('Type') }}</span><input type="search" class="sp-input" name="type" value="{{ f.get('type', '') }}" maxlength="100" placeholder="{{ _('for example: legendary elf') }}"></label>
+                    <label class="sp-field"><span class="sp-label">{{ _('Oracle tag') }}</span><input type="search" class="sp-input" name="oracle_tag" value="{{ f.get('oracle_tag', '') }}" maxlength="100" placeholder="{{ _('for example: ramp') }}"></label>
+                </div>
+                <label class="sp-field"><span class="sp-label">{{ _('Rules text') }}</span><input type="search" class="sp-input" name="text" value="{{ f.get('text', '') }}" maxlength="100" placeholder="{{ _('for example: draw a card') }}"></label>
+                <span class="sp-label">{{ _('Color') }}</span>{{ pips('colors') }}
+                <span class="sp-label">{{ _('Color identity') }}</span>{{ pips('identity') }}
+                <span class="sp-label">{{ _('Rarity') }}</span>
+                <div class="sp-chips" role="group" aria-label="{{ _('Rarity') }}">
+                    {% for value, short, label in [('common', 'C', _('Common')), ('uncommon', 'U', _('Uncommon')), ('rare', 'R', _('Rare')), ('mythic', 'M', _('Mythic'))] %}
+                    <label class="sp-chip" title="{{ label }}"><input type="checkbox" name="rarity" value="{{ value }}"{% if value in f.get('rarity', []) %} checked{% endif %}><span aria-hidden="true">{{ short }}</span><span class="dv-sr-only">{{ label }}</span></label>
+                    {% endfor %}
+                </div>
+                {{ seg3('deck_identity', _("In this deck's colors")) }}
+                {{ seg3('deck_legal', _("Legal in this deck's format")) }}
+            </div>
+
+            <div class="sp-pane" data-pane="numbers">
+                {{ range_pair(_('Mana value'), 'cmc_min', 'cmc_max') }}
+                {{ range_pair(_('Power'), 'power_min', 'power_max') }}
+                {{ range_pair(_('Toughness'), 'toughness_min', 'toughness_max') }}
+                {{ range_pair(_('Price (€)'), 'price_min', 'price_max', 0.5) }}
+            </div>
+
+            <div class="sp-pane" data-pane="printing">
+                <div class="sp-grid2">
+                    <label class="sp-field"><span class="sp-label">{{ _('Set code') }}</span><input type="text" class="sp-input" name="set" value="{{ f.get('set', '') }}" maxlength="10"></label>
+                    <label class="sp-field"><span class="sp-label">{{ _('Legal in') }}</span>
+                        <select name="legal" class="sp-input">
+                            <option value="">{{ _('any format') }}</option>
+                            {% for key, label in [('commander', 'Commander'), ('brawl', 'Brawl'), ('pauper', 'Pauper'), ('modern', 'Modern'), ('standard', 'Standard')] %}
+                            <option value="{{ key }}"{% if f.get('legal') == key %} selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                </div>
+                {{ seg3('first_print', _('First printing')) }}
+                {{ seg3('ub', _('Universes Beyond')) }}
+                {{ seg3('promo', _('Promo')) }}
+                {{ seg3('full_art', _('Full art')) }}
+                {{ seg3('reprint', _('Reprint')) }}
+                {{ seg3('funny', _('Un-sets')) }}
+                {{ seg3('oversized', _('Oversized')) }}
+                {% for key, label, choices in [
+                    ('frame', _('Frame'), [('1993', '1993'), ('1997', '1997'), ('2003', '2003'), ('2015', '2015'), ('future', _('Future'))]),
+                    ('border', _('Border'), [('black', _('Black')), ('white', _('White')), ('borderless', _('Borderless')), ('silver', _('Silver')), ('gold', _('Gold'))]),
+                    ('finish', _('Finish'), [('nonfoil', _('Non-foil')), ('foil', _('Foil')), ('etched', _('Etched'))])] %}
+                <div class="sp-valued">
+                    <span class="sp-seg3-label">{{ label }}</span>
+                    <select name="{{ key }}" class="sp-input sp-input-small" aria-label="{{ label }}">
+                        <option value="">{{ _('any') }}</option>
+                        {% for value, text in choices %}<option value="{{ value }}"{% if f.get(key) == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+                    </select>
+                    <select name="{{ key }}_state" class="sp-input sp-input-small" aria-label="{{ label }}">
+                        <option value="require"{% if f.get(key ~ '_state') != 'exclude' %} selected{% endif %}>{{ _('only') }}</option>
+                        <option value="exclude"{% if f.get(key ~ '_state') == 'exclude' %} selected{% endif %}>{{ _('without') }}</option>
+                    </select>
+                </div>
+                {% endfor %}
+            </div>
+
+            {% if search.has_player %}
+            <div class="sp-pane" data-pane="mine">
+                {{ seg3('owned', _('In my collection')) }}
+                {{ seg3('free', _('Free copies')) }}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="sp-actions">
+            <button type="submit" class="sp-btn sp-primary">{{ _('Search') }}</button>
+            <a class="sp-link" href="{{ url_for('decks.deck_overview', deck_id=deck_id) }}?s=1&amp;deck_id={{ deck_id }}{% if board_selected != 'counted' %}&amp;board={{ board_selected }}{% endif %}">{{ _('Clear filters') }}</a>
+            <span class="sp-sort">
+                <select name="sort" class="sp-input sp-input-small" aria-label="{{ _('Sort by') }}">
+                    {% for key, label in [('name', _('Name')), ('price', _('Price')), ('cmc', _('Mana value')), ('released', _('Release date'))] %}
+                    <option value="{{ key }}"{% if search.options.sort == key %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <select name="dir" class="sp-input sp-input-small" aria-label="{{ _('Direction') }}">
+                    <option value="asc"{% if search.options.dir == 'asc' %} selected{% endif %}>&#8593;</option>
+                    <option value="desc"{% if search.options.dir == 'desc' %} selected{% endif %}>&#8595;</option>
+                </select>
+            </span>
+        </div>
+        <input type="hidden" name="view" value="{{ search.options.view }}">
+    </form>
+
+    {% if r %}
+    <div class="sp-results-head">
+        <strong>{{ ngettext('%(num)s card', '%(num)s cards', r.total) if r.view == 'cards' else ngettext('%(num)s printing', '%(num)s printings', r.total) }}</strong>
+        {% set parts = [] %}
+        {% for k, v in request.args.items(multi=True) if k not in ('view', 'page', 's') %}{% set _p = parts.append(k|urlencode ~ '=' ~ v|urlencode) %}{% endfor %}
+        {% set _p = parts.append('s=1') %}{% set _p = parts.append('view=' ~ ('prints' if r.view == 'cards' else 'cards')) %}
+        <a class="sp-link" href="{{ url_for('decks.deck_overview', deck_id=deck_id) }}?{{ parts|join('&') }}">{{ _('show every printing') if r.view == 'cards' else _('one per card') }}</a>
+    </div>
+    <ul class="sp-results cs-results" id="search-results">
+        {% for c in r.results %}
+        <li class="sp-row cs-result" data-card-id="{{ c.card_id }}" draggable="true" data-card-name="{{ c.name }}"
+            data-exact="{{ 1 if r.view == 'prints' else 0 }}"{% if c.image %} data-preview="{{ c.image }}"{% endif %}
+            title="{{ _('Drag into the deck to add it') }}">
+            {% if c.image %}<img src="{{ c.image }}" alt="" loading="lazy" class="sp-thumb" draggable="false">{% else %}<span class="sp-thumb"></span>{% endif %}
+            <div class="sp-row-main">
+                <div class="sp-row-name"><strong>{{ c.name }}</strong> <span class="sp-cost">{{ mana(c.mana_cost) }}</span>
+                    {% if c.outside_identity %}<span class="dv-warn" title="{{ _("Outside the commander's colors") }}">&#9888;</span>{% endif %}
+                </div>
+                <div class="sp-row-sub">{{ c.type_line }} &middot; {{ c.price_eur|eur if c.price_eur is not none else _('no price') }}{% if r.view == 'prints' %} &middot; {{ c.set_code }}{% endif %}{% if c.not_legal %} &middot; <span class="sp-warn">{{ _('not legal') }}</span>{% endif %}</div>
+            </div>
+            <div class="sp-row-badges">
+                {% if search.has_player and c.free %}<span class="sp-badge-ok">{{ _('%(num)s free', num=c.free) }}</span>
+                {% elif search.has_player and c.owned %}<span class="sp-badge-warn">{{ _('owned') }}</span>{% endif %}
+                {% if c.decks %}<span class="sp-badge-deck" title="{{ c.decks|map(attribute='name')|join(', ') }}">{{ ngettext('in %(num)s deck', 'in %(num)s decks', c.decks|length) }}</span>{% endif %}
+            </div>
+            <form method="post" action="{{ url_for('decks.deck_card_add', deck_id=deck_id) }}" class="sp-add cs-quick-add">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="rev" value="{{ deck_rev(deck_id) }}">
+                <input type="hidden" name="back" value="{{ request.full_path }}">
+                <input type="hidden" name="next" value="overview">
+                {% if r.view == 'prints' %}<input type="hidden" name="card_id" value="{{ c.card_id }}">{% endif %}
+                <input type="hidden" name="name" value="{{ c.name }}">
+                <input type="hidden" name="quantity" value="1">
+                <input type="hidden" name="count" value="1">
+                {# The board travels with the button that was pressed: "+" = the open board tab (Main: the main board). #}
+                <button type="submit" class="sp-plus" name="board_id" value="{{ target_board }}" title="{{ _('Add one copy') }}" aria-label="{{ _('Add %(name)s', name=c.name) }}">+</button>
+                <details class="sp-more">
+                    <summary class="sp-plus sp-caret" aria-label="{{ _('More') }}">&#9662;</summary>
+                    <div class="sp-menu sp-menu-right">
+                        {% for b in search_boards %}
+                        <button type="submit" class="sp-menu-item" name="board_id" value="{{ b.id }}">{{ _('Add to %(board)s', board=b.name) }}</button>
+                        {% endfor %}
+                        {% if search.has_player %}
+                        <button type="submit" class="sp-menu-item" formaction="{{ url_for('collection.acquire_add') }}" name="card_id" value="{{ c.card_id }}" data-wishlist="1">{{ _('Add to wishlist') }}</button>
+                        {% endif %}
+                    </div>
+                </details>
+            </form>
+        </li>
+        {% else %}
+        <li class="sp-empty">{{ _('No cards match these filters.') }}</li>
+        {% endfor %}
+    </ul>
+    {% if r.total %}
+    <button type="button" class="sp-btn sp-all" id="sp-view-all"
+            data-url="{{ url_for('decks.deck_card_search_all', deck_id=deck_id) }}">{{ ngettext('View all %(num)s result', 'View all %(num)s results', r.total) }}</button>
+    {% endif %}
+    {% endif %}
+</aside>
+
+{# The full result list: large tiles, more per page; each tile adds with a count and a board. #}
+<div class="ch-modal" id="sp-all-modal" hidden role="dialog" aria-modal="true" aria-labelledby="sp-all-title">
+    <div class="ch-backdrop" data-sp-close="1"></div>
+    <div class="ch-dialog ch-dialog-wide sp-all-dialog" role="document">
+        <button type="button" class="ch-close" data-sp-close="1" aria-label="{{ _('Close') }}">&times;</button>
+        <h2 class="ch-title" id="sp-all-title">{{ _('Search results') }}</h2>
+        <div id="sp-all-body" aria-live="polite"></div>
+    </div>
+</div>

@@ -23,6 +23,8 @@ class Config:
     SESSION_COOKIE_DOMAIN = False
     PERSONAL_STATS_USERNAME = os.environ.get('PERSONAL_STATS_USERNAME', 'Niklas')
     DB_SCHEMA = os.environ.get('DB_SCHEMA', 'magic_stats_owner')
+    # Deck comments are hidden for now (owner decision); True shows them and the menu entry again.
+    SHOW_COMMENTS = False
 
 
 class TestingConfig:

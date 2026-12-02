@@ -1153,8 +1153,8 @@ def deck_overview(deck_id):
         from flask import session
         from app.cards.routes import search_context
         from app.services.deck_board_service import deck_boards as list_boards
-        search = search_context(request.args, deck=deck)
-        search_boards = list_boards(deck.id)
+        search = search_context(request.args, deck=deck, page_size=SEARCH_PANEL_SIZE)
+        search_boards = list_boards(deck.id, include_hidden=False)
         search_last_board = session.get(f'search_board_{deck.id}')
 
     return render_template(
@@ -1283,6 +1283,58 @@ def deck_card_drop_new(deck_id):
         return {'name': line.name, 'line_id': line.id, 'message': _('Added %(name)s.', name=line.name)}
 
     return _drop_action(deck_id, action, 'deck_card_add')
+
+
+@bp.route('/<int:deck_id>/cards/<int:line_id>/step', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_card_step(deck_id, line_id):
+    """One copy more or less of a line (the − / + on a card): ``{delta: 1 | -1}``. At zero the line is removed.
+    Owner of a deck that is not linked; one change in the history each time."""
+    from app.services import deck_card_service as cards
+
+    def action(deck, payload):
+        delta = payload.get('delta')
+        if delta not in (1, -1):
+            raise DeckEditError(_('Invalid request.'))
+        line = db.session.get(models.DeckComponent, line_id)
+        if line is None or line.deck_id != deck.id:
+            raise DeckEditError(_('Card not found in this deck.'))
+        count = (line.count or 1) + delta
+        if count <= 0:
+            name = line.name
+            cards.remove_lines(deck, current_user, [line_id])
+            return {'count': 0, 'removed': True, 'message': _('Removed %(name)s.', name=name)}
+        cards.set_quantity(deck, current_user, line_id, count)
+        return {'count': count, 'removed': False}
+
+    return _drop_action(deck_id, action, 'deck_card_step')
+
+
+# The search panel beside the cards lists the first results; "View all" opens the rest in a popup.
+SEARCH_PANEL_SIZE = 15
+
+
+@bp.route('/<int:deck_id>/cards/search-all', methods=['GET'], strict_slashes=False)
+@login_required
+@limiter.limit('60/minute')
+def deck_card_search_all(deck_id):
+    """The full result list of the panel's search as large tiles (an HTML fragment for the popup; owner of a
+    deck that is not linked). Takes the same arguments as the panel, plus ``page``."""
+    from werkzeug.datastructures import MultiDict
+    from app.cards.routes import search_context
+    from app.services.deck_board_service import deck_boards as list_boards
+    from app.services.deck_card_service import is_linked
+    deck = db.get_or_404(models.Deck, deck_id)
+    if not can_edit(deck, current_user) or is_linked(deck):
+        abort(403)
+    args = MultiDict(request.args)
+    args['s'] = '1'
+    search = search_context(args, deck=deck)
+    board = request.args.get('board', type=int)
+    boards = list_boards(deck.id, include_hidden=False)
+    target = board if any(b.id == board for b in boards) else next((b.id for b in boards if b.kind == 'main'), None)
+    return render_template('decks/_search_all.html', search=search, boards=boards, target_board=target,
+                           deck_id=deck.id)
 
 
 @bp.route('/<int:deck_id>/cards/suggest', methods=['GET'], strict_slashes=False)

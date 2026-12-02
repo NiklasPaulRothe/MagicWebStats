@@ -125,9 +125,9 @@ def test_another_user_sees_the_change_count_but_cannot_create_a_version(app, bas
     assert 'id="hub-changed"' in html and 'hub-create-version' not in html
 
 
-def test_the_comments_are_below_the_cards_and_not_on_the_statistics_tab(app, base):
+def test_the_comments_are_hidden_for_now(app, base):
     client = _client(app, 1)
     cards = client.get('/decks/overview/1').get_data(as_text=True)
     stats = client.get('/decks/1').get_data(as_text=True)
-    assert 'id="comments"' in cards and 'id="comments"' not in stats
+    assert 'id="comments"' not in cards and 'id="comments"' not in stats      # SHOW_COMMENTS is off
     assert 'href="/decks/1#comments"' not in cards and '#comments' not in _hub(cards)    # no Comments tab

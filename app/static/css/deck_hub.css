@@ -583,3 +583,41 @@
 }
 .dv-add-status[hidden] { display: none; }
 .dv-add-status.is-error { border-color: var(--color-warn); color: var(--color-warn); }
+
+/* ── − / + for the copies of a line ────────────────────────────────────────────────────────────── */
+
+.dv-step { display: inline-flex; align-items: center; gap: 0; user-select: none; }
+.dv-step-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
+    background: none; border: none; color: var(--color-muted); font: inherit; font-size: 15px; line-height: 1;
+    cursor: pointer; border-radius: 50%;
+}
+.dv-step-btn:hover, .dv-step-btn:focus-visible { color: #141414; background: var(--color-accent); outline: none; }
+.dv-step-btn.is-remove:hover, .dv-step-btn.is-remove:focus-visible { background: var(--color-loss); color: #fff; }
+.dv-step-n { min-width: 1.6em; text-align: center; font-weight: var(--fw-semibold); color: var(--color-text-strong); }
+.dv-step.is-busy { opacity: .6; pointer-events: none; }
+
+/* On a card: a small pill at the bottom, shown while the card is hovered or focused (the hovered card of a
+   stack is uncovered completely). */
+.dv-step-card {
+    position: absolute; left: 50%; bottom: 8px; z-index: 3; transform: translate(-50%, 4px);
+    padding: 2px; background: rgba(20, 20, 20, .9); border: 1px solid var(--accent-border-strong);
+    border-radius: 999px; box-shadow: 0 2px 8px rgba(0, 0, 0, .6); font-size: var(--fs-xs);
+    opacity: 0; pointer-events: none; transition: opacity .12s ease, transform .12s ease;
+}
+.dv-step-card .dv-step-btn { color: var(--color-text-strong); }
+.stack-card:hover > .dv-step-card, .stack-card:focus-within > .dv-step-card,
+.dv-board-strip-card:hover > .dv-step-card, .dv-board-strip-card:focus-within > .dv-step-card {
+    opacity: 1; pointer-events: auto; transform: translate(-50%, 0);
+}
+/* Touch screens have no hover: the pill stays visible. */
+@media (hover: none) {
+    .dv-step-card { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+}
+
+/* In the table and the list: in place of the count, the buttons faint until the row is hovered. */
+.dv-step-inline .dv-step-btn { width: 20px; height: 20px; font-size: 14px; opacity: .35; }
+.dv-table tr:hover .dv-step-inline .dv-step-btn, .dv-list-item:hover .dv-step-inline .dv-step-btn,
+.dv-step-inline .dv-step-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .dv-step-inline .dv-step-btn { opacity: 1; } }
+.dv-list-item .dv-step-inline { flex: none; }
