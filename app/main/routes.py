@@ -2,7 +2,7 @@ import logging
 
 from app import db
 from app.main import bp
-from flask import render_template, redirect, url_for, request, abort
+from flask import render_template, redirect, url_for, request, abort, current_app
 from flask_login import login_required, current_user
 import sqlalchemy as sa
 
@@ -126,7 +126,8 @@ def user(identifier):
         username=username,
         shared_folders=shared_folders_of(spieler.id),
         collection_link=may_see_collection(linked_user, current_user) and not owner,
-        trade_link=trade_may_see(linked_user, current_user) and not owner)
+        trade_link=(current_app.config.get('ENABLE_TRADING')            # trading is parked for now
+                    and trade_may_see(linked_user, current_user) and not owner))
 
 @bp.route('/player/<identifier>')
 @login_required

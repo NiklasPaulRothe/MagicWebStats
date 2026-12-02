@@ -145,6 +145,8 @@
                                 <span class="nav-link__text">{{ _('Card packages') }}</span>
                             </a>
                         </li>
+                        {# Trading is parked until it is refined (config ENABLE_TRADING); the data stays. #}
+                        {% if config.get('ENABLE_TRADING') %}
                         <li>
                             <a class="nav-link {% if request.endpoint and request.endpoint.startswith('trade.') %}is-active{% endif %}"
                                href="{{ url_for('trade.index') }}" id="nav-trade"
@@ -152,6 +154,7 @@
                                 <span class="nav-link__text">{{ _('Trading') }}</span>
                             </a>
                         </li>
+                        {% endif %}
                         {# Comments are hidden for now (config SHOW_COMMENTS); the page and the data stay. #}
                         {% if config.get('SHOW_COMMENTS') %}
                         <li>

@@ -25,6 +25,9 @@ class Config:
     DB_SCHEMA = os.environ.get('DB_SCHEMA', 'magic_stats_owner')
     # Deck comments are hidden for now (owner decision); True shows them and the menu entry again.
     SHOW_COMMENTS = False
+    # Trading (S13 trade lists) is built but parked until it is refined (docs/deckbuilder-planned-later.md).
+    # False: the /trade pages answer 404 and every link to them is hidden; the data stays.
+    ENABLE_TRADING = False
 
 
 class TestingConfig:

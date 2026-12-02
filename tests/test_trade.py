@@ -42,7 +42,9 @@ def _want(player_id, card_id, count=1, finish='Normal', language='EN', offered=T
 
 @pytest.fixture()
 def base(app):
-    """Alice (player 1), Bob (player 2), Root (admin, no player)."""
+    """Alice (player 1), Bob (player 2), Root (admin, no player). Trading is parked in the app (ENABLE_TRADING
+    off); these tests switch it on to test the parked feature itself."""
+    app.config['ENABLE_TRADING'] = True
     with app.app_context():
         for m in MODELS:
             _db.session.query(m).delete()
@@ -61,6 +63,34 @@ def base(app):
         for m in MODELS:
             _db.session.query(m).delete()
         _db.session.commit()
+    app.config.pop('ENABLE_TRADING', None)
+
+
+@pytest.fixture()
+def parked(app, base):
+    """Trading as the app has it now: switched off."""
+    app.config['ENABLE_TRADING'] = False
+    yield
+
+
+def test_parked_trading_answers_404_and_hides_its_links(app, parked):
+    entry = _entry('bolt', 'Lightning Bolt', 2, trade=1)
+    _user(1).trade_visible = True
+    _db.session.commit()
+    client = _client(app, 1)
+    for url in ('/trade/', '/trade/extras', '/trade/matches', '/trade/of/2'):
+        assert client.get(url).status_code == 404, url
+    assert client.post('/trade/visibility', data={'visible': '1'}).status_code == 404
+    page = client.get(f'/collection/entry/{entry.id}/edit').get_data(as_text=True)
+    assert 'entry-trade-form' not in page and 'id="nav-trade"' not in page
+    assert _db.session.get(E, entry.id).for_trade_count == 1                # the data stays
+
+
+def test_parked_trading_hides_the_link_on_the_player_page(app, parked):
+    _user(1).trade_visible = True
+    _db.session.commit()
+    html = _client(app, 2).get('/user/1').get_data(as_text=True)
+    assert 'mds-trade-link' not in html and '/trade/of/1' not in html
 
 
 def _user(uid):

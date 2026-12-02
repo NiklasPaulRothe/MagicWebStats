@@ -47,7 +47,8 @@ def test_a_user_sees_the_new_groups(app, base):
     menu = _menu(app, 1)
     assert _group(menu, "playgroup") == ("Playgroup", ["Dashboard", "Players", "Colors", "Decks"])
     assert _group(menu, "stats") == ("Personal stats", ["Profile", "Deck stats"])
-    assert _group(menu, "deckbuilding") == ("Deckbuilding", ["Decks", "Collection", "Card packages", "Trading"])
+    # Trading is parked (ENABLE_TRADING off) until it is refined.
+    assert _group(menu, "deckbuilding") == ("Deckbuilding", ["Decks", "Collection", "Card packages"])
     assert _group(menu, "manage") == ("Manage", ["Backup"])
     assert "Yours" not in menu and "My Decks" not in menu and "My Deck Stats" not in menu
 

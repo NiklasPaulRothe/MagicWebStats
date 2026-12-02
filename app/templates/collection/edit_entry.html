@@ -51,6 +51,8 @@
         <a href="{{ back }}">{{ _('Cancel') }}</a>
     </form>
 
+    {# Trading is parked until it is refined (config ENABLE_TRADING). #}
+    {% if config.get('ENABLE_TRADING') %}
     <form method="post" action="{{ url_for('trade.set_count', entry_id=entry.id) }}" class="collection-edit-form" id="entry-trade-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
@@ -60,5 +62,6 @@
         </label>
         <button type="submit" class="btn">{{ _('Save') }}</button>
     </form>
+    {% endif %}
 </main>
 {% endblock %}

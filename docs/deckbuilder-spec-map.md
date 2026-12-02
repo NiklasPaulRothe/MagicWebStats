@@ -50,7 +50,7 @@ S13 later                             (playtester, collaborators, trade lists)
 | S10 `collection-2` | P4 | H1 to H7, H9 to H16, G10 | Server-side filters at 25,000 entries, locations, saved views, availability hint, acquire list | L |
 | S11 `analysis-and-versions` | P5 | E2 to E7, E11, E13, F8, D6 | Curve, mana, legality, bracket estimate, version compare, games linked to versions | L |
 | S12 `sharing-comments-backup` | P6 | B5, B9, D12, I4, I5, J3, J5, H18 | Comments with badge, shared folders, card packages, backup and restore, collection visibility | L |
-| S13 `trade-lists` | P7 | H17, C13 | Trade list, want list sharing, trade matches. Playtester, collaborators and the rest: `deckbuilder-planned-later.md` | M |
+| S13 `trade-lists` | P7 | H17, C13 | Trade list, want list sharing, trade matches. **Parked** (built, switched off with `ENABLE_TRADING`, see `deckbuilder-planned-later.md`). Playtester, collaborators and the rest: `deckbuilder-planned-later.md` | M |
 
 ## Status
 

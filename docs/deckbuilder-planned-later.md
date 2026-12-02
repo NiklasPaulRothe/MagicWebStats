@@ -14,6 +14,6 @@ when the owner decides. Moved here from the former S13 on 2026-11-23.
 | D6, F8 | Scryfall-style syntax boxes | Plan says later. |
 | I4 | Folder zip export | Plan says later. |
 | (go-live) | Format and colour-identity lock; one-click commander board fix | Collected during S11 and S12. |
-| C13 | Wishlist and trade list | Done by the general wishlist (S10c) and S13 trade lists. |
-| H17 | Trade list and want list sharing | Now S13. |
+| C13 | Wishlist and trade list | The general wishlist (S10c) is live. The trade list part is parked with H17. |
+| H17 | Trade list and want list sharing (S13 `trade-lists`) | **Built, parked until it is refined** (owner decision, design pass). Not part of the current patch: the switch `ENABLE_TRADING` in `config.py` is off, so the `/trade` pages answer 404 and the links (menu "Trading", the trade box on the collection edit page, "Trade lists" on the player page) are hidden. Everything else stays: migration 023 (`for_trade_count`, `offered`, `trade_visible`), `trade_service`, the templates, backup and restore, the tests (`tests/test_trade.py` switches it on). Local demo data: `scripts/dev/seed_trade_demo.py` (`--undo` removes it). To do when it is picked up: refine the pages and their design, then set `ENABLE_TRADING = True`. |
 

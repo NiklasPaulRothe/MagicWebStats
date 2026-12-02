@@ -1,5 +1,5 @@
 """Trade lists (spec S13). Every route needs a login; other users' lists answer 404 unless they are visible."""
-from flask import abort, flash, redirect, render_template, request, url_for
+from flask import abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app import db, limiter
@@ -8,6 +8,13 @@ from app.models import Player
 from app.services import trade_service as svc
 from app.services.audit import write_audit_log
 from app.trade import bp
+
+
+@bp.before_request
+def _parked():
+    """Trading is parked until it is refined (config ENABLE_TRADING, off): every trade page answers 404."""
+    if not current_app.config.get('ENABLE_TRADING'):
+        abort(404)
 
 
 def _own_player():
