@@ -92,13 +92,6 @@
                                 <span class="nav-link__text">{{ _('Pod Builder') }}</span>
                             </a>
                         </li>
-                        <li>
-                            <a class="nav-link {% if request.endpoint == 'cards.card_search' %}is-active{% endif %}"
-                               href="{{ url_for('cards.card_search') }}"
-                               {% if request.endpoint == 'cards.card_search' %}aria-current="page"{% endif %}>
-                                <span class="nav-link__text">{{ _('Card search') }}</span>
-                            </a>
-                        </li>
                     </ul>
                 </div>
                 {% endif %}

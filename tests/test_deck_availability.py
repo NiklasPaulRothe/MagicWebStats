@@ -340,8 +340,8 @@ def test_add_by_name_and_from_a_search_result_and_edit_the_item(app, base):
     client = _client(app, 1)
     assert client.post("/collection/acquire/add", data={"name": "Lightning Bolt", "count": "2"}).status_code == 302
     assert client.post("/collection/acquire/add", data={"card_id": "ring", "finish": "Foil", "language": "DE",
-                                                        "back": "/cards/search?s=1"}).headers["Location"] \
-        == "/cards/search?s=1"
+                                                        "back": "/decks/1/cards/edit?s=1"}).headers["Location"] \
+        == "/decks/1/cards/edit?s=1"
     items = {i.card_id: i for i in _db.session.scalars(sa.select(AcquireItem))}
     assert items["bolt"].count == 2 and items["ring"].finish == "Foil" and items["ring"].deck_id is None
     r = client.post(f"/collection/acquire/{items['bolt'].id}", data={"action": "update", "count": "5", "note": "n"})
@@ -389,8 +389,8 @@ def test_the_lists_of_other_players_are_closed(app, base):
     assert _db.session.get(AcquireItem, item.id) is not None
 
 
-def test_the_search_page_offers_the_wishlist(app, base):
-    body = _client(app, 1).get("/cards/search?s=1&name=bolt").data.decode()
+def test_the_search_in_a_deck_offers_the_wishlist(app, base):
+    body = _client(app, 1).get("/decks/1/cards/edit?s=1&name=bolt").data.decode()
     assert "Add to wishlist" in body and "/collection/acquire/add" in body
 
 

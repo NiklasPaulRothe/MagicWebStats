@@ -30,7 +30,7 @@ def base(app):
 
 def _menu(app, uid):
     app.test_client_class = FlaskLoginClient
-    html = app.test_client(user=_db.session.get(User, uid)).get("/cards/search").get_data(as_text=True)
+    html = app.test_client(user=_db.session.get(User, uid)).get("/backup/").get_data(as_text=True)
     return html[html.index('id="sidebar"'):html.index('class="sidebar__account"')]
 
 

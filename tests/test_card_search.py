@@ -242,38 +242,40 @@ def test_presets_scope_and_defaults(app, base):
 
 # --- routes ------------------------------------------------------------------------------------------------------
 
-def test_search_page(app, base):
-    client = _client(app, 1)
-    assert client.get("/cards/search").status_code == 200
-    body = client.get("/cards/search?s=1&name=bolt").get_data(as_text=True)
+def test_the_standalone_search_page_is_gone(app, base):
+    # Removed (owner decision); the search lives in the deck pages. The functionality stays.
+    assert _client(app, 1).get("/cards/search?s=1&name=bolt").status_code == 404
+
+
+def test_the_search_in_a_deck_page(app, base):
+    body = _client(app, 1).get("/decks/1/cards/edit?s=1&name=bolt").get_data(as_text=True)
     assert "Lightning Bolt" in body and "Llanowar Elves" not in body
-    assert client.get("/cards/search?s=1&deck_id=1&ub=require").status_code == 200
 
 
 # Flask-Login keeps the user on the app context's ``g``, so a test logs in as ONE user.
-def test_search_with_another_users_deck_is_refused(app, base):
-    assert _client(app, 2).get("/cards/search?s=1&deck_id=1").status_code == 403
+def test_search_in_another_users_deck_is_refused(app, base):
+    assert _client(app, 2).get("/decks/1/cards/edit?s=1&name=bolt").status_code == 403
 
 
 def test_search_without_a_player(app, base):
-    body = _client(app, 3).get("/cards/search?s=1&name=elves").get_data(as_text=True)
-    assert "Llanowar Elves" in body and "In my collection" not in body
+    result = cs.search(cs.clean_filters({"name": "elves"}), cs.clean_options({}), player_id=None)
+    assert [r["name"] for r in result["results"]] == ["Llanowar Elves"]
+    assert result["results"][0]["owned"] == 0
 
 
 def test_search_routes_need_login(app, base):
-    for path in ("/cards/search", "/cards/search?s=1"):
-        r = app.test_client().get(path)
-        assert r.status_code in (301, 302, 401)
     r = app.test_client().post("/cards/search/presets", data={"preset_name": "x"})
     assert r.status_code in (301, 302, 401)
 
 
 def test_preset_routes(app, base):
     client = _client(app, 1)
-    client.post("/cards/search/presets", data={"preset_name": "Mine", "ub": "exclude", "back": "/cards/search"})
+    back = "/decks/1/cards/edit"
+    r = client.post("/cards/search/presets", data={"preset_name": "Mine", "ub": "exclude", "back": back})
+    assert r.headers["Location"].endswith(back)
     preset = _db.session.scalar(sa.select(SearchPreset))
     assert preset.filters == {"ub": "exclude"} and preset.deck_id is None
-    assert "The One Ring" not in client.get(f"/cards/search?preset={preset.id}").get_data(as_text=True)
+    assert "The One Ring" not in client.get(f"/decks/1/cards/edit?preset={preset.id}").get_data(as_text=True)
     client.post(f"/cards/search/presets/{preset.id}/default", data={"on": "1"})
     assert _db.session.get(SearchPreset, preset.id).is_default is True
     client.post(f"/cards/search/presets/{preset.id}/delete", data={})
@@ -310,5 +312,7 @@ def test_panel_on_a_linked_deck_has_no_add_buttons(app, base):
     assert "search-results" in page and 'class="cs-add"' not in page
 
 
-def test_menu_has_card_search(app, base):
-    assert 'href="/cards/search"' in _client(app, 1).get("/cards/search").get_data(as_text=True)
+def test_the_menu_has_no_card_search(app, base):
+    html = _client(app, 1).get("/decks/1/cards/edit").get_data(as_text=True)
+    menu = html[html.index('id="sidebar"'):html.index('class="sidebar__account"')]
+    assert 'href="/cards/search"' not in html and "Card search" not in menu

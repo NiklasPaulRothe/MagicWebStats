@@ -4,7 +4,7 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import and_, or_
 
-from app import db, limiter
+from app import db
 from app.cards import bp
 from app.models import Deck, Player
 from app.services.deck_edit_service import visible_deck_ids_clause
@@ -93,17 +93,8 @@ def search_context(args, *, deck=None, page_size=None):
             'search_deck': deck, 'here': request.full_path.rstrip('?')}
 
 
-@bp.route('/cards/search', methods=['GET'])
-@login_required
-@limiter.limit('60/minute')
-def card_search():
-    deck = None
-    deck_id = request.args.get('deck_id', type=int)
-    if deck_id is not None:
-        deck = db.get_or_404(Deck, deck_id)
-        if deck.player_id != getattr(current_user, 'player_id', None):
-            abort(403)          # the deck context (warnings, presets) is the owner's
-    return render_template('cards/search.html', **search_context(request.args, deck=deck))
+# The standalone search page (/cards/search) was removed (owner decision): the search lives in the deck's
+# cards page and in the card edit page, which both use ``search_context``. The preset routes stay for them.
 
 
 def _preset_deck():
@@ -116,11 +107,12 @@ def _preset_deck():
     return deck
 
 
-def _back(default):
+def _back(default=None):
+    """Back to the deck page the preset form came from (only /decks/... ), else to My Decks."""
     target = request.form.get('back') or ''
-    if (target.startswith('/cards/search') or target.startswith('/decks/')) and not target.startswith('//'):
+    if target.startswith('/decks/') and not target.startswith('//'):
         return redirect(target)
-    return redirect(default)
+    return redirect(default or url_for('decks.my_decks'))
 
 
 @bp.route('/cards/search/presets', methods=['POST'])
@@ -140,7 +132,7 @@ def card_search_preset_save():
     except DeckEditError as error:
         db.session.rollback()
         flash(str(error))
-    return _back(url_for('cards.card_search'))
+    return _back()
 
 
 @bp.route('/cards/search/presets/<int:preset_id>/default', methods=['POST'])
@@ -156,7 +148,7 @@ def card_search_preset_default(preset_id):
     except DeckEditError as error:
         db.session.rollback()
         flash(str(error))
-    return _back(url_for('cards.card_search'))
+    return _back()
 
 
 @bp.route('/cards/search/presets/<int:preset_id>/delete', methods=['POST'])
@@ -172,4 +164,4 @@ def card_search_preset_delete(preset_id):
     except DeckEditError as error:
         db.session.rollback()
         flash(str(error))
-    return _back(url_for('cards.card_search'))
+    return _back()
