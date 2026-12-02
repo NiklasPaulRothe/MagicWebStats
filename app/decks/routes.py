@@ -1202,12 +1202,14 @@ def deck_entries(deck_id):
     viewer = _viewer_player_id()
     board = _board_selection(deck)
     entries = build_deck_entries(deck, viewer, board=board)
-    _apply_rules(deck, entries)
+    rules = _apply_rules(deck, entries)
     # Sideboard and maybeboard lists and the board counts, so a drag and drop can refresh the page in place.
     strips = [{**sb, 'entries': build_deck_entries(deck, viewer, board=sb['id'])} for sb in _strip_boards(deck)]
     tabs = [{'key': str(t['key']), 'count': t['count']} for t in _board_tabs(deck, board)]
+    # The format rules summary of the header, so a change made in place (add, drop) shows up there too.
+    rules_html = render_template('decks/_rules.html', rules=rules)
     return jsonify({'ok': True, 'entries': entries, 'prices': price_summary(entries), 'strips': strips,
-                    'tabs': tabs})
+                    'tabs': tabs, 'rules_html': rules_html})
 
 
 # --- Drag and drop on the cards page (owner, deck not linked). JSON in, JSON out; CSRF via X-CSRFToken. ---
@@ -1275,11 +1277,24 @@ def deck_card_drop_new(deck_id):
         candidates = [c for c in candidates if isinstance(c, str)] if isinstance(candidates, list) else []
         card_id = payload.get('card_id') if isinstance(payload.get('card_id'), str) else None
         category = payload.get('category') if isinstance(payload.get('category'), str) else None
+        quantity = payload.get('quantity', 1)
         line = drop_new_card(deck, current_user, candidates, board_id=_int_or_none(payload.get('board_id')),
-                             category=category, card_id=card_id)
+                             category=category, card_id=card_id, quantity=quantity)
         return {'name': line.name, 'line_id': line.id, 'message': _('Added %(name)s.', name=line.name)}
 
     return _drop_action(deck_id, action, 'deck_card_add')
+
+
+@bp.route('/<int:deck_id>/cards/suggest', methods=['GET'], strict_slashes=False)
+@login_required
+@limiter.limit('240/minute')
+def deck_card_suggest(deck_id):
+    """Card names for the "add a card" box, forgiving about typos (owner only): ``?q=`` -> ``{names: [...]}``."""
+    from app.services.card_name_index import suggest
+    deck = db.get_or_404(models.Deck, deck_id)
+    if not can_edit(deck, current_user):
+        return jsonify({'ok': False, 'message': _('Not allowed.')}), 403
+    return jsonify({'ok': True, 'names': suggest(request.args.get('q', ''), 10)})
 
 
 @bp.route('/<int:deck_id>/analysis', methods=['GET'], strict_slashes=False)

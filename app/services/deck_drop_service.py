@@ -169,9 +169,11 @@ def drop_line(deck, user, line_id, *, board_id=None, categories=None) -> bool:
     return True
 
 
-def drop_new_card(deck, user, candidates, *, board_id=None, category=None, card_id=None) -> DeckComponent:
-    """Add the dropped card (one copy) to ``board_id`` (default: the main board). A new line gets ``category``
-    as its first category. ``card_id`` (from the card search panel) wins over ``candidates``."""
+def drop_new_card(deck, user, candidates, *, board_id=None, category=None, card_id=None,
+                  quantity=1) -> DeckComponent:
+    """Add the dropped (or picked) card to ``board_id`` (default: the main board), ``quantity`` copies (one by
+    default). A new line gets ``category`` as its first category. ``card_id`` (from the card search panel) wins
+    over ``candidates``."""
     from app.i18n import _
     check_cards_editable(deck, user)
     card = db.session.get(Card, card_id) if card_id else None
@@ -183,7 +185,7 @@ def drop_new_card(deck, user, candidates, *, board_id=None, category=None, card_
     if board is not None and board.kind == BOARD_COMMANDER and deck.format not in COMMANDER_FORMATS:
         raise DeckEditError(_('This format has no commander zone.'))
     existing = {c.id for c in db.session.scalars(sa.select(DeckComponent).where(DeckComponent.deck_id == deck.id))}
-    line = add_card(deck, user, card.name, board=board, quantity=1, card_id=card.id)
+    line = add_card(deck, user, card.name, board=board, quantity=quantity, card_id=card.id)
     if line.id not in existing and category:
         names = clean_categories([category])
         if names:

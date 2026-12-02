@@ -199,6 +199,7 @@ JS_MESSAGES = [
     N_('Drag to move this stack'),
     N_('Could not save the change.'),
     N_('This deck is linked to its source. Detach it to edit its cards.'),
+    N_('No cards found'),
     N_('Other'),
     N_('Uncategorized'),
     N_('Lands'),

@@ -503,3 +503,83 @@
 }
 .dv-drop-status[hidden] { display: none; }
 .dv-drop-status.is-error { border-color: var(--color-warn); color: var(--color-warn); }
+
+/* ── "Add a card" in the board bar, next to "Search cards": name with suggestions, count, Add ─────── */
+
+/* The site-wide `form` rule (basic.css: 20 px padding, background, shadow, centred, inputs 100 % wide) is reset,
+   so the box is no taller than the tabs beside it and does not stretch them. */
+.deck-overview #dv-boards form.dv-add-card {
+    display: flex;
+    align-items: center;
+    align-self: center;
+    gap: 4px;
+    max-width: none;
+    margin: 0 0 0 var(--space-3);
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+.deck-overview #dv-boards form.dv-add-card input[type="text"],
+.deck-overview #dv-boards form.dv-add-card input[type="number"] {
+    box-sizing: border-box;
+    height: 24px;
+    margin: 0;
+    padding: 0 8px;
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: 6px;
+    color: var(--color-text-strong);
+    font: inherit;
+    font-size: var(--fs-xs);
+    line-height: 22px;
+}
+.deck-overview #dv-boards form.dv-add-card input[type="text"] { width: 13rem; }
+.deck-overview #dv-boards form.dv-add-card input[type="number"] { width: 3.4rem; padding: 0 4px 0 8px; }
+.deck-overview #dv-boards form.dv-add-card input:focus-visible { outline: none; border-color: var(--color-accent); }
+.dv-sr-only {
+    position: absolute !important;
+    width: 1px; height: 1px; margin: -1px; padding: 0 !important; border: 0 !important;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+.dv-ac { position: relative; }
+.dv-ac-list {
+    position: absolute;
+    top: calc(100% + 3px);
+    left: 0;
+    z-index: 1200;
+    min-width: 100%;
+    width: max-content;
+    max-width: 26rem;
+    max-height: 18rem;
+    overflow-y: auto;
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    background: var(--color-elevated);
+    border: 1px solid var(--accent-border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+}
+.dv-ac-list[hidden] { display: none; }
+.dv-ac-option {
+    padding: 5px 12px;
+    color: var(--color-text-strong);
+    font-size: var(--fs-sm);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dv-ac-option mark { background: none; color: var(--color-accent); font-weight: var(--fw-semibold); }
+.dv-ac-option[aria-selected="true"], .dv-ac-option:hover { background: var(--color-surface-3); }
+.dv-ac-empty { padding: 5px 12px; color: var(--color-faint); font-size: var(--fs-xs); }
+.dv-add-status {
+    position: fixed; bottom: var(--space-4); left: 50%; transform: translateX(-50%); z-index: 1400;
+    padding: var(--space-2) var(--space-4); border-radius: var(--radius-md);
+    background: var(--color-surface-2); border: 1px solid var(--accent-border-strong); color: var(--color-text-strong);
+    box-shadow: var(--shadow-md); font-size: var(--fs-sm);
+}
+.dv-add-status[hidden] { display: none; }
+.dv-add-status.is-error { border-color: var(--color-warn); color: var(--color-warn); }

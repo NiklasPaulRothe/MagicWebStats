@@ -866,8 +866,22 @@
         }
     });
 
-    // Fetch the lines again (and the sideboard / maybeboard lists and the board counts), keeping the selected
-    // board tab (?board=).
+    // The format rules summary in the deck header (server-rendered, escaped HTML from our own template).
+    function replaceRules(html) {
+        var old = document.getElementById('dv-rules');
+        if (!old || typeof html !== 'string') { return; }
+        var tpl = document.createElement('template');
+        tpl.innerHTML = html.trim();
+        var fresh = tpl.content.querySelector('#dv-rules');
+        if (!fresh) { return; }
+        // Keep it open if the owner had opened it.
+        var wasOpen = old.querySelector('details') && old.querySelector('details').open;
+        if (wasOpen && fresh.querySelector('details')) { fresh.querySelector('details').open = true; }
+        old.replaceWith(fresh);
+    }
+
+    // Fetch the lines again (and the sideboard / maybeboard lists, the board counts and the rules summary),
+    // keeping the selected board tab (?board=).
     function reload() {
         return fetch('/decks/' + encodeURIComponent(deckId) + '/entries' + (window.location.search || ''), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
@@ -882,6 +896,7 @@
                     var small = document.querySelector('#dv-boards [data-strip="' + s.id + '"] small');
                     if (small) { small.textContent = String(s.count); }
                 });
+                replaceRules(d.rules_html);
                 render();
             });
     }

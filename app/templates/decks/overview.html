@@ -41,6 +41,27 @@
                 aria-controls="dv-strips">{{ sb.name }} <small>{{ sb.count }}</small></button>
         {% endfor %}
         {% if search %}<button type="button" class="dv-btn dv-search-toggle" id="dv-search-toggle" aria-pressed="true" aria-controls="dv-search">{{ _('Search cards') }}</button>{% endif %}
+        {% if is_owner and not deck_linked %}
+        {# Add a card by name: suggestions forgive typos; picking one adds it at once (deck_add_card.js). Without
+           a script the form still adds the card by its exact name. #}
+        <form method="post" action="{{ url_for('decks.deck_card_add', deck_id=deck_id) }}" class="dv-add-card" id="dv-add-card"
+              data-suggest-url="{{ url_for('decks.deck_card_suggest', deck_id=deck_id) }}"
+              data-add-url="{{ url_for('decks.deck_card_drop_new', deck_id=deck_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="overview">
+            <input type="hidden" name="rev" value="{{ deck_rev(deck_id) }}">
+            {% if board_selected != 'counted' %}<input type="hidden" name="board_id" value="{{ board_selected }}">{% endif %}
+            <div class="dv-ac">
+                <input type="text" name="name" id="dv-add-name" maxlength="255" required autocomplete="off" spellcheck="false"
+                       placeholder="{{ _('Add a card') }}" aria-label="{{ _('Card name') }}"
+                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dv-add-list">
+                <ul class="dv-ac-list" id="dv-add-list" role="listbox" aria-label="{{ _('Suggestions') }}" hidden></ul>
+            </div>
+            <input type="number" name="quantity" id="dv-add-qty" value="1" min="1" max="999" aria-label="{{ _('Quantity') }}">
+            {# No visible button: a suggestion adds the card. This one keeps Enter working without the script. #}
+            <button type="submit" class="dv-sr-only">{{ _('Add') }}</button>
+        </form>
+        {% endif %}
         {# Manage boards, check for changes and export are actions on the deck, not boards: they sit on the right. #}
         <div class="dv-boards-right">
         {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_boards', deck_id=deck_id) }}">{{ _('Manage boards') }}</a>{% endif %}
@@ -66,17 +87,8 @@
         </details>
         </div>
     </nav>
-    {# Undo and redo live in the "Change history" popup of the deck tabs. #}
-    {% if is_owner and not deck_linked %}
-    <form method="post" action="{{ url_for('decks.deck_card_add', deck_id=deck_id) }}" class="dv-add-card" id="dv-add-card">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="next" value="overview">
-        <input type="hidden" name="rev" value="{{ deck_rev(deck_id) }}">
-        <input type="text" name="name" maxlength="255" required placeholder="{{ _('Add a card (name)') }}" aria-label="{{ _('Card name') }}">
-        <input type="number" name="quantity" value="1" min="1" max="999" aria-label="{{ _('Quantity') }}" style="width: 5em;">
-        <button type="submit" class="dv-btn">{{ _('Add') }}</button>
-    </form>
-    {% endif %}
+    {# Undo and redo live in the "Change history" popup of the deck tabs. The "add a card" box sits in the board
+       bar, next to "Search cards". #}
 
     {% if has_cards %}
     <section class="dv-toolbar" aria-label="{{ _('View options') }}">
@@ -532,6 +544,7 @@
 {% endif %}
 
 <script src="{{ url_for('static', filename='js/deck_view.js') }}" defer></script>
+{% if is_owner and not deck_linked %}<script src="{{ url_for('static', filename='js/deck_add_card.js') }}" defer></script>{% endif %}
 <script src="{{ url_for('static', filename='js/card_modal.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/card_preview.js') }}" defer></script>
 {% if is_owner %}
