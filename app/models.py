@@ -81,8 +81,11 @@ DECK_STATUS_RETIRED = 'retired'
 DECK_STATUS_ON_SHELF = 'on_shelf'
 DECK_STATUSES = (DECK_STATUS_BUILDING, DECK_STATUS_FINISHED, DECK_STATUS_RETIRED, DECK_STATUS_ON_SHELF)
 DECK_FORMAT_COMMANDER = 'Commander'
-DECK_FORMATS = (DECK_FORMAT_COMMANDER, 'Brawl', 'Pauper', 'Modern', 'Standard',
+DECK_FORMAT_EDH_LINGEN = 'EDH Lingen'        # Commander with the ban list of the Lingen playgroup
+DECK_FORMATS = (DECK_FORMAT_COMMANDER, DECK_FORMAT_EDH_LINGEN, 'Brawl', 'Pauper', 'Modern', 'Standard',
                 'Value Vintage', 'Canadian Highlander', 'Other')
+# Formats that play by the Commander rules (commander, colour identity, 100 cards, one copy).
+COMMANDER_RULE_FORMATS = (DECK_FORMAT_COMMANDER, DECK_FORMAT_EDH_LINGEN)
 
 
 class Deck(db.Model):

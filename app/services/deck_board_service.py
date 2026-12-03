@@ -17,7 +17,7 @@ MAX_BOARDS = 30
 MAX_MOVE_LINES = 500
 BOARD_NAME_MAX = 100
 # Formats with a commander zone; S9 adds the real rules (backgrounds, partners).
-COMMANDER_FORMATS = ('Commander', 'Brawl')
+COMMANDER_FORMATS = ('Commander', 'EDH Lingen', 'Brawl')
 COMMANDER_ZONE_LIMIT = 2
 EVENT_NAME_LIMIT = 50
 

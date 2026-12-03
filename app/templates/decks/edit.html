@@ -57,7 +57,7 @@
         </div>
     </div>
 
-    {% if deck.format == 'Commander' %}
+    {% if deck.format in ['Commander', 'EDH Lingen'] %}
     <div class="form-section" style="margin-top: 30px;">
         <h2 class="section-header">{{ _('Different commander') }}</h2>
         {% if has_games %}

@@ -44,7 +44,7 @@ BORDERS = ('black', 'white', 'borderless', 'silver', 'gold', 'yellow')
 FINISHES = {'nonfoil': 'has_nonfoil', 'foil': 'has_foil', 'etched': 'has_etched'}
 COLLECTION_FILTERS = ('owned', 'free')                 # tri-state each
 # Deck format -> legality key in card_legalities.
-FORMAT_LEGALITY = {'Commander': 'commander', 'Brawl': 'brawl', 'Pauper': 'pauper', 'Modern': 'modern',
+FORMAT_LEGALITY = {'Commander': 'commander', 'EDH Lingen': 'commander', 'Brawl': 'brawl', 'Pauper': 'pauper', 'Modern': 'modern',
                    'Standard': 'standard', 'Value Vintage': 'vintage', 'Canadian Highlander': 'vintage'}
 NOT_SEARCHABLE_LAYOUTS = ('token', 'double_faced_token', 'emblem', 'art_series')
 NUMBER_RANGE = range(0, 21)

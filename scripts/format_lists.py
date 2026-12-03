@@ -63,6 +63,55 @@ def plausible(new_count: int, stored_count: int) -> bool:
     return stored_count == 0 or new_count >= stored_count * MIN_SHARE
 
 
+# --- EDH Lingen: the ban list is a Moxfield deck, read like any other linked deck ------------------------
+BANLIST_FORMAT = 'EDH Lingen'
+BANLIST_DECK_ID = 'Cgl8d68RD0uRO70bKu1Cug'       # https://moxfield.com/decks/Cgl8d68RD0uRO70bKu1Cug
+BANLIST_NOTE = 'Ban list of the Lingen playgroup (Moxfield)'
+BANLIST_BOARDS = ('commander', 'companion', 'main', 'side', 'maybe')    # every card of the deck is a ban
+
+
+def banned_names(lines: list[dict]) -> list[str]:
+    """Card names of the deck lines that count as bans (pure): every card on every board of the deck."""
+    names: dict[str, str] = {}
+    for line in lines:
+        name = (line.get('name') or '').strip()
+        if name and line.get('kind') in BANLIST_BOARDS:
+            names.setdefault(name.lower(), name)
+    return sorted(names.values(), key=str.lower)
+
+
+def run_banlist_phase(conn, fetch=None) -> None:
+    """Store the EDH Lingen ban list. Non-fatal: a failure or an implausible list keeps the stored list."""
+    print('Fetching the EDH Lingen ban list...')
+    try:
+        from psycopg2.extras import execute_values
+
+        if fetch is None:
+            from app.third_party_data.deckbuilder import fetch_moxfield_source
+
+            def fetch():
+                return fetch_moxfield_source(BANLIST_DECK_ID)['lines']
+        names = banned_names(fetch())
+        cur = conn.cursor()
+        cur.execute("SELECT count(*) FROM magic_stats_owner.format_bans WHERE format = %s", (BANLIST_FORMAT,))
+        stored = cur.fetchone()[0]
+        if not plausible(len(names), stored):
+            print(f'Ban list not replaced: {len(names)} cards read, {stored} stored (kept the stored list).')
+            conn.rollback()
+            return
+        cur.execute("DELETE FROM magic_stats_owner.format_bans WHERE format = %s", (BANLIST_FORMAT,))
+        execute_values(cur, """
+            INSERT INTO magic_stats_owner.format_bans (format, card_name, note)
+            VALUES %s
+        """, [(BANLIST_FORMAT, name, BANLIST_NOTE) for name in names])
+        conn.commit()
+        cur.close()
+        print(f'EDH Lingen ban list stored: {len(names)} cards.')
+    except Exception as e:
+        print(f'EDH Lingen ban list failed (non-fatal, the stored list is kept): {e}')
+        conn.rollback()
+
+
 def run_formats_phase(conn, fetch=None) -> None:
     """Fetch the Canadian Highlander list and store it. Non-fatal: a failure keeps the stored list."""
     print('Fetching the Canadian Highlander points list...')

@@ -386,7 +386,10 @@ def fetch_moxfield_source(moxfield_id):
     # ours (spec S5b), the sideboard and the attractions, stickers and tokens boards included.
     lines = []
     for source_board, (kind, custom_name) in MOXFIELD_BOARDS.items():
-        for card_name, entry in (deck.get(source_board) or {}).items():
+        board = deck.get(source_board)
+        if not isinstance(board, dict):          # Moxfield sends "tokens" as a plain list: not a card board
+            continue
+        for card_name, entry in board.items():
             try:
                 card = entry.get('card', {})
                 lines.append({'name': card.get('name', card_name), 'uid': card.get('scryfall_id'),

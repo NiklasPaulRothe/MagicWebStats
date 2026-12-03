@@ -312,8 +312,8 @@ class DeckCommanderLocked(DeckEditError):
 
 
 def commander_locked(deck: Deck) -> bool:
-    from app.models import DECK_FORMAT_COMMANDER
-    return deck.format == DECK_FORMAT_COMMANDER and game_count(deck.id) > 0
+    from app.models import COMMANDER_RULE_FORMATS
+    return deck.format in COMMANDER_RULE_FORMATS and game_count(deck.id) > 0
 
 
 def commander_signature(deck_id: int) -> tuple:

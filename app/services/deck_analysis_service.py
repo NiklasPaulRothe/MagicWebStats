@@ -243,7 +243,7 @@ def roles(deck: list[AnalysisLine]) -> dict:
 
 def bracket(deck: list[AnalysisLine], fmt: str, cedh: bool) -> Optional[dict]:
     """Estimated Commander bracket and the facts behind it (spec S11a, Q8). None outside Commander."""
-    if fmt != 'Commander':
+    if fmt not in ('Commander', 'EDH Lingen'):
         return None
     gc = [ln for ln in deck if ln.game_changer]
     mld = [ln for ln in deck if ln.tags & MLD_TAGS]
@@ -378,7 +378,8 @@ def categories_of(deck) -> list[dict]:
 def identity_letters(deck) -> Optional[str]:
     """The colors the commander allows, as letters (``''`` for a colorless commander). None when the deck is
     not a Commander deck or its identity is unknown, so nothing is hidden then."""
-    if deck.format != 'Commander':
+    from app.models import COMMANDER_RULE_FORMATS
+    if deck.format not in COMMANDER_RULE_FORMATS:
         return None
     from app.services.my_decks_service import _color_lookup
     known = _color_lookup().get(deck.color_identity)

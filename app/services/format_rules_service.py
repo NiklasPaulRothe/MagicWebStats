@@ -29,6 +29,9 @@ IGNORED_LAYOUTS = ('token', 'double_faced_token', 'emblem', 'art_series')
 # One description per format. ``key`` is the Scryfall legality key.
 FORMATS = {
     'Commander': dict(key='commander', min=100, exact=True, side=False, copies=1, commander=True),
+    # Commander with the ban list of the Lingen playgroup (a Moxfield deck, fetched nightly into format_bans).
+    'EDH Lingen': dict(key='commander', min=100, exact=True, side=False, copies=1, commander=True,
+                       community_bans=True),
     'Pauper': dict(key='pauper', min=60, side=15, copies=4),
     'Modern': dict(key='modern', min=60, side=15, copies=4),
     'Standard': dict(key='standard', min=60, side=15, copies=4),
