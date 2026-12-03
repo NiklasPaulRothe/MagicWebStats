@@ -117,6 +117,13 @@
     function add(name) {
         if (busy || !name) { return; }
         busy = true;
+        // The package page: the picked name goes into the form, which is sent as it is (one page load).
+        if (form.getAttribute('data-submit-on-pick')) {
+            input.value = name;
+            close();
+            form.submit();
+            return;
+        }
         var body = { candidates: [name], quantity: (qty && qty.value) || '1' };
         if (boardField && boardField.value) { body.board_id = parseInt(boardField.value, 10); }
         fetch(addUrl, {

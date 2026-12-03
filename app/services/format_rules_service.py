@@ -321,6 +321,38 @@ def check_companion(lines: list[Line], deck: list[Line], rules: dict, ctx: Conte
 
 # --- the main entry ---------------------------------------------------------------------------
 
+def evaluate_cards(fmt: str, lines: list[Line], ctx: Context) -> dict:
+    """The checks that make sense for a part of a deck (a card package, S12c): legality of every card and the
+    number of copies (Commander: one each, basics and "any number of" cards excepted). Deck size, sideboard,
+    commander, colour identity and companion are not checked. Same result shape as ``evaluate`` (pure)."""
+    rules = FORMATS.get(fmt)
+    result = {'format': fmt, 'has_rules': rules is not None, 'findings': [], 'problems': 0,
+              'budget': None, 'points': None, 'by_line': {}}
+    if rules is None:
+        return result
+    out = result['findings']
+    for group in _by_oracle(lines).values():
+        first = group[0]
+        limit = copies_allowed(first, rules['copies'])
+        if limit is not None and rules.get('restricted_one') and any(ln.status == 'restricted' for ln in group):
+            limit = 1
+        if limit is not None and _total(group) > limit:
+            out.append(finding('copies', _t('%(name)s: %(n)s copies, at most %(max)s allowed.',
+                                            name=first.front_name, n=_total(group), max=limit), group))
+    for ln in lines:
+        if ln.status == 'banned' or (rules.get('community_bans') and (ln.name.lower() in ctx.bans
+                                                                     or ln.front_name.lower() in ctx.bans)):
+            out.append(finding('banned', _t('%(name)s is banned in %(format)s.', name=ln.front_name, format=fmt), [ln]))
+        elif ln.status == 'not_legal':
+            out.append(finding('not_legal', _t('%(name)s is not legal in %(format)s.', name=ln.front_name,
+                                               format=fmt), [ln]))
+    result['problems'] = sum(1 for f in out if f['severity'] == PROBLEM)
+    for f in out:
+        for cid in f['lines']:
+            result['by_line'].setdefault(cid, []).append(f['message'])
+    return result
+
+
 def evaluate(fmt: str, lines: list[Line], ctx: Context) -> dict:
     """Findings of the deck for its format (pure)."""
     rules = FORMATS.get(fmt)
