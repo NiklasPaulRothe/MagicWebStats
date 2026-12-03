@@ -74,3 +74,14 @@ def test_moxfield_tokens_sent_as_a_list_do_not_break_the_import(monkeypatch):
     monkeypatch.setattr(deckbuilder.requests, 'get', lambda *a, **k: Reply())
     source = deckbuilder.fetch_moxfield_source('abc')
     assert [(l['name'], l['kind']) for l in source['lines']] == [('Sol Ring', 'main')]
+
+
+def test_the_database_check_allows_every_deck_format():
+    """The check ck_decks_format must list every format of the application (EDH Lingen was rejected by it)."""
+    import os
+    import re
+    root = os.path.join(os.path.dirname(__file__), '..', 'scripts')
+    for path in ('schema.sql', os.path.join('migrations', 'deckbuilder', '024_deck_formats.sql')):
+        text = open(os.path.join(root, path), encoding='utf-8').read()
+        block = re.search(r'ADD CONSTRAINT ck_decks_format\s+CHECK \(format IN \((.*?)\)\)', text, re.S).group(1)
+        assert set(re.findall(r"'([^']+)'", block)) == set(DECK_FORMATS), path

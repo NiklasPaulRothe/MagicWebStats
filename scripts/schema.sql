@@ -168,6 +168,12 @@ ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS visibility TEXT NOT
 ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'building';
 ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS format TEXT NOT NULL DEFAULT 'Commander';
 ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS notes  TEXT;
+-- Every format of the application (migration deckbuilder/024 widened the check of migration 010).
+ALTER TABLE magic_stats_owner.decks DROP CONSTRAINT IF EXISTS ck_decks_format;
+ALTER TABLE magic_stats_owner.decks
+    ADD CONSTRAINT ck_decks_format
+    CHECK (format IN ('Commander', 'EDH Lingen', 'Brawl', 'Pauper', 'Modern', 'Standard',
+                      'Value Vintage', 'Canadian Highlander', 'Other'));
 -- For an already-built database, migration deckbuilder/005 replaces the old
 -- site-wide UNIQUE (name) with uq_decks_player_name.
 
