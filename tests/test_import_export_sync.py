@@ -8,7 +8,7 @@ import sqlalchemy as sa
 from flask_login import FlaskLoginClient
 
 from app import db as _db
-from app.models import (AuditLog, Card, CardTag, ColorIdentity, Deck, DeckBoard, DeckComponent,
+from app.models import (AuditLog, Card, CardColorIdentity, CardTag, Color, ColorComponent, ColorIdentity, Deck, DeckBoard, DeckComponent,
                         DeckComponentCategory, DeckComponentTag, DeckEvent, DeckSnapshot, DeckSnapshotBoard,
                         DeckSnapshotLine, DeckTag, Player, User)
 from app.services import decklist_export_service as ex
@@ -18,7 +18,17 @@ from app.services.deck_edit_service import DeckEditError
 from app.third_party_data import deckbuilder
 
 MODELS = (AuditLog, DeckSnapshotLine, DeckSnapshotBoard, DeckSnapshot, DeckEvent, DeckComponentTag, CardTag,
-          DeckComponentCategory, DeckComponent, DeckTag, DeckBoard, Deck, Card, User, Player, ColorIdentity)
+          DeckComponentCategory, DeckComponent, DeckTag, DeckBoard, Deck, CardColorIdentity, Card, User, Player,
+          ColorComponent, Color, ColorIdentity)
+
+
+def _green_commander():
+    """The colour identity of a new deck is computed from its commander: make Elf Leader green."""
+    _db.session.add(Color(name="Green", abbreviation="G"))
+    _db.session.flush()
+    _db.session.add_all([ColorComponent(color_identity="G", color="Green"),
+                         CardColorIdentity(card_id="leader", color="G")])
+    _db.session.commit()
 
 
 def _user(id, name, player_id, role="user"):
@@ -399,6 +409,7 @@ def test_loader_failure_leaves_the_deck(app, base, monkeypatch):
 
 def test_new_deck_linked_or_copied(app, base, monkeypatch):
     monkeypatch.setattr(deckbuilder, "fetch_moxfield_source", lambda site_id: SOURCE)
+    _green_commander()
     client = _client(app, 1)
     client.post("/decks/new", data={"name": "Linked", "commander": "Elf Leader", "color_identity": "G",
                                     "format": "Commander", "visibility": "site",
@@ -413,6 +424,7 @@ def test_new_deck_linked_or_copied(app, base, monkeypatch):
 
 
 def test_new_deck_from_a_pasted_list_shows_the_preview(app, base):
+    _green_commander()
     r = _client(app, 1).post("/decks/new", data={"name": "Pasted", "commander": "Elf Leader", "color_identity": "G",
                                                  "format": "Commander", "visibility": "site",
                                                  "decklist": "4 Lightning Bolt"})

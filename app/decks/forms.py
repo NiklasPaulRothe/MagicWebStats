@@ -101,7 +101,7 @@ class DeckCreateForm(FlaskForm):
     name = StringField(_l('Name'), validators=[DataRequired()])
     commander = StringField(_l('Commander'), validators=[DataRequired()])
     partner = StringField(_l('Partner'), validators=[Optional()])
-    color_identity = SelectField(_l('Color identity'), validate_choice=False)
+    # The colour identity is not asked: it is the sum of the commander's and the partner's.
     format = SelectField(_l('Format'), choices=[(f, f) for f in DECK_FORMATS],
                          default=DECK_FORMAT_COMMANDER, validate_choice=False)
     visibility = SelectField(
@@ -118,9 +118,3 @@ class DeckCreateForm(FlaskForm):
                             default='link', validate_choice=False)
     decklist = TextAreaField(_l('Or paste a list'), validators=[Optional()])
     submit = SubmitField(_l('Create deck'))
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.color_identity.choices = [
-            (name, name) for (name,) in db.session.execute(
-                sa.select(ColorIdentity.name).order_by(ColorIdentity.name))]

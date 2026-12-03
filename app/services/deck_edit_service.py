@@ -102,9 +102,46 @@ def _check_choice(value, allowed, message: str):
     return value
 
 
-def create_deck(user, *, name, commander, color_identity, partner=None,
+WUBRG = 'WUBRG'
+
+
+def identity_of(*card_names) -> dict:
+    """The colour identity that is the sum of the identities of the named cards.
+
+    Izzet and Dimir together are Grixis: blue, red and black. Returns ``{'name', 'letters', 'imgs',
+    'known': [bool per non-empty name]}``; ``name`` is None when a name is not a card or the sum has no
+    colour identity row. Blank names are skipped.
+    """
+    from app.services.my_decks_service import _color_lookup
+    from app.models import CardColorIdentity
+    letters, known = set(), []
+    for raw in card_names:
+        card_name = (raw or '').strip()
+        if not card_name:
+            continue
+        ids = db.session.scalars(sa.select(Card.id).where(Card.name == card_name)).all()
+        known.append(bool(ids))
+        if ids:
+            letters.update(db.session.scalars(
+                sa.select(CardColorIdentity.color).where(CardColorIdentity.card_id.in_(ids))))
+    ordered = ''.join(c for c in WUBRG if c in letters)
+    lookup = _color_lookup()
+    if not known or not all(known):
+        return {'name': None, 'letters': ordered, 'imgs': [], 'known': known}
+    if not ordered:
+        colorless = lookup.get('\x00colorless', {})
+        return {'name': 'Colorless', 'letters': '', 'imgs': colorless.get('imgs', []), 'known': known}
+    for found, info in lookup.items():
+        if info['letters'] == ordered and not found.startswith('\x00'):
+            return {'name': found, 'letters': ordered, 'imgs': info['imgs'], 'known': known}
+    return {'name': None, 'letters': ordered, 'imgs': [], 'known': known}
+
+
+def create_deck(user, *, name, commander, color_identity=None, partner=None,
                 format='Commander', visibility='site') -> Deck:
-    """Create an empty deck for the user's player. Does not commit."""
+    """Create an empty deck for the user's player. Does not commit.
+
+    Without ``color_identity`` it is the sum of the commander's and the partner's (``identity_of``)."""
     from app.i18n import _
     player_id = _player_id(user)
     if player_id is None:
@@ -118,7 +155,9 @@ def create_deck(user, *, name, commander, color_identity, partner=None,
     partner = (partner or '').strip() or None
     if partner and db.session.scalar(sa.select(Card.id).where(Card.name == partner).limit(1)) is None:
         raise DeckEditError(_('The partner does not exist in the database.'))
-    if db.session.get(ColorIdentity, color_identity) is None:
+    if not color_identity:
+        color_identity = identity_of(commander, partner)['name']
+    if color_identity is None or db.session.get(ColorIdentity, color_identity) is None:
         raise DeckEditError(_('Color identity does not exist.'))
     _check_choice(format, DECK_FORMATS, _('Unknown format.'))
     _check_choice(visibility, VISIBILITIES, _('Unknown visibility.'))

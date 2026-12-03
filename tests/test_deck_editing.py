@@ -6,7 +6,7 @@ import sqlalchemy as sa
 from flask_login import FlaskLoginClient
 
 from app import db as _db
-from app.models import (AuditLog, Card, CardFace, ColorIdentity, Deck, DeckBoard, DeckComponent,
+from app.models import (AuditLog, Card, CardColorIdentity, CardFace, Color, ColorComponent, ColorIdentity, Deck, DeckBoard, DeckComponent,
                         DeckComponentCategory, DeckEvent, DeckTag, DeckVersionCard, DeckVersionHistory,
                         Game, Participant, Player, User)
 from app.services.deck_edit_service import (DeckEditError, DeckHasGames, can_edit, can_view_cards,
@@ -15,8 +15,8 @@ from app.services.deck_edit_service import (DeckEditError, DeckHasGames, can_edi
 from app.services.stats_service import get_card_usage_counts
 
 MODELS = (AuditLog, DeckVersionCard, DeckVersionHistory, DeckEvent, DeckTag, DeckComponentCategory,
-          DeckComponent, DeckBoard, Participant, Game, Deck, CardFace, Card, User, Player,
-          ColorIdentity)
+          DeckComponent, DeckBoard, Participant, Game, Deck, CardColorIdentity, CardFace, Card, User, Player,
+          ColorComponent, Color, ColorIdentity)
 
 
 def _user(id, name, player_id, role):
@@ -350,7 +350,17 @@ def test_new_routes_need_login(app, base, method, path):
     assert r.status_code in (301, 302, 401) and "login" in (r.headers.get("Location") or "login")
 
 
+def _green_commander(card_id="c1"):
+    """The colour identity of a new deck is computed from its commander: make that card green."""
+    _db.session.add(Color(name="Green", abbreviation="G"))
+    _db.session.flush()
+    _db.session.add_all([ColorComponent(color_identity="G", color="Green"),
+                         CardColorIdentity(card_id=card_id, color="G")])
+    _db.session.commit()
+
+
 def test_create_through_the_route(app, base):
+    _green_commander()
     r = _client(app, 1).post("/decks/new", data={
         "name": "Via route", "commander": "Elf Lord", "color_identity": "G", "format": "Commander",
         "visibility": "private"})

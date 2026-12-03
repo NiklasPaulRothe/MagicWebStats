@@ -204,8 +204,7 @@ def deck_new():
         try:
             deck = create_deck(
                 current_user, name=form.name.data, commander=form.commander.data,
-                color_identity=form.color_identity.data, partner=form.partner.data,
-                format=form.format.data, visibility=form.visibility.data)
+                partner=form.partner.data, format=form.format.data, visibility=form.visibility.data)
         except DeckEditError as error:
             db.session.rollback()
             flash(str(error))
@@ -215,6 +214,32 @@ def deck_new():
             flash(_('Deck "%(name)s" was created.', name=deck.name))
             return _fill_new_deck(deck, form)
     return render_template('decks/new.html', form=form)
+
+
+@bp.route('/new/suggest', methods=['GET'], strict_slashes=False)
+@login_required
+@limiter.limit('240/minute')
+def deck_new_suggest():
+    """Card names for the commander and partner boxes of the new-deck page: ``?q=`` -> ``{names: [...]}``."""
+    from app.services.card_name_index import suggest
+    return jsonify({'ok': True, 'names': suggest(request.args.get('q', ''), 10)})
+
+
+@bp.route('/new/identity', methods=['GET'], strict_slashes=False)
+@login_required
+@limiter.limit('240/minute')
+def deck_new_identity():
+    """The colour identity of the deck so far: the sum of the commander's and the partner's.
+
+    ``?commander=&partner=`` -> ``{name, letters, imgs, unknown: [which of the two are not cards]}``."""
+    from app.services.deck_edit_service import identity_of
+    commander = request.args.get('commander', '')[:200]
+    partner = request.args.get('partner', '')[:200]
+    found = identity_of(commander, partner)
+    asked = [key for key, value in (('commander', commander), ('partner', partner)) if value.strip()]
+    unknown = [key for key, ok in zip(asked, found['known']) if not ok]
+    return jsonify({'ok': True, 'name': found['name'], 'letters': found['letters'], 'imgs': found['imgs'],
+                    'unknown': unknown})
 
 
 def _fill_new_deck(deck, form):
