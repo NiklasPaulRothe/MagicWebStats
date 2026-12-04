@@ -430,7 +430,8 @@ def test_new_deck_from_a_pasted_list_shows_the_preview(app, base):
                                                  "decklist": "4 Lightning Bolt"})
     deck = _db.session.scalar(sa.select(Deck).where(Deck.name == "Pasted"))
     assert r.status_code == 200 and "Import preview" in r.get_data(as_text=True)
-    assert _lines(deck.id) == []
+    # Nothing of the pasted list is added before the preview is confirmed; only the chosen commander is there.
+    assert [l.name for l in _lines(deck.id)] == ["Elf Leader"]
 
 
 # --- the nightly reload (owner answer Q6: it stays, and keeps the marks) -----------------------------------

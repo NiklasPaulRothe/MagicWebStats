@@ -171,6 +171,14 @@ def create_deck(user, *, name, commander, color_identity=None, partner=None,
     db.session.add(deck)
     db.session.flush()
     record_event(deck.id, 'create', {'name': name, 'format': format, 'visibility': visibility})
+    # The chosen commander (and partner) is a card of the deck: it goes on the commander board.
+    from app.models import BOARD_COMMANDER
+    from app.services.deck_card_service import add_card
+    board = db.session.scalar(sa.select(DeckBoard).where(DeckBoard.deck_id == deck.id,
+                                                          DeckBoard.kind == BOARD_COMMANDER))
+    for card_name in (commander, partner):
+        if card_name and board is not None:
+            add_card(deck, user, card_name, board=board)
     return deck
 
 

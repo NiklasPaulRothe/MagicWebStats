@@ -35,8 +35,8 @@
                         {% if r.status == 'existing' %}
                         {{ r.in_deck }}
                         <select name="choice_{{ r.index }}" aria-label="{{ _('What to do with %(name)s', name=r.name) }}">
-                            <option value="add" selected>{{ _('add to the count') }}</option>
-                            <option value="keep">{{ _('keep as it is') }}</option>
+                            <option value="add"{% if r.default_choice == 'add' %} selected{% endif %}>{{ _('add to the count') }}</option>
+                            <option value="keep"{% if r.default_choice == 'keep' %} selected{% endif %}>{{ _('keep as it is') }}</option>
                             <option value="set">{{ _('set the count to %(num)s', num=r.quantity) }}</option>
                         </select>
                         {% else %}&ndash;{% endif %}

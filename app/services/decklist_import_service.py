@@ -197,7 +197,10 @@ def build_preview(deck, user, text: str, mode: str = 'add') -> dict:
             continue
         board = boards.get(line.kind) or boards.get(BOARD_MAIN)
         in_deck = existing.get((card.oracle_id, board.kind), 0) if mode == 'add' else 0
-        rows.append({'index': index, 'lineno': line.lineno, 'quantity': line.quantity, 'name': card.name,
+        # A commander that is already in the commander zone is not counted twice by default.
+        default = 'keep' if in_deck and board.kind == BOARD_COMMANDER else 'add'
+        rows.append({'index': index, 'default_choice': default,
+                     'lineno': line.lineno, 'quantity': line.quantity, 'name': card.name,
                      'card_id': card.id, 'set_code': (card.set_code or '').upper(),
                      'number': card.collector_number, 'finish': line.finish, 'board': board.name,
                      'board_id': board.id, 'categories': line.categories, 'tags': line.tags,
@@ -272,7 +275,7 @@ def apply_import(deck, user, text: str, mode: str = 'add', choices: dict | None 
         count = db.session.scalar(sa.select(sa.func.count()).select_from(DeckComponent)
                                   .where(DeckComponent.deck_id == deck.id)) or 0
         for row in preview['rows']:
-            choice = choices.get(row['index'], 'add') if row['status'] == 'existing' else 'add'
+            choice = choices.get(row['index'], row['default_choice']) if row['status'] == 'existing' else 'add'
             if choice not in CONFLICT_CHOICES:
                 choice = 'add'
             if choice == 'keep':

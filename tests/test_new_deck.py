@@ -105,3 +105,33 @@ def test_the_page_and_creating_without_an_identity(app, base):
                                         'visibility': 'site'})
     assert r.status_code == 302
     assert _db.session.scalar(sa.select(Deck.color_identity).where(Deck.name == 'Two')) == 'Grixis'
+
+
+def _commander_lines(deck_id):
+    return sorted((l.name, l.count) for l in _db.session.scalars(
+        sa.select(DeckComponent).join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
+        .where(DeckComponent.deck_id == deck_id, DeckBoard.kind == 'commander')))
+
+
+def test_the_chosen_commander_and_partner_are_cards_on_the_commander_board(app, base):
+    deck = create_deck(_db.session.get(User, 1), name='Cards', commander="Kraum, Ludevic's Opus",
+                       partner='Vial Smasher the Fierce')
+    _db.session.commit()
+    assert _commander_lines(deck.id) == [("Kraum, Ludevic's Opus", 1), ('Vial Smasher the Fierce', 1)]
+    alone = create_deck(_db.session.get(User, 1), name='Alone', commander='Elf Lord')
+    _db.session.commit()
+    assert _commander_lines(alone.id) == [('Elf Lord', 1)]
+
+
+def test_a_pasted_list_with_the_commander_does_not_count_it_twice(app, base):
+    from app.services.decklist_import_service import apply_import, build_preview
+    user = _db.session.get(User, 1)
+    deck = create_deck(user, name='Pasted', commander='Elf Lord')
+    _db.session.commit()
+    text = 'Commander\n1 Elf Lord\n\nDeck\n1 Tymna the Weaver\n'
+    preview = build_preview(deck, user, text, 'add')
+    elf = next(r for r in preview['rows'] if r['name'] == 'Elf Lord')
+    assert elf['status'] == 'existing' and elf['default_choice'] == 'keep'
+    apply_import(deck, user, text, 'add')
+    _db.session.commit()
+    assert _commander_lines(deck.id) == [('Elf Lord', 1)]
