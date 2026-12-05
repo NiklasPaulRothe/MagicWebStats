@@ -1,0 +1,59 @@
+/* Edit one collection entry (design pass): like the new-deck and package pages. Theme tokens only. The site-wide
+   form rules of basic.css (padding, background, shadow, centred, inputs 100 % wide) are reset inside the page. */
+
+.ce2-page { width: 100%; max-width: 1100px; margin: 0 auto; box-sizing: border-box; padding: var(--space-4) clamp(12px, 2vw, 28px) var(--space-5); color: var(--color-text-strong); }
+.ce2-page form { max-width: none; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.ce2-page label { margin: 0; font-weight: var(--fw-normal); }
+.ce2-page section { margin: 0; box-shadow: none; }
+
+/* Head */
+.ce2-head { margin-bottom: var(--space-4); }
+.ce2-crumbs { margin: 0 0 6px; font-size: var(--fs-xs); color: var(--color-faint); }
+.app-main .ce2-page a:link, .app-main .ce2-page a:visited { color: var(--color-muted); }
+.ce2-h1 { margin: 0 0 6px; color: var(--color-accent); font-size: var(--fs-xl); }
+.ce2-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; color: var(--color-muted); font-size: var(--fs-sm); }
+.ce2-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 11px; background: #1e1e1e; border: 1px solid var(--accent-border); color: var(--color-text-strong); font-size: var(--fs-xs); }
+.ce2-pill.is-gold { background: #2a2312; border-color: var(--color-accent); color: var(--color-accent); }
+
+/* Picture left, form right */
+.ce2-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+@media (max-width: 760px) { .ce2-grid { grid-template-columns: minmax(0, 1fr); } .ce2-art { max-width: 280px; } }
+.ce2-art { position: sticky; top: var(--space-4); }
+.ce2-img { display: block; width: 100%; aspect-ratio: 488 / 680; object-fit: cover; border-radius: 4.75% / 3.5%; box-shadow: 0 8px 24px rgba(0, 0, 0, .55); background: #161616; }
+.ce2-img.is-foil { box-shadow: 0 0 0 2px #d9a93b, 0 8px 24px rgba(0, 0, 0, .55); }
+.ce2-placeholder { display: flex; align-items: center; justify-content: center; padding: var(--space-3); box-sizing: border-box; border: 1px solid var(--accent-border); color: var(--color-muted); text-align: center; }
+.ce2-type { margin: var(--space-2) 0 0; color: var(--color-muted); font-size: var(--fs-xs); text-align: center; }
+
+/* Groups */
+.ce2-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.ce2-page .ce2-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) var(--space-5); background: var(--color-surface); border: 1px solid var(--accent-border); border-radius: 12px; }
+.ce2-h2 { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--color-text-strong); }
+.ce2-field { display: flex; flex-direction: column; gap: 4px; color: var(--color-muted); font-size: var(--fs-xs); }
+.ce2-narrow { max-width: 14rem; }
+.ce2-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+@media (max-width: 560px) { .ce2-row3 { grid-template-columns: minmax(0, 1fr); } }
+.ce2-page .ce2-input {
+    box-sizing: border-box; width: 100%; max-width: none; margin: 0; padding: 7px 10px; background: #141414;
+    border: 1px solid var(--accent-border); border-radius: 6px; color: var(--color-text-strong); font: inherit; font-size: var(--fs-sm);
+}
+.ce2-page textarea.ce2-input { resize: vertical; min-height: 5rem; }
+.ce2-page .ce2-input:focus-visible { outline: none; border-color: var(--color-accent); }
+.ce2-hint { margin: 0; color: var(--color-faint); font-size: var(--fs-xs); line-height: 1.45; }
+
+/* Your tags: click to add or take out */
+.ce2-tagpick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -6px; }
+.ce2-page .ce2-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 11px; margin: 0; border-radius: 12px; background: #141414; border: 1px solid var(--accent-border); color: var(--color-text); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.ce2-page .ce2-chip:hover { border-color: var(--color-accent); color: var(--color-text-strong); background: #141414; }
+.ce2-page .ce2-chip.is-on { background: #2a2312; border-color: var(--color-accent); color: var(--color-accent); }
+
+/* Buttons */
+.ce2-actions { display: flex; gap: var(--space-3); }
+.ce2-page .ce2-btn, .app-main .ce2-page a.ce2-btn:link, .app-main .ce2-page a.ce2-btn:visited {
+    display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 18px; margin: 0; box-sizing: border-box;
+    width: auto; background: var(--color-surface-2); border: 1px solid var(--accent-border); border-radius: 8px; color: var(--color-text-strong);
+    font: inherit; font-size: var(--fs-sm); text-decoration: none; cursor: pointer; transition: none;
+}
+.ce2-page .ce2-btn:hover, .app-main .ce2-page a.ce2-btn:hover { color: var(--color-accent); border-color: var(--color-accent); background: var(--color-surface-2); font-weight: inherit; }
+.ce2-page .ce2-primary { background: var(--color-accent); border-color: var(--color-accent); color: #141414; font-weight: var(--fw-semibold); }
+.ce2-page .ce2-primary:hover { background: #ffd75a; color: #141414; }
+.ce2-trade { margin-top: var(--space-4); }

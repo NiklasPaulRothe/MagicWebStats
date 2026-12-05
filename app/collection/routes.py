@@ -279,17 +279,29 @@ def collection_edit_entry(entry_id):
                         'missing a copy.', decks=', '.join(d['name'] for d in result.affected_decks)), 'warning')
             return redirect(_back())
         entry = db.session.get(models.PlayerCollectionCard, entry_id)
-    printings = []
+    printings, card = [], None
     if entry.card_id:
         card = db.session.get(models.Card, entry.card_id)
         if card is not None:
             printings = db.session.scalars(
                 sa.select(models.Card).where(models.Card.oracle_id == card.oracle_id)
                 .order_by(models.Card.released_at.desc().nulls_last(), models.Card.set_name)).all()
+    price = None                     # the current price of one copy, by finish (as on the collection page)
+    if card is not None:
+        finish = (entry.finish or '').lower()
+        price = card.price_eur_foil if finish == 'foil' else (card.price_eur_etched if finish == 'etched' else None)
+        price = price if price is not None else card.price_eur
+    entry_tags = svc.tag_names_by_entry([entry.id]).get(entry.id, [])
     return render_template('collection/edit_entry.html', entry=entry, printings=printings,
-                           tags=', '.join(svc.tag_names_by_entry([entry.id]).get(entry.id, [])),
-                           finish_choices=FINISH_CHOICES, language_choices=LANGUAGE_CHOICES,
-                           condition_choices=svc.CONDITION_CHOICES, back=_back())
+                           printing_images={p.id: _front_image(p) for p in printings},
+                           image=_front_image(card) if card is not None else None, card=card,
+                           price=float(price) if price is not None else None,
+                           tags=', '.join(entry_tags),
+                           all_tags=[t['name'] for t in svc.list_tags(player_id)],
+                           finish_pairs=[(x, x) for x in FINISH_CHOICES],
+                           condition_pairs=[(x, x) for x in svc.CONDITION_CHOICES],
+                           language_pairs=[(code, f'{label} ({code})') for code, label in LANGUAGE_CHOICES],
+                           back=_back())
 
 
 @bp.route('/collection/bulk', methods=['POST'])

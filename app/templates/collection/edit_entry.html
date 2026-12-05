@@ -1,67 +1,128 @@
 {% extends "base.html" %}
+{# Edit one collection entry (opened from the card popup). Variables: entry, card, image, price, printings,
+   printing_images, tags, all_tags, finish_choices, condition_choices, language_choices, back.
+   Layout as the new-deck and package pages: a head, then the card picture on the left and the form on the right in
+   three groups (copies, the printing, your notes). Field names are those collection_edit_service.edit_entry reads.
+   Locations are parked (config ENABLE_COLLECTION_EXTRAS): without the field the entry keeps its location. #}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection_entry.css') }}">
 {% endblock %}
 
-{% block content %}
-<main class="collection collection-page-narrow" id="main-content">
-    <header class="collection-header">
-        <h1>{{ _('Edit %(name)s', name=entry.name) }}</h1>
-        <p><a href="{{ back }}">{{ _('← Back to the collection') }}</a></p>
-    </header>
-    <p>{{ entry.set_name or entry.set_code or '' }}{% if entry.collector_number %} &middot; #{{ entry.collector_number }}{% endif %}
-        &middot; {{ ngettext('%(num)s copy', '%(num)s copies', entry.count) }}</p>
+{# A select that always starts at the entry's current value: matched without regard to case, and a value the list
+   does not know is shown as its own (selected) option, so saving never changes a field that was not touched. #}
+{# `pairs` are (value, label) pairs. #}
+{% macro current_select(name, pairs, current) %}
+{% set cur = (current or '')|string %}
+{% set known = pairs|map('first')|map('lower')|list %}
+<select name="{{ name }}" class="ce2-input" data-current="{{ cur }}">
+    {% if cur and cur|lower not in known %}<option value="{{ cur }}" selected>{{ cur }}</option>{% endif %}
+    {% for value, label in pairs %}<option value="{{ value }}"{% if value|lower == cur|lower %} selected{% endif %}>{{ label }}</option>{% endfor %}
+</select>
+{% endmacro %}
 
-    <form method="post" class="collection-edit-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="back" value="{{ back }}">
-        <label>{{ _('Copies to change') }}
-            <input type="number" name="move" min="1" max="{{ entry.count }}" value="{{ entry.count }}">
-        </label>
-        <p class="collection-hint">{{ _('Enter fewer than all copies to move only some of them: the others keep their current values.') }}</p>
-        <label>{{ _('Finish') }}
-            <select name="finish">{% for x in finish_choices %}<option value="{{ x }}"{% if x == entry.finish %} selected{% endif %}>{{ x }}</option>{% endfor %}</select>
-        </label>
-        <label>{{ _('Condition') }}
-            <select name="condition">{% for x in condition_choices %}<option value="{{ x }}"{% if x == entry.condition %} selected{% endif %}>{{ x }}</option>{% endfor %}</select>
-        </label>
-        <label>{{ _('Language') }}
-            <select name="language">{% for code, label in language_choices %}<option value="{{ code }}"{% if code == entry.language %} selected{% endif %}>{{ label }} ({{ code }})</option>{% endfor %}</select>
-        </label>
-        {% if printings %}
-        <label>{{ _('Printing') }}
-            <select name="card_id">{% for p in printings %}<option value="{{ p.id }}"{% if p.id == entry.card_id %} selected{% endif %}>{{ p.set_name }} ({{ p.set_code|upper }}){% if p.collector_number %} #{{ p.collector_number }}{% endif %}</option>{% endfor %}</select>
-        </label>
-        {% endif %}
-        <label>{{ _('Location') }}
-            <input type="text" name="location" maxlength="60" value="{{ entry.location }}">
-        </label>
-        <label>{{ _('Purchase price per copy (EUR)') }}
-            <input type="number" name="purchase_price" step="0.01" min="0" value="{{ entry.purchase_price if entry.purchase_price is not none else '' }}">
-        </label>
-        <label>{{ _('Tags (separated by commas)') }}
-            <input type="text" name="tags" value="{{ tags }}">
-        </label>
-        <label>{{ _('Note') }}
-            <textarea name="notes" rows="3" maxlength="500">{{ entry.notes or '' }}</textarea>
-        </label>
-        <p class="collection-hint">{{ _('When the result equals another entry (same printing, finish, condition, language and location), the copies are added to that entry. The purchase price then becomes the average weighted by the number of copies.') }}</p>
-        <button type="submit" class="btn">{{ _('Save') }}</button>
-        <a href="{{ back }}">{{ _('Cancel') }}</a>
-    </form>
+{% block content %}
+<div class="ce2-page" id="ce2-page">
+    <header class="ce2-head">
+        <p class="ce2-crumbs"><a href="{{ back }}">{{ _('My Collection') }}</a> &rsaquo; {{ _('Edit') }}</p>
+        <h1 class="ce2-h1">{{ entry.name }}</h1>
+        <p class="ce2-sub">
+            <span>{{ entry.set_name or entry.set_code or '' }}{% if entry.collector_number %} &middot; #{{ entry.collector_number }}{% endif %}</span>
+            <span class="ce2-pill is-gold">{{ ngettext('%(num)s copy', '%(num)s copies', entry.count) }}</span>
+            <span class="ce2-pill">{{ entry.finish }}</span>
+            <span class="ce2-pill">{{ entry.condition }}</span>
+            <span class="ce2-pill">{{ entry.language }}</span>
+            {% if price is not none %}<span class="ce2-pill is-gold">{{ '%.2f'|format(price) }} &euro; {{ _('each') }}</span>{% endif %}
+        </p>
+    </header>
+
+    <div class="ce2-grid">
+        <aside class="ce2-art" aria-label="{{ _('Card') }}">
+            {% if image %}
+            <img src="{{ image }}" alt="{{ entry.name }}" id="ce2-image" class="ce2-img{% if entry.finish and entry.finish|lower in ['foil', 'etched'] %} is-foil{% endif %}">
+            {% else %}
+            <div class="ce2-img ce2-placeholder" id="ce2-image-none"><span>{{ entry.name }}</span></div>
+            {% endif %}
+            {% if card and card.type_line %}<p class="ce2-type">{{ card.type_line }}</p>{% endif %}
+        </aside>
+
+        {# autocomplete="off": the browser must not put back values from an earlier visit; every field starts at
+           what the entry has now. #}
+        <form method="post" class="ce2-form" id="ce2-form" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="back" value="{{ back }}">
+
+            <section class="ce2-card">
+                <h2 class="ce2-h2">{{ _('Copies') }}</h2>
+                <label class="ce2-field ce2-narrow">{{ _('Copies to change') }}
+                    <input type="number" name="move" min="1" max="{{ entry.count }}" value="{{ entry.count }}" class="ce2-input">
+                </label>
+                <p class="ce2-hint">{{ _('Enter fewer than all copies to move only some of them: the others keep their current values.') }}</p>
+            </section>
+
+            <section class="ce2-card">
+                <h2 class="ce2-h2">{{ _('Printing and condition') }}</h2>
+                {% if printings %}
+                <label class="ce2-field">{{ _('Printing') }}
+                    <select name="card_id" id="ce2-printing" class="ce2-input">{% for p in printings %}<option value="{{ p.id }}"{% if printing_images[p.id] %} data-image="{{ printing_images[p.id] }}"{% endif %}{% if p.id == entry.card_id %} selected{% endif %}>{{ p.set_name }} ({{ p.set_code|upper }}){% if p.collector_number %} #{{ p.collector_number }}{% endif %}</option>{% endfor %}</select>
+                </label>
+                {% endif %}
+                <div class="ce2-row3">
+                    <label class="ce2-field">{{ _('Finish') }}
+                        {{ current_select('finish', finish_pairs, entry.finish) }}
+                    </label>
+                    <label class="ce2-field">{{ _('Condition') }}
+                        {{ current_select('condition', condition_pairs, entry.condition) }}
+                    </label>
+                    <label class="ce2-field">{{ _('Language') }}
+                        {{ current_select('language', language_pairs, entry.language) }}
+                    </label>
+                </div>
+                {% if config.get('ENABLE_COLLECTION_EXTRAS') %}
+                <label class="ce2-field">{{ _('Location') }}
+                    <input type="text" name="location" maxlength="60" value="{{ entry.location }}" class="ce2-input">
+                </label>
+                {% endif %}
+                <p class="ce2-hint">{{ _('When the result equals another entry (same printing, finish, condition, language and location), the copies are added to that entry. The purchase price then becomes the average weighted by the number of copies.') }}</p>
+            </section>
+
+            <section class="ce2-card">
+                <h2 class="ce2-h2">{{ _('Your notes') }}</h2>
+                <label class="ce2-field ce2-narrow">{{ _('Purchase price per copy (EUR)') }}
+                    <input type="number" name="purchase_price" step="0.01" min="0" value="{{ entry.purchase_price if entry.purchase_price is not none else '' }}" class="ce2-input">
+                </label>
+                <label class="ce2-field">{{ _('Tags (separated by commas)') }}
+                    <input type="text" name="tags" value="{{ tags }}" id="ce2-tags" class="ce2-input" autocomplete="off">
+                </label>
+                {% if all_tags %}
+                <div class="ce2-tagpick" id="ce2-tagpick" aria-label="{{ _('Your tags') }}">
+                    {% for name in all_tags %}<button type="button" class="ce2-chip" data-tag="{{ name }}">{{ name }}</button>{% endfor %}
+                </div>
+                {% endif %}
+                <label class="ce2-field">{{ _('Note') }}
+                    <textarea name="notes" rows="3" maxlength="500" class="ce2-input">{{ entry.notes or '' }}</textarea>
+                </label>
+            </section>
+
+            <div class="ce2-actions">
+                <button type="submit" class="ce2-btn ce2-primary">{{ _('Save') }}</button>
+                <a class="ce2-btn" href="{{ back }}">{{ _('Cancel') }}</a>
+            </div>
+        </form>
+    </div>
 
     {# Trading is parked until it is refined (config ENABLE_TRADING). #}
     {% if config.get('ENABLE_TRADING') %}
-    <form method="post" action="{{ url_for('trade.set_count', entry_id=entry.id) }}" class="collection-edit-form" id="entry-trade-form">
+    <form method="post" action="{{ url_for('trade.set_count', entry_id=entry.id) }}" class="ce2-card ce2-trade" id="entry-trade-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
-        <h2>{{ _('Trading') }}</h2>
-        <label>{{ _('Copies offered for trade') }}
-            <input type="number" name="count" min="0" max="{{ entry.count }}" value="{{ [entry.for_trade_count or 0, entry.count]|min }}">
+        <h2 class="ce2-h2">{{ _('Trading') }}</h2>
+        <label class="ce2-field ce2-narrow">{{ _('Copies offered for trade') }}
+            <input type="number" name="count" min="0" max="{{ entry.count }}" value="{{ [entry.for_trade_count or 0, entry.count]|min }}" class="ce2-input">
         </label>
-        <button type="submit" class="btn">{{ _('Save') }}</button>
+        <div class="ce2-actions"><button type="submit" class="ce2-btn">{{ _('Save') }}</button></div>
     </form>
     {% endif %}
-</main>
+</div>
+<script src="{{ url_for('static', filename='js/collection_entry.js') }}" defer></script>
 {% endblock %}
