@@ -181,16 +181,33 @@ def test_drift_of_newest_block_then_confirmed_by_the_block_before():
     assert drift_of([10.0] * k + [5.0, -5.0, 3.0, -3.0, 0.0]) == 0.0
 
 
-def test_drift_keeps_the_step_and_interval_open():
+def test_drift_lowers_confidence_and_acts_like_a_low_game_count():
     from app.services.elo_service import (
-        DRIFT_CI_GAIN, DRIFT_STEP_GAIN, STEP_MAX, STEP_MIN, drift_step,
+        DRIFT_CI_GAIN, STEP_MIN, _settle_step, drift_step, effective_games,
     )
 
-    # No drift: the plain settling schedule (unchanged behaviour).
+    # No drift: the plain settling schedule, for every game count (unchanged behaviour).
+    for g in range(CI_MIN_GAMES, CI_SETTLED_GAMES + 40):
+        assert math.isclose(drift_step(g, 0.0), _settle_step(g), rel_tol=1e-9)
+        assert math.isclose(effective_games(g, 0.0), min(g, CI_SETTLED_GAMES), rel_tol=1e-9)
     assert drift_step(60, 0.0) == STEP_MIN
-    # Drift raises a settled deck's step, but never above STEP_MAX.
-    assert math.isclose(drift_step(60, 100.0), DRIFT_STEP_GAIN * 100.0)
-    assert drift_step(60, 10_000.0) == STEP_MAX
+
+    # Drift counts as fewer games: a settled deck with drift steps like a younger deck
+    # whose games-based interval is the same width.
+    drift = 80.0
+    g_eff = effective_games(60, drift)
+    assert CI_MIN_GAMES <= g_eff < CI_SETTLED_GAMES
+    assert math.isclose(confidence_interval(round(g_eff), 0.0), DRIFT_CI_GAIN * drift, abs_tol=CI_WIDEST / 25)
+    assert drift_step(60, drift) > drift_step(60, 0.0)
+    # More drift never shrinks the step, and the step never exceeds a CI_MIN_GAMES deck's step.
+    prev = 0.0
+    for d in range(0, 1000, 25):
+        step = drift_step(60, float(d))
+        assert step >= prev - 1e-9
+        prev = step
+    assert drift_step(60, 10_000.0) == _settle_step(CI_MIN_GAMES)
+    # A deck never counts as having played more games than it has.
+    assert effective_games(12, 5.0) <= 12
     # Drift keeps a settled deck's interval open, capped at CI_WIDEST.
     assert math.isclose(confidence_interval(40, 100.0), DRIFT_CI_GAIN * 100.0)
     assert confidence_interval(40, 10_000.0) == CI_WIDEST

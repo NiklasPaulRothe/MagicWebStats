@@ -39,9 +39,10 @@ This is the model described in ideas/elo.md. Core rules:
 - **Drift.** The absolute net rating change over a deck's newest 5 post-gate
   games, used from the deck's 5th post-gate game on. If the 5 games before those
   moved the same way by a similar amount, the drift is enlarged by up to 50%
-  (it is sustained, not a blip). A deck that is still travelling is not settled: drift raises the
-  per-game step (so it reaches its level faster) and keeps the confidence
-  interval open (see ``drift_of``, ``drift_step``, ``confidence_interval``).
+  (it is sustained, not a blip). Drift lowers confidence: it widens the
+  confidence interval, and the interval sets the per-game step exactly as a low
+  game count does (a drifting deck counts as having played fewer games, so each
+  game moves it more; see ``drift_of``, ``effective_games``, ``drift_step``).
 
 - **Confidence interval.** How settled the score is: widest at the gate (5
   games), linear to 0 at ~30 games, but never narrower than a share of the
@@ -144,15 +145,11 @@ same way by the same amount: ``drift = base * (1 + DRIFT_SUSTAIN_BOOST *
 sustain)``, with ``sustain`` in [0, 1] (see ``drift_of``). 0.5 means at most +50%.
 Needs a full previous block (DRIFT_WINDOW moves in total)."""
 
-DRIFT_STEP_GAIN: float = 0.25
-"""Share of the drift added back to the per-game step: ``step = max(settle,
-DRIFT_STEP_GAIN * drift)``, capped at STEP_MAX. A drifting deck keeps a larger
-step so it can reach its level; once it stops moving, the drift decays and the
-step shrinks as usual."""
-
 DRIFT_CI_GAIN: float = 0.5
-"""Share of the drift reported as the confidence interval: ``ci = max(by_games,
-DRIFT_CI_GAIN * drift)``, capped at CI_WIDEST."""
+"""Share of the drift that lowers confidence: ``ci = max(by_games,
+DRIFT_CI_GAIN * drift)``, capped at CI_WIDEST. The same interval drives the
+per-game step (see ``effective_games`` / ``drift_step``), so a drifting deck is
+treated like a deck with fewer games: it moves more per game until it settles."""
 
 # --- Bootstrap --------------------------------------------------------------
 BOOTSTRAP_OFFSET: float = 200.0
@@ -259,13 +256,31 @@ def drift_of(recent_deltas: list[float]) -> float:
     return base * (1.0 + DRIFT_SUSTAIN_BOOST * sustain)
 
 
-def drift_step(games_so_far: int, drift: float) -> float:
-    """Per-game step that also keeps ``drift`` in mind.
+def effective_games(games_so_far: int, drift: float = 0.0) -> float:
+    """The game count that has the same confidence interval as this deck.
 
-    The settling step, raised to ``DRIFT_STEP_GAIN * drift`` while the deck is
-    still travelling, never above ``STEP_MAX``.
+    Drift widens the interval (see ``confidence_interval``); this inverts the
+    games-based ramp to find how many games a drift-free deck would need to be
+    that uncertain. With no drift it is ``games_so_far``; a drifting deck counts
+    as having played fewer games, never fewer than ``CI_MIN_GAMES`` (the interval
+    is capped at ``CI_WIDEST``) and never more than it really played.
     """
-    return min(STEP_MAX, max(_settle_step(games_so_far), DRIFT_STEP_GAIN * drift))
+    ci = confidence_interval(games_so_far, drift)
+    if ci >= CI_WIDEST:
+        return float(min(games_so_far, CI_MIN_GAMES))
+    span = CI_SETTLED_GAMES - CI_MIN_GAMES
+    return min(float(games_so_far), CI_SETTLED_GAMES - ci * span / CI_WIDEST)
+
+
+def drift_step(games_so_far: int, drift: float) -> float:
+    """Per-game step for a deck with ``games_so_far`` games and a given ``drift``.
+
+    Confidence drives the step: the settling schedule evaluated at the deck's
+    ``effective_games``. A drifting deck therefore gets the larger step of a
+    deck with fewer games, exactly like a low game count does. With no drift this
+    equals ``_settle_step(games_so_far)``.
+    """
+    return _settle_step(effective_games(games_so_far, drift))
 
 
 def movement(won: bool, gap: float, step: float) -> float:
