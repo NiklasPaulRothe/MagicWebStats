@@ -37,7 +37,8 @@ This is the model described in ideas/elo.md. Core rules:
   update, to avoid the cold-start bias of everyone sitting at 500.
 
 - **Drift.** The absolute net rating change over a deck's last 10 post-gate
-  games. A deck that is still travelling is not settled: drift raises the
+  games, with the newest 5 weighted double, used from the deck's 5th post-gate
+  game on. A deck that is still travelling is not settled: drift raises the
   per-game step (so it reaches its level faster) and keeps the confidence
   interval open (see ``drift_of``, ``drift_step``, ``confidence_interval``).
 
@@ -127,6 +128,18 @@ DRIFT_WINDOW: int = 10
 """Number of a deck's most recent post-gate games whose rating changes are
 summed to get its drift. Games with no movement count toward the window."""
 
+DRIFT_RECENT_GAMES: int = 5
+"""The newest this-many moves in the window carry extra weight."""
+
+DRIFT_RECENT_WEIGHT: float = 2.0
+"""Weight of the newest DRIFT_RECENT_GAMES moves; older moves in the window
+weigh 1. The sum is normalised by the total weight, so a deck moving at a steady
+pace reads the same drift as without weighting (the gains stay comparable)."""
+
+DRIFT_MIN_GAMES: int = 5
+"""Post-gate games a deck needs before drift is used. Earlier it is 0; from here
+on it uses the moves it has, up to DRIFT_WINDOW."""
+
 DRIFT_STEP_GAIN: float = 0.25
 """Share of the drift added back to the per-game step: ``step = max(settle,
 DRIFT_STEP_GAIN * drift)``, capped at STEP_MAX. A drifting deck keeps a larger
@@ -214,12 +227,24 @@ def _settle_step(games_so_far: int) -> float:
 
 
 def drift_of(recent_deltas: list[float]) -> float:
-    """Absolute net rating change over the last ``DRIFT_WINDOW`` moves.
+    """Weighted absolute net rating change over the last ``DRIFT_WINDOW`` moves.
 
     ``recent_deltas`` holds a deck's post-gate rating changes in play order
-    (zero-movement games included). Returns 0.0 for an empty history.
+    (zero-movement games included). The newest ``DRIFT_RECENT_GAMES`` moves
+    weigh ``DRIFT_RECENT_WEIGHT``, older ones in the window weigh 1. The weighted
+    sum is scaled by ``n / total_weight`` so uniform movement reads the same as
+    an unweighted sum. Returns 0.0 until the deck has ``DRIFT_MIN_GAMES`` moves.
     """
-    return abs(sum(recent_deltas[-DRIFT_WINDOW:]))
+    if len(recent_deltas) < DRIFT_MIN_GAMES:
+        return 0.0
+    window = recent_deltas[-DRIFT_WINDOW:]
+    n = len(window)
+    weights = [
+        DRIFT_RECENT_WEIGHT if i >= n - DRIFT_RECENT_GAMES else 1.0
+        for i in range(n)
+    ]
+    weighted = sum(w * d for w, d in zip(weights, window))
+    return abs(weighted) * n / sum(weights)
 
 
 def drift_step(games_so_far: int, drift: float) -> float:

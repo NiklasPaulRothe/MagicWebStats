@@ -150,17 +150,33 @@ def test_confidence_interval_ramps_to_zero_when_settled(scenario):
             assert r.rd == 0.0
 
 
-def test_drift_of_is_absolute_net_movement_over_the_window():
-    from app.services.elo_service import DRIFT_WINDOW, drift_of
+def test_drift_of_is_weighted_absolute_net_movement_over_the_window():
+    from app.services.elo_service import (
+        DRIFT_MIN_GAMES, DRIFT_RECENT_GAMES, DRIFT_RECENT_WEIGHT, DRIFT_WINDOW,
+        drift_of,
+    )
 
+    # Unused until the deck has DRIFT_MIN_GAMES post-gate moves.
     assert drift_of([]) == 0.0
+    assert drift_of([50.0] * (DRIFT_MIN_GAMES - 1)) == 0.0
+    # From DRIFT_MIN_GAMES on it is used, with the moves available so far.
+    assert drift_of([10.0] * DRIFT_MIN_GAMES) > 0.0
     # Moves that cancel are noise, not drift.
-    assert drift_of([40.0, -40.0, 35.0, -35.0]) == 0.0
-    # One-way travel is drift, whatever its sign.
-    assert math.isclose(drift_of([10.0, 20.0, 30.0]), 60.0)
-    assert math.isclose(drift_of([-10.0, -20.0]), 30.0)
+    assert drift_of([40.0, -40.0, 35.0, -35.0, 0.0]) == 0.0
+    # Uniform one-way travel reads as its plain net sum, whatever the sign.
+    assert math.isclose(drift_of([5.0] * DRIFT_WINDOW), 5.0 * DRIFT_WINDOW)
+    assert math.isclose(drift_of([-5.0] * DRIFT_MIN_GAMES), 5.0 * DRIFT_MIN_GAMES)
+    # The same moves count more when they are the newest ones.
+    old_then_new = [20.0] * DRIFT_RECENT_GAMES + [0.0] * DRIFT_RECENT_GAMES
+    new_only = [0.0] * DRIFT_RECENT_GAMES + [20.0] * DRIFT_RECENT_GAMES
+    assert drift_of(new_only) > drift_of(old_then_new)
+    n, k = DRIFT_WINDOW, DRIFT_RECENT_GAMES
+    total_weight = (n - k) + DRIFT_RECENT_WEIGHT * k
+    assert math.isclose(drift_of(new_only), DRIFT_RECENT_WEIGHT * 20.0 * k * n / total_weight)
     # Only the last DRIFT_WINDOW moves count.
-    assert math.isclose(drift_of([100.0] + [1.0] * DRIFT_WINDOW), float(DRIFT_WINDOW))
+    assert math.isclose(
+        drift_of([100.0] + [1.0] * DRIFT_WINDOW), float(DRIFT_WINDOW)
+    )
 
 
 def test_drift_keeps_the_step_and_interval_open():
