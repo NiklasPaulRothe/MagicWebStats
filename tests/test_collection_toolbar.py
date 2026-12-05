@@ -75,3 +75,53 @@ def test_a_table_row_stays_a_table_row():
 def test_no_chips_without_filters(app, base):
     body = _client(app, 1).get('/collection?view=grid').data.decode()
     assert 'id="collection-chips"' not in body
+
+
+# --- the cards and the card popup ---------------------------------------------------------------
+
+def test_every_tile_shows_its_count_and_the_edit_link_is_in_the_popup(app, base):
+    import re
+    body = _client(app, 1).get('/collection?view=grid').data.decode()
+    grid = body.split('id="collection-grid"')[1]
+    tiles = grid.count('<li class="collection-card"')
+    counts = re.findall(r'<span class="collection-card-qty" aria-hidden="true">(\d+)</span>', grid)
+    assert tiles and len(counts) == tiles and '1' in counts   # every tile, also one with a single copy
+    assert '/collection/entry/' not in grid.split('</ul>')[0]                        # no Edit under a card
+    assert 'id="cc-modal-edit"' in body and '/collection/entry/0/edit' in body          # the popup has it
+
+
+def _two_faced(card_id, name, layout, front, back):
+    from datetime import date
+    from app import db as _db
+    from app.models import Card, CardFace
+    card = Card(id=card_id, oracle_id='o-' + card_id, name=name, type_line='Creature // Sorcery', layout=layout,
+                set_code='zzz', set_name='Zeta', collector_number='1', rarity='rare', released_at=date(2021, 1, 1))
+    card.faces = [CardFace(face_index=0, name=name.split(' // ')[0], type_line='Creature', mana_cost='{1}{G}',
+                           oracle_text='Front text.', image_uri=front),
+                  CardFace(face_index=1, name=name.split(' // ')[1], type_line='Sorcery', mana_cost='{G}',
+                           oracle_text='Back text.', image_uri=back)]
+    _db.session.add(card)
+    _db.session.commit()
+
+
+def test_the_popup_of_a_modal_double_faced_card_has_both_pictures(app, base):
+    _two_faced('mdfc', 'Front Face // Back Face', 'modal_dfc', 'https://img/front.jpg', 'https://img/back.jpg')
+    data = _client(app, 1).get('/collection/card/mdfc').get_json()
+    assert data['ok'] and [f['name'] for f in data['faces']] == ['Front Face', 'Back Face']
+    assert data['faces'][1]['type_line'] == 'Sorcery'
+    printing = data['printings'][0]
+    assert printing['image'] == 'https://img/front.jpg' and printing['back'] == 'https://img/back.jpg'
+
+
+def test_an_adventure_card_is_one_picture_with_two_faces(app, base):
+    _two_faced('adv', 'Giant // Stomp', 'adventure', 'https://img/adv.jpg', None)
+    data = _client(app, 1).get('/collection/card/adv').get_json()
+    assert data['ok'] and len(data['faces']) == 2 and data['printings'][0]['back'] is None
+
+
+def test_the_popup_script_renders_the_face_type_with_the_right_element():
+    """The faces of a multi-face card were rendered with an undefined variable, so the popup broke."""
+    import os
+    js = open(os.path.join(os.path.dirname(__file__), '..', 'app', 'static', 'js', 'collection_modal.js'),
+              encoding='utf-8').read()
+    assert 'ftypeEl' not in js and "ft.className = 'cc-face-type'" in js

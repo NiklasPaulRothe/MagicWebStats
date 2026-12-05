@@ -878,6 +878,17 @@ def _front_image(card):
     return next((f.image_uri for f in faces if f.image_uri), None)
 
 
+def _back_image(card):
+    """The picture of the other side for a card whose faces have their own pictures (modal double-faced and
+    transform cards), else None. Adventure, split, flip and prepare cards are one picture with several faces."""
+    faces = sorted(card.faces, key=lambda f: f.face_index)
+    front = _front_image(card)
+    for face in faces[1:]:
+        if face.image_uri and face.image_uri != front:
+            return face.image_uri
+    return None
+
+
 def _card_faces_payload(card):
     """Faces for the popup: each face's name, type, oracle text, and image.
 
@@ -933,6 +944,7 @@ def collection_card(card_id):
             'set_code': p.set_code,
             'set_name': p.set_name,
             'image': _front_image(p),
+            'back': _back_image(p),
             'current': (p.id == card_id),
         }
         for p in printings

@@ -329,7 +329,7 @@
             {% else %}
             <div class="collection-card-img collection-card-placeholder"><span>{{ card.name }}</span></div>
             {% endif %}
-            {% if card.count > 1 %}<span class="collection-card-qty" aria-hidden="true">{{ card.count }}</span>{% endif %}
+            <span class="collection-card-qty" aria-hidden="true">{{ card.count }}</span>
             {% if is_foil %}<span class="collection-card-foil" title="{{ card.finish }}">{{ card.finish }}</span>{% endif %}
         </div>
         <div class="collection-card-info">
@@ -345,9 +345,9 @@
                 </span>
             </span>
             {% if card.location or card.tags %}<span class="collection-card-set">{{ card.location }}{% if card.location and card.tags %} &middot; {% endif %}{{ card.tags|join(', ') }}</span>{% endif %}
+            {# Editing is in the card popup ("Edit this entry"). #}
             <span class="collection-card-footer">
                 <label class="cf-check"><input type="checkbox" class="cb-entry" name="entry_id" value="{{ card.id }}" onclick="event.stopPropagation()" aria-label="{{ _('Select %(name)s', name=card.name) }}"></label>
-                <a href="{{ url_for('collection.collection_edit_entry', entry_id=card.id, back=request.full_path.rstrip('?')) }}" onclick="event.stopPropagation()">{{ _('Edit') }}</a>
             </span>
         </div>
     </li>

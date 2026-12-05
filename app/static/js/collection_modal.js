@@ -27,6 +27,10 @@
     var removeOneBtn = document.getElementById('cc-remove-one');
     var removeAllBtn = document.getElementById('cc-remove-all');
     var removeErrEl = document.getElementById('cc-remove-error');
+    var editEl = document.getElementById('cc-modal-edit');
+    var editLink = document.getElementById('cc-edit-link');
+    var flipBtn = document.getElementById('cc-modal-flip');
+    var showingBack = false;   // the other side of a card with two pictures is shown
 
     var lastFocused = null;
     // The exact collection stack (tile) that opened the popup.
@@ -79,6 +83,9 @@
         clearEl(textEl);
         clearEl(decksBody);
         if (removeEl) { removeEl.hidden = true; }
+        if (editEl) { editEl.hidden = true; }
+        if (flipBtn) { flipBtn.hidden = true; }
+        showingBack = false;
         artEl.removeAttribute('src');
         artEl.alt = '';
         flagEl.hidden = true;
@@ -125,8 +132,8 @@
 
             if (face.type_line) {
                 var ft = document.createElement('div');
-                ftypeEl.className = 'cc-face-type';
-                ftypeEl.textContent = face.type_line;
+                ft.className = 'cc-face-type';
+                ft.textContent = face.type_line;
                 block.appendChild(ft);
             }
 
@@ -143,8 +150,16 @@
     function renderPrinting() {
         if (!printings.length) { return; }
         var p = printings[currentIndex];
-        if (p.image) {
-            artEl.src = p.image;
+        // A card with two pictures (MDFC, transform): the button turns it over; the other side stays chosen
+        // while browsing printings, as long as the printing has one.
+        if (!p.back) { showingBack = false; }
+        if (flipBtn) {
+            flipBtn.hidden = !p.back;
+            flipBtn.setAttribute('aria-pressed', showingBack ? 'true' : 'false');
+        }
+        var picture = showingBack && p.back ? p.back : p.image;
+        if (picture) {
+            artEl.src = picture;
             artEl.alt = (titleEl.textContent || '') + ' \u2014 ' + (p.set_name || p.set_code || '');
             artEl.style.display = '';
         } else {
@@ -240,7 +255,23 @@
         }
 
         renderDecks(data.decks);
+        renderEdit();
         renderRemove(data.name);
+    }
+
+    /* ── Edit the clicked entry ──────────────────────────────────────────── */
+    function renderEdit() {
+        if (!editEl || !editLink) { return; }
+        if (!stack || !stack.entryId) { editEl.hidden = true; return; }
+        editLink.href = editEl.getAttribute('data-edit-url').replace('/entry/0/edit', '/entry/' + stack.entryId + '/edit');
+        editEl.hidden = false;
+    }
+
+    if (flipBtn) {
+        flipBtn.addEventListener('click', function () {
+            showingBack = !showingBack;
+            renderPrinting();
+        });
     }
 
     /* ── Remove from collection (one copy / whole stack) ─────────────────── */
