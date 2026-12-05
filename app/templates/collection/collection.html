@@ -6,48 +6,47 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/autocomplete.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection_toolbar.css') }}">
 {% endblock %}
 
 {% block content %}
 <main class="collection" id="main-content">
-    <header class="collection-header">
-        <h1>{{ _('My Collection') }}</h1>
-        {% if has_player %}
-        {% set shown = whole if whole is not none else data %}
-        <p class="collection-sub">
-            <span class="hub-pill">{{ ngettext('%(num)s card', '%(num)s cards', shown.cards) }}</span>
-            {% if shown.value is not none %}
-            <span class="hub-pill is-gold collection-total-value">{{ '%.2f'|format(shown.value) }} &euro;</span> {{ _('total') }}
+    {# Header (title, totals, visibility, the three actions) and the section tabs. Layout of the toolbar: the filter
+       rail and the bar above the cards are in _browse.html. #}
+    <header class="cl-head">
+        <div class="cl-head-main">
+            <h1>{{ _('My Collection') }}</h1>
+            {% if has_player %}
+            {% set shown = whole if whole is not none else data %}
+            <p class="cl-sub collection-sub">
+                <span>{{ ngettext('%(num)s card', '%(num)s cards', shown.cards) }}</span>
+                {% if shown.value is not none %}&middot; <span class="cl-gold collection-total-value">{{ '%.2f'|format(shown.value) }} &euro;</span>{% endif %}
+                &middot; <span>{{ _('Visibility: %(who)s', who=_('every logged-in user') if current_user.collection_visible else _('only me')) }}</span>
+                <details class="cl-vis" id="collection-visibility-box">
+                    <summary>{{ _('change') }}</summary>
+                    <form method="post" action="{{ url_for('collection.collection_visibility') }}" class="cl-pop cl-vis-form" id="collection-visibility">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label>{{ _('Who can see my collection') }}
+                            <select name="visible">
+                                <option value="0"{% if not current_user.collection_visible %} selected{% endif %}>{{ _('only me') }}</option>
+                                <option value="1"{% if current_user.collection_visible %} selected{% endif %}>{{ _('every logged-in user') }}</option>
+                            </select>
+                        </label>
+                        <button type="submit" class="cl-btn cl-primary">{{ _('Save') }}</button>
+                        {% if current_user.collection_visible %}<a href="{{ url_for('collection.collection_of', player_id=current_user.player_id) }}">{{ _('See what others see') }}</a>{% endif %}
+                    </form>
+                </details>
+            </p>
             {% endif %}
-            <span class="hub-pill">{{ _('Visibility: %(who)s', who=_('every logged-in user') if current_user.collection_visible else _('only me')) }}</span>
-        </p>
-        <form method="post" action="{{ url_for('collection.collection_visibility') }}" class="cf-plain" id="collection-visibility">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label>{{ _('Who can see my collection') }}
-                <select name="visible">
-                    <option value="0"{% if not current_user.collection_visible %} selected{% endif %}>{{ _('only me') }}</option>
-                    <option value="1"{% if current_user.collection_visible %} selected{% endif %}>{{ _('every logged-in user') }}</option>
-                </select>
-            </label>
-            <button type="submit" class="btn">{{ _('Save') }}</button>
-            {% if current_user.collection_visible %}<a href="{{ url_for('collection.collection_of', player_id=current_user.player_id) }}">{{ _('See what others see') }}</a>{% endif %}
-        </form>
-        {% endif %}
-    </header>
-
-    {% if not has_player %}
-    <p class="collection-empty">
-        {{ _('Your account isn\'t linked to a player yet, so there\'s no collection to show. Link a player to your account to import a collection.') }}
-    </p>
-    {% else %}
-
-    <div class="collection-toolbar">
-        {# Collapsible import: just a small button until expanded. Uses native
-           <details> so it needs no JS. #}
-        <div class="collection-actions">
-        <details class="collection-import">
-            <summary class="collection-import-summary">{{ _('Import CSV') }}</summary>
-            <div class="collection-import-body">
+        </div>
+        {% if has_player %}
+        <div class="cl-head-actions collection-actions">
+            <button type="button" class="cl-btn cl-primary collection-add-open" id="ca-open"
+                    aria-haspopup="dialog" aria-controls="ca-modal">{{ _('+ Add card') }}</button>
+            {# Collapsible import: a button that opens a panel under it. Native <details>, so it needs no JS. #}
+            <details class="collection-import cl-import">
+            <summary class="cl-btn collection-import-summary">{{ _('Import CSV') }}</summary>
+            <div class="collection-import-body cl-pop">
                 <form method="post"
                       action="{{ url_for('collection.import_collection') }}"
                       enctype="multipart/form-data"
@@ -99,15 +98,29 @@
                     </div>
                 </form>
             </div>
-        </details>
-
-        <button type="button" class="collection-add-open" id="ca-open"
-                aria-haspopup="dialog" aria-controls="ca-modal">{{ _('+ Add card') }}</button>
+            </details>
+            <a class="cl-btn" href="{{ url_for('collection.collection_export') }}?{{ request.query_string.decode('utf-8', 'ignore') }}">{{ _('Export') }}</a>
         </div>
+        {% endif %}
+    </header>
 
-    </div>
+    {% if not has_player %}
+    <p class="collection-empty">
+        {{ _('Your account isn\'t linked to a player yet, so there\'s no collection to show. Link a player to your account to import a collection.') }}
+    </p>
+    {% else %}
 
-    {# Filters, saved views and the server-side list (spec S10a). #}
+    {# The old row of links is now the section tabs. #}
+    <nav class="cl-tabs collection-links" aria-label="{{ _('Collection sections') }}">
+        <a class="cl-tab is-active" href="{{ url_for('collection.collection') }}" aria-current="page">{{ _('Collection') }}</a>
+        <a class="cl-tab" href="{{ url_for('collection.collection_sets') }}">{{ _('Set completion') }}</a>
+        <a class="cl-tab" href="{{ url_for('collection.collection_locations') }}">{{ _('Locations') }}</a>
+        <a class="cl-tab" href="{{ url_for('collection.collection_tags') }}">{{ _('Tags') }}</a>
+        <a class="cl-tab" href="{{ url_for('collection.collection_extras') }}">{{ _('Extras') }}</a>
+        <a class="cl-tab" href="{{ url_for('collection.acquire_list') }}">{{ _('Wishlist and acquire lists') }}</a>
+    </nav>
+
+    {# Filter rail, bar above the cards and the server-side list (spec S10a). #}
     {% include 'collection/_browse.html' %}
 
     {% endif %}
@@ -169,6 +182,7 @@
 
 <script src="{{ url_for('static', filename='js/collection_modal.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/collection_bulk.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/collection_toolbar.js') }}" defer></script>
 
 {% if has_player %}
 {# Add-single-card dialog: 1) name (autocomplete) → 2) printing (image grid) →

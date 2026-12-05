@@ -96,6 +96,46 @@ def clean_filters(raw: Any) -> dict:
     return out
 
 
+def filter_chips(filters: dict) -> list[dict]:
+    """One removable chip per active filter: ``{'label', 'value', 'drop'}``; ``drop`` lists the keys that go when the
+    chip is removed (a mode key goes with its list)."""
+    from app.i18n import _
+    chips: list[dict] = []
+
+    def add(label, value, *keys):
+        chips.append({'label': label, 'value': value, 'drop': list(keys)})
+
+    for key, label in (('name', _('Name')), ('type', _('Type')), ('set', _('Set'))):
+        if key in filters:
+            add(label, filters[key], key)
+    if 'location' in filters:
+        add(_('Location'), _('no location') if filters['location'] == NO_LOCATION else filters['location'],
+            'location')
+    for key, label in (('colors', _('Colors')), ('identity', _('Color identity'))):
+        if key in filters:
+            add(label, ''.join(filters[key]), key, f'{key}_mode')
+    status_labels = {'spare': _('free copy'), 'in_deck': _('in a deck'), 'no_copy': _('no free copy')}
+    for key, label in (('rarity', _('Rarity')), ('finish', _('Finish')), ('condition', _('Condition')),
+                       ('language', _('Language')), ('status', _('Status'))):
+        if key in filters:
+            values = [status_labels.get(v, v) for v in filters[key]] if key == 'status' else filters[key]
+            add(label, ', '.join(values), key)
+    if 'tag' in filters:
+        add(_('Tags'), ', '.join(filters['tag']), 'tag', 'tag_mode')
+    if 'price_min' in filters or 'price_max' in filters:
+        low, high = filters.get('price_min'), filters.get('price_max')
+        if low is not None and high is not None:
+            text = f'{low:g}\u2013{high:g} \u20ac'
+        else:
+            text = f'\u2265 {low:g} \u20ac' if low is not None else f'\u2264 {high:g} \u20ac'
+        add(_('Price'), text, 'price_min', 'price_max')
+    if 'count_min' in filters or 'count_max' in filters:
+        low, high = filters.get('count_min'), filters.get('count_max')
+        add(_('Count'), f'{low}\u2013{high}' if low is not None and high is not None else
+            (f'\u2265 {low}' if low is not None else f'\u2264 {high}'), 'count_min', 'count_max')
+    return chips
+
+
 def clean_options(raw: Any) -> dict:
     """View, grouping, two sort keys, page size and page."""
     raw = raw if isinstance(raw, dict) else {}

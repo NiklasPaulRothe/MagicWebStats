@@ -1,147 +1,205 @@
-{# Filters, saved views and the list of the collection page (spec S10a). Needs: data, filters, options,
-   whole, prev_url, next_url, views, rarities, conditions, sorts, page_sizes, status_filters,
-   finish_choices, language_choices.
-   Compact layout: one line with the name search, sort and view; every other filter sits in a
-   "More filters" box that opens by itself when one of them is set. #}
+{# The collection toolbar and list (spec S10a, redesigned). Needs: data, filters, options, whole, chips, prev_url,
+   next_url, views, rarities, conditions, sorts, page_sizes, status_filters, finish_choices, language_choices,
+   locations, tag_names.
+
+   Layout: a filter rail on the left (it can be hidden) and, next to it, the bar above the cards (search, sort,
+   view, page size), the chips of the active filters, the result line and the cards. The GET form below is empty on
+   purpose: every control carries form="collection-filters", so the rail and the bar can sit anywhere on the page
+   (the bulk form of the cards cannot be nested in it). Without the script the Apply button sends the form; with
+   it, a change is sent at once. #}
 {% set f = filters %}
 {% set o = options %}
 {% set more_active = f.keys()|reject('in', ['name'])|list|length > 0 %}
-<form method="get" action="{{ url_for('collection.collection') }}" class="collection-filters" id="collection-filters">
-    <div class="cf-bar">
-        <label class="cf-field">{{ _('Name') }} <input type="search" name="name" value="{{ f.get('name', '') }}" maxlength="100" class="cf-name"></label>
-        {% set sort_labels = {'name': _('Name'), 'price': _('Price'), 'set': _('Set (release)'), 'type': _('Type'), 'count': _('Count'), 'added': _('Date added'), 'availability': _('Availability'), 'location': _('Location')} %}
-        <label class="cf-field">{{ _('Sort by') }}
-            <select name="sort">{% for s in sorts %}<option value="{{ s }}"{% if o.sort == s %} selected{% endif %}>{{ sort_labels[s] }}</option>{% endfor %}</select>
-            <select name="dir" aria-label="{{ _('Direction') }}"><option value="asc"{% if o.dir == 'asc' %} selected{% endif %}>&#9650;</option><option value="desc"{% if o.dir == 'desc' %} selected{% endif %}>&#9660;</option></select>
-        </label>
-        <label class="cf-field">{{ _('then by') }}
-            <select name="sort2"><option value="">&mdash;</option>{% for s in sorts %}<option value="{{ s }}"{% if o.sort2 == s %} selected{% endif %}>{{ sort_labels[s] }}</option>{% endfor %}</select>
-            <select name="dir2" aria-label="{{ _('Direction') }}"><option value="asc"{% if o.dir2 == 'asc' %} selected{% endif %}>&#9650;</option><option value="desc"{% if o.dir2 == 'desc' %} selected{% endif %}>&#9660;</option></select>
-        </label>
-        <label class="cf-field">{{ _('View') }}
-            <select name="view"><option value="grid"{% if o.view == 'grid' %} selected{% endif %}>{{ _('Pictures') }}</option><option value="table"{% if o.view == 'table' %} selected{% endif %}>{{ _('Table') }}</option></select>
-        </label>
-        <label class="cf-field cf-check"><input type="checkbox" name="group" value="1"{% if o.group %} checked{% endif %}> {{ _('One row per card') }}</label>
-        <label class="cf-field">{{ _('Show') }}
-            <select name="per">{% for n in page_sizes %}<option value="{{ n }}"{% if o.per == n %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
-        </label>
-        <button type="submit" class="btn">{{ _('Apply') }}</button>
-        <a href="{{ url_for('collection.collection', view=o.view) }}">{{ _('Clear filters') }}</a>
-    </div>
+{% set sort_labels = {'name': _('Name'), 'price': _('Price'), 'set': _('Set (release)'), 'type': _('Type'), 'count': _('Count'), 'added': _('Date added'), 'availability': _('Availability'), 'location': _('Location')} %}
+{% set copy_on = f.get('finish') or f.get('condition') or f.get('language') %}
+{% set card_on = f.get('type') or f.get('set') %}
+{% set where_on = f.get('location') or f.get('tag') %}
+{% set range_on = f.get('price_min') is not none or f.get('price_max') is not none or f.get('count_min') is not none or f.get('count_max') is not none %}
 
-    <details class="cf-more"{% if more_active %} open{% endif %}>
-        <summary>{{ _('More filters') }}</summary>
-        <div class="cf-bar">
-            <label class="cf-field">{{ _('Type') }} <input type="text" name="type" value="{{ f.get('type', '') }}" maxlength="100"></label>
-            <label class="cf-field">{{ _('Set') }} <input type="text" name="set" value="{{ f.get('set', '') }}" maxlength="100"></label>
-            <label class="cf-field">{{ _('Location') }}
-                <select name="location">
-                    <option value="">{{ _('any') }}</option>
-                    <option value="-"{% if f.get('location') == '-' %} selected{% endif %}>{{ _('no location') }}</option>
-                    {% for name in locations if name %}<option value="{{ name }}"{% if f.get('location') == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
-                </select>
-            </label>
-            <label class="cf-field">{{ _('Price from') }} <input type="number" name="price_min" step="0.01" min="0" value="{{ f.get('price_min', '') }}" class="cf-num"></label>
-            <label class="cf-field">{{ _('to') }} <input type="number" name="price_max" step="0.01" min="0" value="{{ f.get('price_max', '') }}" class="cf-num"></label>
-            <label class="cf-field">{{ _('Count from') }} <input type="number" name="count_min" min="1" value="{{ f.get('count_min', '') }}" class="cf-num"></label>
-            <label class="cf-field">{{ _('to') }} <input type="number" name="count_max" min="1" value="{{ f.get('count_max', '') }}" class="cf-num"></label>
+<form method="get" action="{{ url_for('collection.collection') }}" class="collection-filters cl-getform" id="collection-filters"></form>
+
+<div class="cl-layout" id="cl-layout">
+    {# ── Filter rail ─────────────────────────────────────────────────────────────────────────────── #}
+    <aside class="cl-rail" id="cl-rail" aria-label="{{ _('Filters') }}">
+        <div class="cl-rail-head">
+            <h2>{{ _('Filters') }}</h2>
+            <a href="{{ url_for('collection.collection', view=o.view) }}" class="cl-clear">{{ _('Clear all') }}</a>
         </div>
-        <div class="cf-bar">
-            <fieldset class="cf-group"><legend>{{ _('Rarity') }}</legend>
-                {% for r in rarities %}<label class="cf-check"><input type="checkbox" name="rarity" value="{{ r }}"{% if r in f.get('rarity', []) %} checked{% endif %}> {{ r }}</label>{% endfor %}
-            </fieldset>
-            <fieldset class="cf-group"><legend>{{ _('Colors') }}</legend>
-                {% for c in ['W', 'U', 'B', 'R', 'G', 'C'] %}<label class="cf-check"><input type="checkbox" name="colors" value="{{ c }}"{% if c in f.get('colors', []) %} checked{% endif %}> {{ c }}</label>{% endfor %}
-                <select name="colors_mode" aria-label="{{ _('Color match') }}">
-                    <option value="including"{% if f.get('colors_mode') == 'including' %} selected{% endif %}>{{ _('including') }}</option>
+
+        {# Saved views: one click opens a view; "All" clears the filters. #}
+        <section class="cl-sec" id="collection-view-chips">
+            <h3 class="cl-sec-title">{{ _('Saved views') }}</h3>
+            <div class="cl-chiprow">
+                <a class="cl-pill-link{% if not f and not more_active %} is-active{% endif %}" href="{{ url_for('collection.collection', view=o.view) }}">{{ _('All') }}</a>
+                {% for v in views %}
+                <form method="post" action="{{ url_for('collection.collection_view_action', view_id=v.id) }}" class="cl-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="apply">
+                    <button type="submit" class="cl-pill-link{% if v.is_default %} is-default{% endif %}"{% if v.is_default %} title="{{ _('default') }}"{% endif %}>{{ v.name }}</button>
+                </form>
+                {% endfor %}
+            </div>
+            <details class="collection-views cl-views" id="collection-views-manage">
+                <summary>{{ _('Save current filters as a view') }}</summary>
+                <form method="post" action="{{ url_for('collection.collection_view_save') }}" class="cl-viewsave">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% for key, value in f.items() %}{% if value is iterable and value is not string %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% else %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+                    {% for key, value in o.items() %}{% if key != 'page' %}<input type="hidden" name="{{ key }}" value="{{ '1' if value is sameas true else ('' if value is sameas false else value) }}">{% endif %}{% endfor %}
+                    <input type="text" name="view_name" maxlength="60" placeholder="{{ _('View name') }}" aria-label="{{ _('View name') }}" required class="cl-input">
+                    <label class="cl-check"><input type="checkbox" name="make_default" value="1"> {{ _('open this view by default') }}</label>
+                    <button type="submit" class="cl-btn cl-primary">{{ _('Save') }}</button>
+                </form>
+                {% if views %}
+                <ul class="cl-viewlist">
+                    {% for v in views %}
+                    <li>
+                        <span class="cl-viewname">{{ v.name }}{% if v.is_default %} <small>({{ _('default') }})</small>{% endif %}</span>
+                        <span class="cl-viewacts">
+                        {% for action, label in (('apply', _('Open')), (('no_default', _('Remove default')) if v.is_default else ('default', _('Make default'))), ('delete', _('Delete'))) %}
+                        <form method="post" action="{{ url_for('collection.collection_view_action', view_id=v.id) }}" class="cl-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="{{ action }}">
+                            <button type="submit" class="cl-link">{{ label }}</button>
+                        </form>
+                        {% endfor %}
+                        </span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </details>
+        </section>
+
+        <section class="cl-sec">
+            <h3 class="cl-sec-title">{{ _('Colors') }}
+                <select name="colors_mode" form="collection-filters" aria-label="{{ _('Color match') }}" class="cl-mini">
+                    <option value="including"{% if f.get('colors_mode') != 'exactly' and f.get('colors_mode') != 'at_most' %} selected{% endif %}>{{ _('including') }}</option>
                     <option value="exactly"{% if f.get('colors_mode') == 'exactly' %} selected{% endif %}>{{ _('exactly') }}</option>
                     <option value="at_most"{% if f.get('colors_mode') == 'at_most' %} selected{% endif %}>{{ _('at most') }}</option>
                 </select>
-            </fieldset>
-            <fieldset class="cf-group"><legend>{{ _('Finish') }}</legend>
-                {% for x in finish_choices %}<label class="cf-check"><input type="checkbox" name="finish" value="{{ x }}"{% if x in f.get('finish', []) %} checked{% endif %}> {{ x }}</label>{% endfor %}
-            </fieldset>
-            <fieldset class="cf-group"><legend>{{ _('Condition') }}</legend>
-                {% for x in conditions %}<label class="cf-check"><input type="checkbox" name="condition" value="{{ x }}"{% if x in f.get('condition', []) %} checked{% endif %}> {{ x }}</label>{% endfor %}
-            </fieldset>
-            <fieldset class="cf-group"><legend>{{ _('Language') }}</legend>
-                {% for code, label in language_choices %}<label class="cf-check" title="{{ label }}"><input type="checkbox" name="language" value="{{ code }}"{% if code in f.get('language', []) %} checked{% endif %}> {{ code }}</label>{% endfor %}
-            </fieldset>
-            {% if tag_names %}
-            <fieldset class="cf-group"><legend>{{ _('Tags') }}</legend>
-                {% for name in tag_names %}<label class="cf-check"><input type="checkbox" name="tag" value="{{ name }}"{% if name in f.get('tag', []) %} checked{% endif %}> {{ name }}</label>{% endfor %}
-                <select name="tag_mode" aria-label="{{ _('Tag match') }}">
-                    <option value="any"{% if f.get('tag_mode') != 'all' %} selected{% endif %}>{{ _('any of') }}</option>
-                    <option value="all"{% if f.get('tag_mode') == 'all' %} selected{% endif %}>{{ _('all of') }}</option>
-                </select>
-            </fieldset>
-            {% endif %}
-            <fieldset class="cf-group"><legend>{{ _('Status') }}</legend>
-                <label class="cf-check"><input type="checkbox" name="status" value="spare"{% if 'spare' in f.get('status', []) %} checked{% endif %}> {{ _('free copy') }}</label>
-                <label class="cf-check"><input type="checkbox" name="status" value="in_deck"{% if 'in_deck' in f.get('status', []) %} checked{% endif %}> {{ _('in a deck') }}</label>
-                <label class="cf-check"><input type="checkbox" name="status" value="no_copy"{% if 'no_copy' in f.get('status', []) %} checked{% endif %}> {{ _('no free copy') }}</label>
-            </fieldset>
+            </h3>
+            <div class="cl-pips">
+                {% for c in ['W', 'U', 'B', 'R', 'G', 'C'] %}
+                <label class="cl-pip cl-pip-{{ c }}" title="{{ c }}"><input type="checkbox" name="colors" value="{{ c }}" form="collection-filters"{% if c in f.get('colors', []) %} checked{% endif %}><span>{{ c }}</span></label>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="cl-sec">
+            <h3 class="cl-sec-title">{{ _('Rarity') }}</h3>
+            <div class="cl-chiprow">
+                {% for r in rarities %}<label class="cl-pill"><input type="checkbox" name="rarity" value="{{ r }}" form="collection-filters"{% if r in f.get('rarity', []) %} checked{% endif %}><span>{{ r }}</span></label>{% endfor %}
+            </div>
+        </section>
+
+        <section class="cl-sec">
+            <h3 class="cl-sec-title">{{ _('Status') }}</h3>
+            <div class="cl-chiprow">
+                <label class="cl-pill"><input type="checkbox" name="status" value="spare" form="collection-filters"{% if 'spare' in f.get('status', []) %} checked{% endif %}><span>{{ _('free copy') }}</span></label>
+                <label class="cl-pill"><input type="checkbox" name="status" value="in_deck" form="collection-filters"{% if 'in_deck' in f.get('status', []) %} checked{% endif %}><span>{{ _('in a deck') }}</span></label>
+                <label class="cl-pill"><input type="checkbox" name="status" value="no_copy" form="collection-filters"{% if 'no_copy' in f.get('status', []) %} checked{% endif %}><span>{{ _('no free copy') }}</span></label>
+            </div>
+        </section>
+
+        <details class="cl-acc"{% if copy_on %} open{% endif %}>
+            <summary>{{ _('Copy: finish, condition, language') }}{% if copy_on %}<span class="cl-dot" aria-hidden="true"></span>{% endif %}</summary>
+            <div class="cl-acc-body">
+                <h4>{{ _('Finish') }}</h4>
+                <div class="cl-chiprow">{% for x in finish_choices %}<label class="cl-pill"><input type="checkbox" name="finish" value="{{ x }}" form="collection-filters"{% if x in f.get('finish', []) %} checked{% endif %}><span>{{ x }}</span></label>{% endfor %}</div>
+                <h4>{{ _('Condition') }}</h4>
+                <div class="cl-chiprow">{% for x in conditions %}<label class="cl-pill"><input type="checkbox" name="condition" value="{{ x }}" form="collection-filters"{% if x in f.get('condition', []) %} checked{% endif %}><span>{{ x }}</span></label>{% endfor %}</div>
+                <h4>{{ _('Language') }}</h4>
+                <div class="cl-chiprow">{% for code, label in language_choices %}<label class="cl-pill" title="{{ label }}"><input type="checkbox" name="language" value="{{ code }}" form="collection-filters"{% if code in f.get('language', []) %} checked{% endif %}><span>{{ code }}</span></label>{% endfor %}</div>
+            </div>
+        </details>
+
+        <details class="cl-acc"{% if card_on %} open{% endif %}>
+            <summary>{{ _('Card: type, set') }}{% if card_on %}<span class="cl-dot" aria-hidden="true"></span>{% endif %}</summary>
+            <div class="cl-acc-body">
+                <label class="cl-field">{{ _('Type') }} <input type="text" name="type" form="collection-filters" value="{{ f.get('type', '') }}" maxlength="100" class="cl-input"></label>
+                <label class="cl-field">{{ _('Set') }} <input type="text" name="set" form="collection-filters" value="{{ f.get('set', '') }}" maxlength="100" class="cl-input"></label>
+            </div>
+        </details>
+
+        <details class="cl-acc"{% if where_on %} open{% endif %}>
+            <summary>{{ _('Location and tags') }}{% if where_on %}<span class="cl-dot" aria-hidden="true"></span>{% endif %}</summary>
+            <div class="cl-acc-body">
+                <label class="cl-field">{{ _('Location') }}
+                    <select name="location" form="collection-filters" class="cl-input">
+                        <option value="">{{ _('any') }}</option>
+                        <option value="-"{% if f.get('location') == '-' %} selected{% endif %}>{{ _('no location') }}</option>
+                        {% for name in locations if name %}<option value="{{ name }}"{% if f.get('location') == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+                    </select>
+                </label>
+                {% if tag_names %}
+                <h4>{{ _('Tags') }}
+                    <select name="tag_mode" form="collection-filters" aria-label="{{ _('Tag match') }}" class="cl-mini">
+                        <option value="any"{% if f.get('tag_mode') != 'all' %} selected{% endif %}>{{ _('any of') }}</option>
+                        <option value="all"{% if f.get('tag_mode') == 'all' %} selected{% endif %}>{{ _('all of') }}</option>
+                    </select>
+                </h4>
+                <div class="cl-chiprow">{% for name in tag_names %}<label class="cl-pill"><input type="checkbox" name="tag" value="{{ name }}" form="collection-filters"{% if name in f.get('tag', []) %} checked{% endif %}><span>{{ name }}</span></label>{% endfor %}</div>
+                {% endif %}
+            </div>
+        </details>
+
+        <details class="cl-acc"{% if range_on %} open{% endif %}>
+            <summary>{{ _('Price and count range') }}{% if range_on %}<span class="cl-dot" aria-hidden="true"></span>{% endif %}</summary>
+            <div class="cl-acc-body cl-ranges">
+                <label class="cl-field">{{ _('Price from') }} <input type="number" name="price_min" form="collection-filters" step="0.01" min="0" value="{{ f.get('price_min', '') }}" class="cl-input"></label>
+                <label class="cl-field">{{ _('to') }} <input type="number" name="price_max" form="collection-filters" step="0.01" min="0" value="{{ f.get('price_max', '') }}" class="cl-input"></label>
+                <label class="cl-field">{{ _('Count from') }} <input type="number" name="count_min" form="collection-filters" min="1" value="{{ f.get('count_min', '') }}" class="cl-input"></label>
+                <label class="cl-field">{{ _('to') }} <input type="number" name="count_max" form="collection-filters" min="1" value="{{ f.get('count_max', '') }}" class="cl-input"></label>
+            </div>
+        </details>
+
+        <button type="submit" form="collection-filters" class="cl-btn cl-primary cl-apply">{{ _('Apply') }}</button>
+    </aside>
+
+    {# ── Bar above the cards, chips, result line and the cards ──────────────────────────────────── #}
+    <section class="cl-main">
+        <div class="cl-bar">
+            <button type="button" class="cl-btn cl-railtoggle" id="cl-rail-toggle" aria-controls="cl-rail" aria-expanded="true"
+                    data-show-label="{{ _('Show filters') }}" data-hide-label="{{ _('Hide filters') }}" hidden>{{ _('Hide filters') }}</button>
+            <input type="search" name="name" form="collection-filters" value="{{ f.get('name', '') }}" maxlength="100" class="cl-search cf-name"
+                   placeholder="{{ _('Search by name') }}" aria-label="{{ _('Name') }}">
+            <span class="cl-sort">
+                <select name="sort" form="collection-filters" aria-label="{{ _('Sort by') }}" class="cl-input">{% for s in sorts %}<option value="{{ s }}"{% if o.sort == s %} selected{% endif %}>{{ sort_labels[s] }}</option>{% endfor %}</select>
+                <select name="dir" form="collection-filters" aria-label="{{ _('Direction') }}" class="cl-input cl-dir"><option value="asc"{% if o.dir == 'asc' %} selected{% endif %}>&#9650;</option><option value="desc"{% if o.dir == 'desc' %} selected{% endif %}>&#9660;</option></select>
+            </span>
+            <details class="cl-then">
+                <summary>{% if o.sort2 %}{{ _('then by') }}: {{ sort_labels[o.sort2] }}{% else %}+ {{ _('then by') }}{% endif %}</summary>
+                <div class="cl-pop">
+                    <select name="sort2" form="collection-filters" aria-label="{{ _('then by') }}" class="cl-input"><option value="">&mdash;</option>{% for s in sorts %}<option value="{{ s }}"{% if o.sort2 == s %} selected{% endif %}>{{ sort_labels[s] }}</option>{% endfor %}</select>
+                    <select name="dir2" form="collection-filters" aria-label="{{ _('Direction') }}" class="cl-input cl-dir"><option value="asc"{% if o.dir2 == 'asc' %} selected{% endif %}>&#9650;</option><option value="desc"{% if o.dir2 == 'desc' %} selected{% endif %}>&#9660;</option></select>
+                </div>
+            </details>
+            <span class="cl-seg" role="radiogroup" aria-label="{{ _('View') }}">
+                <label><input type="radio" name="view" value="grid" form="collection-filters"{% if o.view == 'grid' %} checked{% endif %}><span>{{ _('Pictures') }}</span></label>
+                <label><input type="radio" name="view" value="table" form="collection-filters"{% if o.view == 'table' %} checked{% endif %}><span>{{ _('Table') }}</span></label>
+            </span>
+            <select name="per" form="collection-filters" aria-label="{{ _('Show') }}" class="cl-input cl-per">{% for n in page_sizes %}<option value="{{ n }}"{% if o.per == n %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
         </div>
-    </details>
-</form>
 
-{# Saved views as chips (mockup B): one click opens a view; "All" clears the filters. #}
-<div class="cv-chips" id="collection-view-chips">
-    <span class="cv-label">{{ _('Saved views') }}</span>
-    <a class="cv-chip{% if not f and not more_active %} is-active{% endif %}" href="{{ url_for('collection.collection', view=o.view) }}">{{ _('All') }}</a>
-    {% for v in views %}
-    <form method="post" action="{{ url_for('collection.collection_view_action', view_id=v.id) }}" class="cv-chip-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="action" value="apply">
-        <button type="submit" class="cv-chip{% if v.is_default %} is-default{% endif %}"{% if v.is_default %} title="{{ _('default') }}"{% endif %}>{{ v.name }}</button>
-    </form>
-    {% endfor %}
-    <a class="cv-chip cv-chip-add" href="#collection-views-manage" onclick="document.getElementById('collection-views-manage').open = true">+ {{ _('Save view') }}</a>
-</div>
-
-<details class="collection-views" id="collection-views-manage">
-    <summary>{{ _('Manage saved views') }}</summary>
-    <form method="post" action="{{ url_for('collection.collection_view_save') }}" class="cf-bar cf-plain">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        {% for key, value in f.items() %}{% if value is iterable and value is not string %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% else %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
-        {% for key, value in o.items() %}{% if key != 'page' %}<input type="hidden" name="{{ key }}" value="{{ '1' if value is sameas true else ('' if value is sameas false else value) }}">{% endif %}{% endfor %}
-        <input type="text" name="view_name" maxlength="60" placeholder="{{ _('View name') }}" required class="cf-name">
-        <label class="cf-field cf-check"><input type="checkbox" name="make_default" value="1"> {{ _('open this view by default') }}</label>
-        <button type="submit" class="btn">{{ _('Save current filters as a view') }}</button>
-    </form>
-    {% if views %}
-    <ul class="collection-view-list">
-        {% for v in views %}
-        <li>
-            <strong>{{ v.name }}</strong>{% if v.is_default %} <small>({{ _('default') }})</small>{% endif %}
-            {% for action, label in (('apply', _('Open')), (('no_default', _('Remove default')) if v.is_default else ('default', _('Make default'))), ('delete', _('Delete'))) %}
-            <form method="post" action="{{ url_for('collection.collection_view_action', view_id=v.id) }}" class="cf-plain" style="display: inline;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="action" value="{{ action }}">
-                <button type="submit" class="btn">{{ label }}</button>
-            </form>
+        {% if chips %}
+        <div class="cl-chips" id="collection-chips">
+            {% for chip in chips %}
+            <a class="cl-chip" href="{{ chip.url }}" title="{{ _('Remove this filter') }}">{{ chip.label }}: {{ chip.value }} <span aria-hidden="true">&times;</span></a>
             {% endfor %}
-        </li>
-        {% endfor %}
-    </ul>
-    {% endif %}
-</details>
+        </div>
+        {% endif %}
 
-<p class="collection-matches" id="collection-matches">
-    {{ ngettext('%(num)s entry', '%(num)s entries', data.entries) }} &middot;
-    {{ ngettext('%(num)s card', '%(num)s cards', data.cards) }}
-    {% if data.value is not none %}&middot; <span class="collection-total-value">{{ '%.2f'|format(data.value) }} &euro;</span>{% endif %}
-    {% if data.unpriced %}&middot; {{ ngettext('%(num)s entry without a price', '%(num)s entries without a price', data.unpriced) }}{% endif %}
-    {% if data.paid is not none %}&middot; {{ _('paid %(amount)s', amount=('%.2f'|format(data.paid)) ~ ' €') }}{% endif %}
-</p>
-<p class="collection-links">
-    <a href="{{ url_for('collection.collection_sets') }}">{{ _('Set completion') }}</a> &middot;
-    <a href="{{ url_for('collection.collection_locations') }}">{{ _('Locations') }}</a> &middot;
-    <a href="{{ url_for('collection.collection_tags') }}">{{ _('Tags') }}</a> &middot;
-    <a href="{{ url_for('collection.collection_extras') }}">{{ _('Extras') }}</a> &middot;
-    <a href="{{ url_for('collection.acquire_list') }}">{{ _('Wishlist and acquire lists') }}</a> &middot;
-    <a href="{{ url_for('collection.collection_export') }}?{{ request.query_string.decode('utf-8', 'ignore') }}">{{ _('Export') }}</a>
-</p>
+        {# "One row per card" has no control any more; a saved view or address that sets it keeps it while filtering. #}
+        {% if o.group %}<input type="hidden" name="group" value="1" form="collection-filters">{% endif %}
+        <p class="collection-matches cl-results" id="collection-matches">
+            <span>
+                {{ ngettext('%(num)s entry', '%(num)s entries', data.entries) }} &middot;
+                {{ ngettext('%(num)s card', '%(num)s cards', data.cards) }}
+                {% if data.value is not none %}&middot; <span class="collection-total-value">{{ '%.2f'|format(data.value) }} &euro;</span>{% endif %}
+                {% if data.unpriced %}&middot; {{ ngettext('%(num)s entry without a price', '%(num)s entries without a price', data.unpriced) }}{% endif %}
+                {% if data.paid is not none %}&middot; {{ _('paid %(amount)s', amount=('%.2f'|format(data.paid)) ~ ' €') }}{% endif %}
+            </span>
+        </p>
 
 {% macro pager(label) %}
 <nav class="collection-pager" aria-label="{{ label }}">
@@ -161,16 +219,18 @@
 {{ pager(_('Collection pages (top)')) }}
 
 {% if not data.group %}
-{# Select entries and change them together (S10b). Tiles and rows carry a checkbox named entry_id. #}
+{# Select entries and change them together (S10b). Tiles and rows carry a checkbox named entry_id. The strip shows
+   while something is ticked (collection_bulk.js); without the script it is always there. #}
 <form method="post" action="{{ url_for('collection.collection_bulk') }}" class="collection-bulk" id="collection-bulk">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
     {% for key, value in f.items() %}{% if value is iterable and value is not string %}{% for item in value %}<input type="hidden" name="{{ key }}" value="{{ item }}">{% endfor %}{% else %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
-    <div class="cf-bar">
-        <label class="cf-check"><input type="checkbox" id="cb-all"> {{ _('select all on this page') }}</label>
-        <label class="cf-check"><input type="checkbox" name="all_matching" value="1"> {{ _('apply to all %(n)s matching entries', n=data.entries) }}</label>
-        <label class="cf-field">{{ _('Change') }}
-            <select name="action" id="cb-action">
+    <div class="cb-strip" id="cb-strip">
+        <span class="cb-selected"><strong class="cb-count" id="cb-count">0</strong> {{ _('selected') }}</span>
+        <label class="cl-check"><input type="checkbox" id="cb-all"> {{ _('select all on this page') }}</label>
+        <label class="cl-check"><input type="checkbox" name="all_matching" value="1"> {{ _('apply to all %(n)s matching entries', n=data.entries) }}</label>
+        <span class="cb-actions">
+            <select name="action" id="cb-action" class="cl-input">
                 <option value="location">{{ _('set location') }}</option>
                 <option value="tag_add">{{ _('add tag') }}</option>
                 <option value="tag_remove">{{ _('remove tag') }}</option>
@@ -179,19 +239,35 @@
                 <option value="finish">{{ _('set finish') }}</option>
                 <option value="remove">{{ _('remove from collection') }}</option>
             </select>
-        </label>
-        <input type="text" name="location_value" maxlength="60" list="cb-locations" placeholder="{{ _('location') }}" data-for="location">
-        <datalist id="cb-locations">{% for name in locations if name %}<option value="{{ name }}">{% endfor %}</datalist>
-        <input type="text" name="tag_value" maxlength="40" list="cb-tags" placeholder="{{ _('tag') }}" data-for="tag_add tag_remove" hidden>
-        <datalist id="cb-tags">{% for name in tag_names %}<option value="{{ name }}">{% endfor %}</datalist>
-        <select name="condition_value" data-for="condition" hidden>{% for x in conditions %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select>
-        <select name="language_value" data-for="language" hidden>{% for code, label in language_choices %}<option value="{{ code }}">{{ code }}</option>{% endfor %}</select>
-        <select name="finish_value" data-for="finish" hidden>{% for x in finish_choices %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select>
-        <button type="submit" class="btn">{{ _('Apply to selected') }}</button>
+            <input type="text" name="location_value" maxlength="60" list="cb-locations" placeholder="{{ _('location') }}" aria-label="{{ _('location') }}" data-for="location" class="cl-input">
+            <datalist id="cb-locations">{% for name in locations if name %}<option value="{{ name }}">{% endfor %}</datalist>
+            <input type="text" name="tag_value" maxlength="40" list="cb-tags" placeholder="{{ _('tag') }}" aria-label="{{ _('tag') }}" data-for="tag_add tag_remove" hidden class="cl-input">
+            <datalist id="cb-tags">{% for name in tag_names %}<option value="{{ name }}">{% endfor %}</datalist>
+            <select name="condition_value" aria-label="{{ _('Condition') }}" data-for="condition" hidden class="cl-input">{% for x in conditions %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select>
+            <select name="language_value" aria-label="{{ _('Language') }}" data-for="language" hidden class="cl-input">{% for code, label in language_choices %}<option value="{{ code }}">{{ code }}</option>{% endfor %}</select>
+            <select name="finish_value" aria-label="{{ _('Finish') }}" data-for="finish" hidden class="cl-input">{% for x in finish_choices %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select>
+            <button type="submit" class="cl-btn cl-primary" id="cb-apply">{{ _('Apply to selected') }}</button>
+        </span>
+        {# Pills for the usual actions (shown by the script, which then hides the action select). #}
+        <span class="cb-pills" id="cb-pills" hidden>
+            <button type="button" class="cl-pillbtn" data-cb-action="location">{{ _('Set location') }}</button>
+            <button type="button" class="cl-pillbtn" data-cb-action="tag_add">{{ _('Add tag') }}</button>
+            <details class="cb-more">
+                <summary class="cl-pillbtn">{{ _('More') }} &#9662;</summary>
+                <span class="cl-pop">
+                    <button type="button" data-cb-action="tag_remove">{{ _('remove tag') }}</button>
+                    <button type="button" data-cb-action="condition">{{ _('set condition') }}</button>
+                    <button type="button" data-cb-action="language">{{ _('set language') }}</button>
+                    <button type="button" data-cb-action="finish">{{ _('set finish') }}</button>
+                </span>
+            </details>
+            <button type="button" class="cl-pillbtn cl-danger" data-cb-action="remove" data-cb-submit="1">{{ _('Remove') }}</button>
+        </span>
     </div>
 {% endif %}
 
 {% if data.group %}
+<div class="cl-tablewrap">
 <table class="collection-table" id="collection-grid">
     <thead><tr><th>{{ _('Card') }}</th><th>{{ _('Type') }}</th><th>{{ _('Printings') }}</th><th>{{ _('Count') }}</th><th>{{ _('Value') }}</th></tr></thead>
     <tbody>
@@ -206,8 +282,10 @@
     {% endfor %}
     </tbody>
 </table>
+</div>
 
 {% elif o.view == 'table' %}
+<div class="cl-tablewrap">
 <table class="collection-table" id="collection-grid">
     <thead><tr><th></th><th>{{ _('Card') }}</th><th>{{ _('Set') }}</th><th>#</th><th>{{ _('Finish') }}</th><th>{{ _('Condition') }}</th><th>{{ _('Language') }}</th><th>{{ _('Count') }}</th><th>{{ _('Price') }}</th><th>{{ _('Value') }}</th><th>{{ _('Paid') }}</th><th>{{ _('Location') }}</th><th>{{ _('Tags') }}</th><th>{{ _('Note') }}</th><th>{{ _('Status') }}</th><th></th></tr></thead>
     <tbody>
@@ -235,6 +313,7 @@
     {% endfor %}
     </tbody>
 </table>
+</div>
 
 {% else %}
 <ul class="collection-grid" role="list" id="collection-grid">
@@ -285,3 +364,5 @@
 {% if not data.group %}</form>{% endif %}
 {{ pager(_('Collection pages (bottom)')) }}
 {% endif %}
+    </section>
+</div>

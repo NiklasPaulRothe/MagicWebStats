@@ -60,8 +60,20 @@ def collection():
                           if k != 'page']
             return url_for('collection.collection') + '?' + urlencode(values + [('page', number)])
 
+        def chip_url(drop):
+            """The page without the filter keys in ``drop`` (a chip's ×)."""
+            values = []
+            for key, value in {**filters, **options}.items():
+                if key in drop or key == 'page' or value in ('', None, False):
+                    continue
+                for item in (value if isinstance(value, list) else [value]):
+                    values.append((key, '1' if item is True else item))
+            return url_for('collection.collection') + ('?' + urlencode(values) if values else '')
+
+        chips = [{**chip, 'url': chip_url(chip['drop'])} for chip in browse_service.filter_chips(filters)]
+
         context = dict(
-            data=data, filters=filters, options=options, whole=whole,
+            data=data, filters=filters, options=options, whole=whole, chips=chips,
             prev_url=page_url(data['page'] - 1) if data['page'] > 1 else None,
             next_url=page_url(data['page'] + 1) if data['page'] < data['pages'] else None,
             views=browse_service.list_views(current_user),
