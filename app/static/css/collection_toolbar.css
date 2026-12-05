@@ -184,5 +184,14 @@
 .collection table.collection-table tr.collection-card.is-selected { background: rgba(217, 169, 59, 0.12); }
 .collection table.collection-table input[type="checkbox"] { margin: 0; accent-color: var(--color-accent); }
 
+/* ── Select box under each picture: on the same line in every row of cards ────────────────────── */
+/* The cards of a grid row are as tall as the tallest one (grid items stretch). The info block fills the rest of
+   the card and the last line (the select box) is pushed to its bottom, so a card without tags or location lines up
+   with one that has them. */
+.collection .collection-grid { align-items: stretch; }
+.collection .collection-grid > .collection-card { height: 100%; }
+.collection .collection-grid .collection-card-info { flex: 1 1 auto; }
+.collection .collection-grid .collection-card-info > .collection-card-footer:last-child { margin-top: auto; }
+
 /* A ticked card */
 .collection .collection-card.is-selected .collection-card-img { outline: 2px solid var(--color-accent); outline-offset: 0; }

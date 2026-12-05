@@ -125,3 +125,12 @@ def test_the_popup_script_renders_the_face_type_with_the_right_element():
     js = open(os.path.join(os.path.dirname(__file__), '..', 'app', 'static', 'js', 'collection_modal.js'),
               encoding='utf-8').read()
     assert 'ftypeEl' not in js and "ft.className = 'cc-face-type'" in js
+
+
+def test_the_select_boxes_line_up_in_every_row():
+    """The box under a card with tags was lower than under a card without: the last line is pushed down."""
+    import os
+    css = open(os.path.join(os.path.dirname(__file__), '..', 'app', 'static', 'css', 'collection_toolbar.css'),
+               encoding='utf-8').read()
+    assert '.collection .collection-grid .collection-card-info { flex: 1 1 auto; }' in css
+    assert '.collection-card-info > .collection-card-footer:last-child { margin-top: auto; }' in css
