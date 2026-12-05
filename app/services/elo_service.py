@@ -134,7 +134,7 @@ DRIFT_MIN_GAMES: int = 5
 uses the moves it has, so a deck with 5 post-gate moves (10 games in total: 5
 seeding games + 5 moves) already shows drift; earlier the drift is 0."""
 
-DRIFT_CI_GAIN: float = 0.5
+DRIFT_CI_GAIN: float = 1.0
 """Share of the drift that lowers confidence: ``ci = max(by_games,
 DRIFT_CI_GAIN * drift)``, capped at CI_WIDEST. The same interval drives the
 per-game step (see ``effective_games`` / ``drift_step``), so a drifting deck is
