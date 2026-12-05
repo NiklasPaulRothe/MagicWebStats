@@ -60,7 +60,7 @@ def test_art_crop_replaces_the_image_size():
 def test_every_deck_page_has_the_hub_for_the_owner(app, base, page):
     html = _client(app, 1).get(page.format(id=1)).get_data(as_text=True)
     assert 'id="deck-hub"' in html and 'hub-tabs' in html
-    assert 'id="hub-add-cards"' in html and 'Settings' in html
+    assert 'id="hub-add-cards"' not in html and 'Settings' in html
 
 
 def test_the_active_tab_matches_the_page(app, base):

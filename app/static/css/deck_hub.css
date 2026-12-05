@@ -398,6 +398,31 @@
 .dv-board-strip-head h2 { margin: 0; font-size: var(--fs-sm); color: var(--color-accent); text-transform: uppercase; letter-spacing: var(--letter-tracked); }
 .dv-board-strip-head .stack-count { background: none; padding: 0; font-size: var(--fs-xs); color: var(--color-muted); }
 .dv-board-strip-close { margin-left: auto; padding: 0 var(--space-2); line-height: 1.4; }
+.dv-board-strip-head { flex-wrap: wrap; }
+
+/* Own sort and filter of the sideboard and maybeboard (copied from #dv-strip-tools-tpl by deck_view.js). */
+.dv-strip-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: var(--space-3); }
+.dv-strip-tools .dv-input { height: 26px; padding: 0 8px; font-size: var(--fs-xs); }
+.dv-strip-tools .dv-strip-search { width: 11rem; }
+.dv-strip-tools .dv-strip-sort { width: auto; }
+.dv-strip-tools .dv-dir { height: 26px; width: 26px; }
+.dv-strip-colors { display: inline-flex; gap: 3px; }
+.dv-strip-color {
+    display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; margin: 0;
+    border-radius: 50%; border: 1px solid rgba(0, 0, 0, .45); font-size: 9px; font-weight: 700; line-height: 1; cursor: pointer;
+    color: #141414; opacity: .4; transition: none;
+}
+.dv-strip-color.is-on { opacity: 1; box-shadow: 0 0 0 2px var(--color-accent); }
+.dv-strip-color:hover { opacity: .85; }
+.dv-strip-color-W { background: var(--mtg-white); }
+.dv-strip-color-U { background: var(--mtg-blue); color: #fff; }
+.dv-strip-color-B { background: var(--mtg-black); color: #eee; }
+.dv-strip-color-R { background: var(--mtg-red); color: #fff; }
+.dv-strip-color-G { background: var(--mtg-green); color: #fff; }
+.dv-strip-color-C { background: #c9c3b6; }
+.dv-strip-color-M { background: linear-gradient(135deg, var(--mtg-white), var(--mtg-blue), var(--mtg-black), var(--mtg-red), var(--mtg-green)); color: #fff; }
+.dv-strip-clear[hidden] { display: none; }
+.dv-strip-tools .dv-strip-clear { height: 26px; padding: 0 10px; font-size: var(--fs-xs); }
 
 /* Side-scrolling row of whole cards. */
 .dv-board-strip-list {

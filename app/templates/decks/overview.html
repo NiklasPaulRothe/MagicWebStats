@@ -171,6 +171,32 @@
     </section>
 
     <p class="dv-highlight-note" id="dv-highlight-note" hidden></p>
+    {# Sideboard and maybeboard have their own sort and filter: deck_view.js puts a copy of these controls into the
+       head of each open list. All their text is here, so the script builds none. #}
+    <template id="dv-strip-tools-tpl">
+        <div class="dv-strip-tools">
+            <input type="search" class="dv-input dv-strip-search" data-strip-filter="name" autocomplete="off"
+                   placeholder="{{ _('Search') }}" aria-label="{{ _('Name') }}">
+            <span class="dv-strip-colors" role="group" aria-label="{{ _('Color') }}">
+                {% for c, label in [('W', _('White')), ('U', _('Blue')), ('B', _('Black')), ('R', _('Red')), ('G', _('Green')), ('C', _('Colorless')), ('M', _('Multicolor'))] %}
+                <button type="button" class="dv-strip-color dv-strip-color-{{ c }}" data-strip-color="{{ c }}" aria-pressed="false" title="{{ label }}" aria-label="{{ label }}">{{ c }}</button>
+                {% endfor %}
+            </span>
+            <select class="dv-input dv-strip-sort" aria-label="{{ _('Sort by') }}">
+                <option value="name">{{ _('Name') }}</option>
+                <option value="cmc">{{ _('Mana value') }}</option>
+                <option value="type">{{ _('Type') }}</option>
+                <option value="color">{{ _('Color') }}</option>
+                <option value="rarity">{{ _('Rarity') }}</option>
+                <option value="set">{{ _('Set') }}</option>
+                <option value="price">{{ _('Price') }}</option>
+                <option value="count">{{ _('Count') }}</option>
+                {% if has_viewer %}<option value="collection">{{ _('Collection status') }}</option>{% endif %}
+            </select>
+            <button type="button" class="dv-dir dv-strip-dir" data-dir="asc" aria-label="{{ _('Toggle sort direction') }}">&#9650;</button>
+            <button type="button" class="dv-btn dv-btn--quiet dv-strip-clear" hidden>{{ _('Clear filter') }}</button>
+        </div>
+    </template>
     <div id="dv-strips" class="dv-strips"></div>
     <div id="dv-board" class="dv-board" aria-live="polite"></div>
     <p class="deck-overview-empty" id="dv-no-match" hidden>{{ _('No cards match the filter.') }}</p>
@@ -221,7 +247,7 @@
     // sent (s=1) always shows the panel.
     (function () {
         var ws = document.getElementById('dv-workspace'), toggle = document.getElementById('dv-search-toggle');
-        var close = document.getElementById('dv-search-close'), add = document.getElementById('hub-add-cards');
+        var close = document.getElementById('dv-search-close');
         var KEY = 'mtgstats.deck.search.collapsed';
         function apply(collapsed) {
             ws.classList.toggle('is-search-collapsed', collapsed);
@@ -236,14 +262,6 @@
         apply(location.search.indexOf('s=1') === -1 && stored === '1');
         if (toggle) { toggle.addEventListener('click', function () { set(!ws.classList.contains('is-search-collapsed')); }); }
         if (close) { close.addEventListener('click', function () { set(true); }); }
-        if (add) {
-            add.addEventListener('click', function (e) {
-                e.preventDefault();
-                set(false);
-                var field = document.querySelector('#dv-search input[name="name"]');
-                if (field) { field.focus(); }
-            });
-        }
     })();
     </script>
     {% endif %}

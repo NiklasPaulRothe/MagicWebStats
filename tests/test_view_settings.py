@@ -126,3 +126,31 @@ def test_unknown_deck_404(app, setup):
 def test_login_required(app, setup, method, path):
     resp = getattr(app.test_client(), method)(path, json={})
     assert resp.status_code == 302 and "/auth/login" in resp.headers["Location"]
+
+
+# --- sideboard and maybeboard: their own sort and filter (design pass) ---------------------------------------------
+
+def test_the_sideboard_and_the_maybeboard_keep_their_own_sort_and_filter():
+    raw = {'sort': [{'key': 'cmc', 'dir': 'asc'}], 'filter': {'name': 'elf'},
+           'boards': {'side': {'sort': [{'key': 'price', 'dir': 'desc'}, {'key': 'name', 'dir': 'asc'}],
+                               'filter': {'name': 'bolt', 'colors': ['R', 'X'], 'evil': 1}},
+                      'maybe': {'filter': {'colors': ['G']}},
+                      'custom': {'sort': [{'key': 'name'}]}, 'evil': 'x'}}
+    s = clean_settings(raw)
+    assert s['sort'] == [{'key': 'cmc', 'dir': 'asc'}] and s['filter'] == {'name': 'elf'}       # the page's own
+    assert s['boards'] == {
+        'side': {'sort': [{'key': 'price', 'dir': 'desc'}, {'key': 'name', 'dir': 'asc'}],
+                 'filter': {'name': 'bolt', 'colors': ['R']}},
+        'maybe': {'sort': [{'key': 'name', 'dir': 'asc'}], 'filter': {'colors': ['G']}}}
+    assert clean_settings({'boards': 'nonsense'})['boards'] == {}
+    assert clean_settings(s) == s
+
+
+def test_the_overview_has_the_board_controls_and_the_strip_kind(app):
+    """The controls of a sideboard or maybeboard list are a template (all its text is translated in the page)."""
+    import os
+    root = os.path.join(os.path.dirname(__file__), '..', 'app')
+    html = open(os.path.join(root, 'templates', 'decks', 'overview.html'), encoding='utf-8').read()
+    assert 'id="dv-strip-tools-tpl"' in html and 'data-strip-filter="name"' in html and 'dv-strip-sort' in html
+    js = open(os.path.join(root, 'static', 'js', 'deck_view.js'), encoding='utf-8').read()
+    assert "boardView(s.kind || 'side')" in js and 'passes(e, v.filter)' in js and 'sorter(v.sort)' in js

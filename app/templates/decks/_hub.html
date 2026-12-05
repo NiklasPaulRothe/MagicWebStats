@@ -35,13 +35,8 @@
                 {% if h.played_version != h.version %}<span class="hub-sub">{{ _('played: v%(version)s', version=h.played_version) }}</span>{% endif %}
             </div>
             <div class="hub-actions">
-                {% if h.owner %}
-                {% endif %}
                 {% if h.cards_visible %}
                 <a class="hub-btn" href="{{ url_for('decks.deck_export', deck_id=h.id, format='text') }}" id="hub-export">{{ _('Export') }}</a>
-                {% endif %}
-                {% if h.owner %}
-                <a class="hub-btn is-primary" href="{{ url_for('decks.deck_cards_edit', deck_id=h.id) }}" id="hub-add-cards">+ {{ _('Add cards') }}</a>
                 {% endif %}
             </div>
         </div>

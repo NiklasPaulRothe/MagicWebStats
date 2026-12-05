@@ -41,7 +41,10 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     'tokens_open': False,
     'filter': {},
     'layout': [],
+    # Sideboard and maybeboard have their own sort and filter (design pass): {'side': {'sort', 'filter'}, ...}.
+    'boards': {},
 }
+BOARD_SETTING_KINDS = ('side', 'maybe')
 
 
 def _clean_layout(value) -> list[list[str]]:
@@ -144,7 +147,20 @@ def clean_settings(raw: Any) -> dict:
         'tokens_open': raw.get('tokens_open') is True,
         'filter': _clean_filter(raw.get('filter')),
         'layout': _clean_layout(raw.get('layout')),
+        'boards': _clean_boards(raw.get('boards')),
     }
+
+
+def _clean_boards(value) -> dict:
+    """The own sort and filter of the sideboard and the maybeboard; other kinds and keys are dropped."""
+    out: dict[str, dict] = {}
+    if not isinstance(value, dict):
+        return out
+    for kind in BOARD_SETTING_KINDS:
+        item = value.get(kind)
+        if isinstance(item, dict):
+            out[kind] = {'sort': _clean_sort(item.get('sort')), 'filter': _clean_filter(item.get('filter'))}
+    return out
 
 
 def too_large(raw: Any) -> bool:

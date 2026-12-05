@@ -188,8 +188,9 @@
             return sign * (x - y);
         };
     }
-    function sorter() {
-        var cmps = (settings.sort || []).map(function (s) { return compareBy(s.key, s.dir); });
+    // ``spec`` (optional): the sort of a sideboard or maybeboard list; else the sort of the page.
+    function sorter(spec) {
+        var cmps = (spec || settings.sort || []).map(function (s) { return compareBy(s.key, s.dir); });
         cmps.push(function (a, b) { return byName(a, b) || a.component_id - b.component_id; });
         return function (a, b) {
             for (var i = 0; i < cmps.length; i++) {
@@ -201,8 +202,9 @@
     }
 
     /* ── filtering ───────────────────────────────────────────────────────── */
-    function matches(e) {
-        var f = settings.filter || {};
+    function matches(e) { return passes(e, settings.filter || {}); }
+    // ``f``: a filter as saved in the view settings (the page's, or that of a sideboard or maybeboard list).
+    function passes(e, f) {
         if (f.name && fold(e.name).indexOf(fold(f.name)) === -1) { return false; }
         if (f.text && fold(e.oracle_text).indexOf(fold(f.text)) === -1) { return false; }
         if (f.type && fold(e.type_line).indexOf(fold(f.type)) === -1) { return false; }
@@ -628,28 +630,115 @@
         catch (err) { /* ignore */ }
     }
 
+    // The own sort and filter of a sideboard or maybeboard list, kept in settings.boards[kind] (saved with the view).
+    function boardView(kind) {
+        if (!settings.boards || typeof settings.boards !== 'object') { settings.boards = {}; }
+        var v = settings.boards[kind];
+        if (!v) { v = settings.boards[kind] = {}; }
+        if (!v.sort || !v.sort.length) { v.sort = [{ key: 'name', dir: 'asc' }]; }
+        if (!v.filter) { v.filter = {}; }
+        return v;
+    }
+
+    // One section per open list. A section is built once and kept, so its search box keeps the focus while typing;
+    // a render only refreshes its count and its cards.
+    var stripNodes = {};
+    function stripTools(s) {
+        var tpl = document.getElementById('dv-strip-tools-tpl');
+        if (!tpl || !tpl.content) { return null; }
+        var tools = tpl.content.firstElementChild.cloneNode(true);
+        var kind = s.kind || 'side';
+        var search = tools.querySelector('[data-strip-filter="name"]');
+        var sort = tools.querySelector('.dv-strip-sort');
+        var dir = tools.querySelector('.dv-strip-dir');
+        var clear = tools.querySelector('.dv-strip-clear');
+        var timer = null;
+        function sync() {
+            var v = boardView(kind);
+            if (document.activeElement !== search) { search.value = v.filter.name || ''; }
+            sort.value = v.sort[0].key;
+            var d = v.sort[0].dir;
+            dir.setAttribute('data-dir', d);
+            dir.innerHTML = d === 'desc' ? '&#9660;' : '&#9650;';
+            dir.title = d === 'desc' ? t('Descending') : t('Ascending');
+            tools.querySelectorAll('[data-strip-color]').forEach(function (b) {
+                var on = (v.filter.colors || []).indexOf(b.getAttribute('data-strip-color')) !== -1;
+                b.classList.toggle('is-on', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            clear.hidden = !Object.keys(v.filter).length;
+        }
+        search.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+                var v = boardView(kind), text = search.value.trim();
+                if (text) { v.filter.name = text; } else { delete v.filter.name; }
+                changed();
+            }, 150);
+        });
+        sort.addEventListener('change', function () { boardView(kind).sort = [{ key: sort.value, dir: 'asc' }]; changed(); });
+        dir.addEventListener('click', function () {
+            var v = boardView(kind);
+            v.sort = [{ key: v.sort[0].key, dir: v.sort[0].dir === 'desc' ? 'asc' : 'desc' }];
+            changed();
+        });
+        tools.addEventListener('click', function (ev) {
+            var b = ev.target.closest ? ev.target.closest('[data-strip-color]') : null;
+            if (!b) { return; }
+            var v = boardView(kind), c = b.getAttribute('data-strip-color');
+            var colors = (v.filter.colors || []).slice(), at = colors.indexOf(c);
+            if (at === -1) { colors.push(c); } else { colors.splice(at, 1); }
+            if (colors.length) { v.filter.colors = colors; } else { delete v.filter.colors; }
+            changed();
+        });
+        clear.addEventListener('click', function () { boardView(kind).filter = {}; search.value = ''; changed(); });
+        tools._sync = sync;
+        return tools;
+    }
+
+    function stripNode(s) {
+        var node = stripNodes[s.id];
+        if (node) { return node; }
+        var sec = el('section', 'dv-board-strip');
+        sec.setAttribute('aria-label', s.name);
+        sec.setAttribute('data-board-id', s.id);
+        var head = el('div', 'dv-board-strip-head');
+        var title = el('h2', null, s.name);
+        var count = el('span', 'stack-count');
+        head.appendChild(title);
+        head.appendChild(count);
+        var tools = stripTools(s);
+        if (tools) { head.appendChild(tools); }
+        var close = el('button', 'dv-btn dv-board-strip-close', '\u00d7');
+        close.type = 'button';
+        close.setAttribute('data-strip-close', s.id);
+        close.setAttribute('aria-label', t('Close'));
+        head.appendChild(close);
+        sec.appendChild(head);
+        var ul = el('ul', 'dv-board-strip-list');
+        ul.setAttribute('role', 'list');
+        sec.appendChild(ul);
+        node = stripNodes[s.id] = { sec: sec, title: title, count: count, tools: tools, list: ul };
+        return node;
+    }
+
     function renderStrips() {
         var host = document.getElementById('dv-strips');
         if (!host) { return; }
-        host.replaceChildren();
+        var shown = {};
         strips.forEach(function (s) {
             if (!openStrips[s.id]) { return; }
-            var sec = el('section', 'dv-board-strip');
-            sec.setAttribute('aria-label', s.name);
-            sec.setAttribute('data-board-id', s.id);
-            var head = el('div', 'dv-board-strip-head');
-            var total = s.entries.reduce(function (n, e) { return n + e.count; }, 0);
-            head.appendChild(el('h2', null, s.name));
-            head.appendChild(el('span', 'stack-count', total === 1 ? t('%(num)s card', { num: total }) : t('%(num)s cards', { num: total })));
-            var close = el('button', 'dv-btn dv-board-strip-close', '\u00d7');
-            close.type = 'button';
-            close.setAttribute('data-strip-close', s.id);
-            close.setAttribute('aria-label', t('Close'));
-            head.appendChild(close);
-            sec.appendChild(head);
-            var ul = el('ul', 'dv-board-strip-list');
-            ul.setAttribute('role', 'list');
-            s.entries.forEach(function (e) {
+            shown[s.id] = true;
+            var node = stripNode(s);
+            var v = boardView(s.kind || 'side');
+            var visible = s.entries.filter(function (e) { return passes(e, v.filter); }).sort(sorter(v.sort));
+            var total = visible.reduce(function (n, e) { return n + e.count; }, 0);
+            node.title.textContent = s.name;
+            node.count.textContent = total === 1 ? t('%(num)s card', { num: total }) : t('%(num)s cards', { num: total });
+            if (node.tools && node.tools._sync) { node.tools._sync(); }
+            var ul = node.list;
+            ul.replaceChildren();
+            visible.forEach(function (e) {
                 var li = el('li', 'dv-board-strip-card');
                 if (canDrop || dropLocked) { li.draggable = true; li.setAttribute('data-line-id', e.component_id); }
                 var b = cardButton(e, 'stack-card-btn');
@@ -668,9 +757,12 @@
                 if (canDrop) { li.appendChild(stepper(e, 'dv-step-card')); }
                 ul.appendChild(li);
             });
-            if (!s.entries.length) { ul.appendChild(el('li', 'dv-muted', t('No cards'))); }
-            sec.appendChild(ul);
-            host.appendChild(sec);
+            if (!visible.length) { ul.appendChild(el('li', 'dv-muted', t('No cards'))); }
+            // Added once; moving it again would take the focus out of its search box.
+            if (node.sec.parentNode !== host) { host.appendChild(node.sec); }
+        });
+        Object.keys(stripNodes).forEach(function (id) {
+            if (!shown[id] && stripNodes[id].sec.parentNode) { stripNodes[id].sec.parentNode.removeChild(stripNodes[id].sec); }
         });
         document.querySelectorAll('.dv-board-toggle').forEach(function (btn) {
             btn.setAttribute('aria-pressed', openStrips[btn.getAttribute('data-strip')] ? 'true' : 'false');
