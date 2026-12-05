@@ -150,35 +150,23 @@ def test_confidence_interval_ramps_to_zero_when_settled(scenario):
             assert r.rd == 0.0
 
 
-def test_drift_of_newest_block_then_confirmed_by_the_block_before():
-    from app.services.elo_service import (
-        DRIFT_MIN_GAMES, DRIFT_RECENT_GAMES, DRIFT_SUSTAIN_BOOST, drift_of,
-    )
+def test_drift_of_is_net_movement_over_up_to_ten_moves_from_the_fifth():
+    from app.services.elo_service import DRIFT_MIN_GAMES, DRIFT_WINDOW, drift_of
 
-    k = DRIFT_RECENT_GAMES
-    # Unused until the deck has DRIFT_MIN_GAMES post-gate moves.
+    # Not measured until the deck has DRIFT_MIN_GAMES post-gate moves.
     assert drift_of([]) == 0.0
     assert drift_of([50.0] * (DRIFT_MIN_GAMES - 1)) == 0.0
-    # Base drift: the absolute net change of the newest block, whatever the sign.
-    assert math.isclose(drift_of([10.0] * k), 10.0 * k)
-    assert math.isclose(drift_of([-10.0] * k), 10.0 * k)
-    # Moves that cancel are noise, not drift.
+    # A deck with only 5 moves (10 games: 5 seeding + 5 moves) already has drift.
+    assert math.isclose(drift_of([10.0] * DRIFT_MIN_GAMES), 10.0 * DRIFT_MIN_GAMES)
+    assert math.isclose(drift_of([-10.0] * DRIFT_MIN_GAMES), 10.0 * DRIFT_MIN_GAMES)
+    # Between 5 and 10 moves the block is every move so far; from 10 on it is the newest 10.
+    assert math.isclose(drift_of([3.0] * 8), 3.0 * 8)
+    assert math.isclose(drift_of([3.0] * DRIFT_WINDOW), 3.0 * DRIFT_WINDOW)
+    # Moves older than the window are ignored.
+    assert math.isclose(drift_of([500.0] * 3 + [4.0] * DRIFT_WINDOW), 4.0 * DRIFT_WINDOW)
+    # Net, not total: moves that cancel are noise, not drift.
     assert drift_of([40.0, -40.0, 35.0, -35.0, 0.0]) == 0.0
-    # Moves older than the two blocks are ignored.
-    assert math.isclose(drift_of([500.0] * 3 + [4.0] * (2 * k)), 4.0 * k * (1 + DRIFT_SUSTAIN_BOOST))
-    # Between 5 and 9 moves there is no previous block, so no confirmation.
-    assert math.isclose(drift_of([7.0] * (2 * k - 1)), 7.0 * k)
-
-    # Previous block moved the same way by the same amount: full boost.
-    assert math.isclose(drift_of([10.0] * (2 * k)), 10.0 * k * (1 + DRIFT_SUSTAIN_BOOST))
-    # Half as much in the same direction: half the boost (ratio 0.5).
-    half_then_full = [5.0] * k + [10.0] * k
-    assert math.isclose(drift_of(half_then_full), 10.0 * k * (1 + DRIFT_SUSTAIN_BOOST * 0.5))
-    # Previous block barely moved, moved the other way, or did not move: no boost.
-    assert drift_of([0.0] * k + [10.0] * k) == 10.0 * k
-    assert drift_of([-10.0] * k + [10.0] * k) == 10.0 * k
-    # Newest block cancelled out: nothing to confirm, still 0.
-    assert drift_of([10.0] * k + [5.0, -5.0, 3.0, -3.0, 0.0]) == 0.0
+    assert math.isclose(drift_of([20.0, -5.0, 15.0, -10.0, 5.0, 0.0, 5.0]), 30.0)
 
 
 def test_drift_lowers_confidence_and_acts_like_a_low_game_count():
