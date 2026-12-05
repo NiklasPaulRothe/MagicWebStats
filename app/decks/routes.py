@@ -477,45 +477,53 @@ def set_commander_image(deck_id):
 @bp.route('/<int:deck_id>/versions', methods=['GET'], strict_slashes=False)
 @login_required
 def version_history(deck_id):
+    """The History tab (design pass): versions, and for the owner the snapshots and the recent changes."""
     deck = db.get_or_404(models.Deck, deck_id)
     _require_card_access(deck)
+    return _history_page(deck)
 
-    # Get all version history entries for this deck, ordered by timestamp descending
+
+def _history_page(deck):
+    """Render the History tab. Everyone who may see the cards sees the versions; the owner also sees the snapshots
+    and the recent changes with Undo and Redo; an admin sees the recent changes without the buttons."""
+    from app.auth import is_admin
+    from app.services.deck_version_service import current_label, list_versions, played_label
+    owner = can_edit(deck, current_user)
     history = db.session.scalars(
         sa.select(models.DeckVersionHistory)
         .where(models.DeckVersionHistory.deck_id == deck.id)
-        .order_by(models.DeckVersionHistory.timestamp.desc())
-    ).all()
-
-    events = db.session.scalars(
-        sa.select(models.DeckEvent)
-        .where(models.DeckEvent.deck_id == deck.id)
-        .order_by(models.DeckEvent.created_at.desc(), models.DeckEvent.id.desc())
-        .limit(100)
-    ).all()
-    user_ids = {e.user_id for e in events} | {h.user_id for h in history}
-    user_names = {
-        u.id: u.username for u in db.session.scalars(
-            sa.select(models.User).where(models.User.id.in_([i for i in user_ids if i])))
-    } if user_ids - {None} else {}
-
-    from app.services.deck_version_service import current_label, list_versions, played_label
+        .order_by(models.DeckVersionHistory.timestamp.desc(), models.DeckVersionHistory.id.desc())).all()
+    changes = version_changes(history)
+    current, played = current_label(deck), played_label(deck)
+    rows = []
+    for i, entry in enumerate(history):
+        label = f'{entry.new_version}.{entry.new_patch}.{entry.new_change}'
+        older = history[i + 1] if i + 1 < len(history) else None
+        rows.append({'entry': entry, 'label': label,
+                     'previous': f'{entry.previous_version}.{entry.previous_patch}.{entry.previous_change}',
+                     'older_label': (f'{older.new_version}.{older.new_patch}.{older.new_change}'
+                                     if older is not None and changes.get(older.id) is not None else None),
+                     'diff': changes.get(entry.id), 'is_current': label == current, 'is_played': label == played})
     versions = list_versions(deck)
+    start = next((v for v in versions if v.label == '0.0.0' and v.row is None), None)
+
+    snapshots, counts, change_rows = [], {}, None
+    if owner:
+        from app.services.deck_snapshot_service import list_snapshots, snapshot_counts
+        snapshots = list_snapshots(deck.id)
+        counts = snapshot_counts(s.id for s in snapshots)
+    if owner or is_admin(current_user):
+        from app.services.deck_undo_service import change_list
+        change_rows = change_list(deck.id)
+    user_ids = {e.user_id for e in history if e.user_id} | {r['user_id'] for r in (change_rows or []) if r['user_id']}
+    names = {u.id: u.username for u in db.session.scalars(
+        sa.select(models.User).where(models.User.id.in_(user_ids)))} if user_ids else {}
+    for row in change_rows or []:
+        row['user'] = names.get(row['user_id'], '')
     return render_template(
-        'decks/version_history.html',
-        deck_id=deck.id,
-        deckname=deck.name,
-        history=history,
-        changes=version_changes(history),
-        events=events,
-        user_names=user_names,
-        versions=versions,
-        versions_by_label={v.label: v for v in versions},
-        current_version=current_label(deck),
-        played_version=played_label(deck),
-        played_marked=deck.played_version is not None,
-        is_owner=can_edit(deck, current_user),
-    )
+        'decks/version_history.html', deck=deck, deck_id=deck.id, rows=rows, start=start, user_names=names,
+        current_version=current, played_version=played, played_marked=deck.played_version is not None,
+        is_owner=owner, snapshots=snapshots, snapshot_counts=counts, change_rows=change_rows)
 
 
 @bp.route('/<int:deck_id>/played-version', methods=['POST'], strict_slashes=False)
@@ -639,15 +647,22 @@ def deck_compare():
             error = str(exc)
         else:
             result = svc.compare_lists(sides['a'].lines, sides['b'].lines)
-    # Versions of each chosen deck, for the second step of the choosers.
-    version_options = {}
+    columns = svc.compare_view(sides['a'].lines, sides['b'].lines, result) if result else None
+    # Versions (and, for the owner, snapshots) of each chosen deck, for the second step of the choosers.
+    version_options, snapshot_options = {}, {}
     for key in ('a', 'b'):
         deck = db.session.get(Deck, deck_ids[key]) if deck_ids[key] else None
         if deck is not None and can_view_cards(deck, current_user):
             version_options[key] = [v for v in svc.list_versions(deck) if v.has_cards]
+            snapshot_options[key] = svc.snapshot_options(deck, current_user)
+    # The deck to go back to (side B, else side A), and the two links "Differences" / "Everything".
+    back_deck = deck_ids['b'] or deck_ids['a']
+    kept = {k: v for k, v in request.args.to_dict().items() if k != 'all' and v}
     return render_template(
         'decks/compare.html', decks=svc.chooser_decks(current_user), deck_ids=deck_ids, labels=labels,
-        version_options=version_options, sides=sides, result=result, error=error)
+        version_options=version_options, snapshot_options=snapshot_options, sides=sides, result=result,
+        columns=columns, error=error, show_all=request.args.get('all') == '1', back_deck=back_deck,
+        diff_url=url_for('decks.deck_compare', **kept), all_url=url_for('decks.deck_compare', **kept, all=1))
 
 @bp.route('/<int:deck_id>', methods=['GET'], strict_slashes=False)
 @login_required
@@ -1066,7 +1081,7 @@ def _strip_boards(deck):
     """Sideboard and maybeboard (not hidden): shown as side-scrolling lists above the stacks."""
     from app.services.deck_board_service import board_line_counts, deck_boards as list_boards
     counts = board_line_counts(deck.id)
-    return [{'id': b.id, 'name': b.name, 'count': counts.get(b.id, 0)}
+    return [{'id': b.id, 'name': b.name, 'kind': b.kind, 'count': counts.get(b.id, 0)}
             for b in list_boards(deck.id) if b.kind in _STRIP_KINDS and not b.hidden]
 
 
@@ -2526,50 +2541,24 @@ def _stale_page(deck_id):
 
 
 def _history_redirect(deck_id):
-    return redirect(url_for('decks.deck_history', deck_id=deck_id))
+    return redirect(url_for('decks.version_history', deck_id=deck_id))    # the History tab
 
 
 @bp.route('/<int:deck_id>/history', methods=['GET'], strict_slashes=False)
 @login_required
 def deck_history(deck_id):
     from app.auth import is_admin
-    from app.services.deck_snapshot_service import (compare_with_current, list_snapshots,
-                                                    snapshot_counts)
-    from app.services.deck_undo_service import (changes_to_restore, describe_event, is_redo_event,
-                                                undo_targets)
-    from app.services.deck_edit_service import DeckEditError as _Err
+    from app.services.deck_snapshot_service import list_snapshots
     deck = db.get_or_404(Deck, deck_id)
     owner = can_edit(deck, current_user)
     if not (owner or is_admin(current_user)):
         abort(403)
-    events = db.session.scalars(
-        sa.select(models.DeckEvent).where(models.DeckEvent.deck_id == deck.id)
-        .order_by(models.DeckEvent.id.desc()).limit(200)).all()
-    names = {u.id: u.username for u in db.session.scalars(
-        sa.select(models.User).where(models.User.id.in_({e.user_id for e in events if e.user_id})))}
-    reverted_ids = {e.reverted_by for e in events if e.reverted_by}
-    rows = []
-    for event in events:
-        restore_steps = None
-        if owner:
-            try:
-                restore_steps = changes_to_restore(deck.id, event.id)
-            except _Err:
-                restore_steps = None
-        rows.append({'event': event, 'text': describe_event(event), 'user': names.get(event.user_id, ''),
-                     'reverted': event.reverted_by is not None, 'restore_steps': restore_steps,
-                     'is_redo': is_redo_event(event)})
-    targets = undo_targets(deck.id)
-    snapshots = list_snapshots(deck.id)
-    diff = None
+    # The old "compare with now" link of a snapshot goes to the compare page.
     compare_id = request.args.get('compare', type=int)
-    if compare_id is not None and any(s.id == compare_id for s in snapshots):
-        diff = compare_with_current(deck, compare_id)
-    return render_template(
-        'decks/history.html', deck=deck, rows=rows, owner=owner, snapshots=snapshots,
-        snapshot_counts=snapshot_counts(s.id for s in snapshots), compare_id=compare_id, diff=diff,
-        undo_label=describe_event(targets['undo']) if targets['undo'] else None,
-        redo_label=describe_event(targets['redo']) if targets['redo'] else None)
+    if compare_id is not None and owner and any(s.id == compare_id for s in list_snapshots(deck.id)):
+        return redirect(url_for('decks.deck_compare', a_deck=deck.id, a_version=f's{compare_id}', b_deck=deck.id))
+    # History and Versions are one tab now (design pass).
+    return _history_page(deck)
 
 
 def _history_action(deck_id, action, audit_action, message):

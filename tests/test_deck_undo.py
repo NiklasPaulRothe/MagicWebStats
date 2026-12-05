@@ -475,9 +475,14 @@ def test_stale_boards_and_undo_are_guarded_too(app, base):
 # --- history page and routes ---------------------------------------------------------------------------------
 
 def test_history_page_for_owner_and_admin_only(app, base):
+    """History and Versions are one tab (design pass): the recent changes have Undo per change; there is no
+    Undo / Redo box and no "Restore to this state" any more."""
     _add()
-    body = _client(app, 1).get("/decks/1/history").get_data(as_text=True)
-    assert "undo-button" in body and "Added Forest" in body
+    client = _client(app, 1)
+    body = client.get("/decks/1/history").get_data(as_text=True)
+    assert 'id="hp-changes"' in body and "Added Forest" in body and "data-change-undo=" in body
+    assert "undo-button" not in body and "Restore to this state" not in body and 'id="snapshots"' in body
+    assert 'id="hp-changes"' in client.get("/decks/1/versions").get_data(as_text=True)   # the same tab
 
 
 @pytest.mark.parametrize("path", ["/decks/1/history"])
@@ -488,7 +493,8 @@ def test_history_refuses_other_users(app, base, path):
 def test_admin_sees_history_without_edit_buttons(app, base):
     _add()
     body = _client(app, 4).get("/decks/1/history").get_data(as_text=True)
-    assert "undo-button" not in body and "Added Forest" in body
+    assert "data-change-undo=" not in body and "Added Forest" in body          # read only for an admin
+    assert 'id="snapshots"' not in body
 
 
 @pytest.mark.parametrize("path", ["/decks/1/undo", "/decks/1/redo", "/decks/1/history/restore/1",
@@ -521,16 +527,21 @@ def test_undo_redo_and_snapshot_through_the_routes(app, base):
     _db.session.commit()
     assert client.post(f"/decks/1/snapshots/{snap.id}/restore", data={}).status_code == 302
     assert [l.name for l in _lines()] == ["Forest"]
-    page = client.get(f"/decks/1/history?compare={snap.id}").get_data(as_text=True)
-    assert "No card changes" in page
+    # "vs now" of a snapshot is the compare page; the old ?compare= address leads there.
+    old_link = client.get(f"/decks/1/history?compare={snap.id}")
+    assert old_link.status_code == 302 and f"a_version=s{snap.id}" in old_link.headers["Location"]
+    page = client.get(f"/decks/compare?a_deck=1&a_version=s{snap.id}&b_deck=1").get_data(as_text=True)
+    assert 'id="dc-identical"' in page
     assert _db.session.query(AuditLog).filter_by(action="deck_undo").count() == 1
 
 
 def test_overview_shows_undo_and_redo_for_the_owner(app, base):
     _add()
     body = _client(app, 1).get("/decks/overview/1").get_data(as_text=True)
-    assert 'id="dv-undo"' not in body and 'id="dv-redo"' not in body      # replaced by the Change history popup
-    assert 'id="hub-changes-open"' in body and "Change history" in body and "History" in body
+    assert 'id="dv-undo"' not in body and 'id="dv-redo"' not in body
+    # The "Change history" popup is gone: its list with Undo is "Recent changes" in the History tab.
+    assert 'id="hub-changes-open"' not in body and "Change history" not in body
+    assert '>History</a>' in body and 'href="/decks/1/versions"' in body
 
 
 # --- the "Change history" popup (design pass) ------------------------------------------------------------------------

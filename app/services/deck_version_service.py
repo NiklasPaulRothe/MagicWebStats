@@ -182,21 +182,52 @@ def results_per_version(participants, games: dict) -> list[dict]:
 
 # --- compare ---------------------------------------------------------------------------------------
 
+SNAPSHOT_PREFIX = 's'                # a compare side ``s12`` is snapshot 12 of the deck (owner only)
+_SNAPSHOT = re.compile(r'^s(\d+)$')
+
+
 @dataclass
 class Side:
     deck: Deck
     label: Optional[str]            # None: the deck as it is now
     lines: list[dict]
+    snapshot_name: Optional[str] = None     # set when the side is a snapshot
 
     @property
     def title(self) -> str:
+        if self.snapshot_name is not None:
+            return _t('%(deck)s, snapshot "%(name)s"', deck=self.deck.name, name=self.snapshot_name)
         if self.label:
             return _t('%(deck)s, version %(version)s', deck=self.deck.name, version=self.label)
         return _t('%(deck)s, as it is now', deck=self.deck.name)
 
+    @property
+    def short(self) -> str:
+        """A short name for a column head: the version, the snapshot, or "now"."""
+        if self.snapshot_name is not None:
+            return self.snapshot_name
+        return self.label or _t('now')
+
+
+def snapshot_side_lines(snapshot) -> list[dict]:
+    """The lines of a snapshot in the shape of ``snapshot_lines`` (the board kind from the snapshot's boards)."""
+    kinds = {b.name: b.kind for b in snapshot.boards}
+    return [{'board_kind': kinds.get(line.board_name, 'custom'), 'board_name': line.board_name,
+             'card_id': line.card_id, 'name': line.name or '', 'count': line.count or 1, 'finish': line.finish,
+             'language': line.language} for line in snapshot.lines]
+
+
+def snapshot_options(deck: Deck, user) -> list[dict]:
+    """The deck's snapshots as compare choices ``{value, name}``, newest first; only for the owner."""
+    if not can_edit(deck, user):
+        return []
+    from app.services.deck_snapshot_service import list_snapshots
+    return [{'value': f'{SNAPSHOT_PREFIX}{s.id}', 'name': s.name} for s in list_snapshots(deck.id)]
+
 
 def resolve_side(deck_id: int, label: Optional[str], user) -> Side:
-    """The card list of a deck now (``label`` None) or of one of its versions. Checks the privacy rule."""
+    """The card list of a deck now (``label`` None), of one of its versions, or of one of its snapshots
+    (``s<id>``, owner only). Checks the privacy rule."""
     deck = db.session.get(Deck, deck_id)
     if deck is None:
         raise CompareError(_t('Deck not found.'))
@@ -205,6 +236,15 @@ def resolve_side(deck_id: int, label: Optional[str], user) -> Side:
     label = (label or '').strip() or None
     if label is None:
         return Side(deck, None, snapshot_lines(deck.id))
+    match = _SNAPSHOT.match(label)
+    if match:
+        if not can_edit(deck, user):
+            raise CompareForbidden(_t('Only the owner can compare snapshots.'))
+        from app.models import DeckSnapshot
+        snapshot = db.session.get(DeckSnapshot, int(match.group(1)))
+        if snapshot is None or snapshot.deck_id != deck.id:
+            raise CompareError(_t('This snapshot does not exist.'))
+        return Side(deck, None, snapshot_side_lines(snapshot), snapshot_name=snapshot.name)
     if not is_label(label):
         raise CompareError(_t('This is not a version.'))
     lines = version_lines(deck.id, label)
@@ -255,6 +295,55 @@ def compare_lists(a: list[dict], b: list[dict]) -> dict:
     return {'only_a': only_a, 'only_b': only_b, 'changed': changed, 'both': both,
             'cards_a': cards_a, 'cards_b': cards_b, 'price_a': price_a, 'price_b': price_b,
             'price_diff': round(price_b - price_a, 2), 'missing_a': missing_a, 'missing_b': missing_b}
+
+
+def compare_view(a: list[dict], b: list[dict], result: dict) -> dict:
+    """The comparison as columns for the page: ``{'only_a', 'changed', 'only_b', 'both'}``, each a list of groups
+    ``{'label', 'count', 'items'}``. Cards on the counted boards are grouped by type (the commander zone first);
+    every other board is one group at the end. An item adds ``type_group``, ``mana_cost``, ``price`` (each, today)
+    and ``image`` to the entry of ``compare_lists``."""
+    from sqlalchemy.orm import selectinload
+    from app.models import CardFace
+    from app.services.deck_view_service import TYPE_GROUP_ORDER, classify_type, has_fuse
+    line_of: dict[tuple[str, str], dict] = {}
+    for line in list(a) + list(b):                      # B wins: the deck as it is now when one side is now
+        line_of[(line['board_name'], line['name'])] = line
+    ids = {ln['card_id'] for ln in line_of.values() if ln['card_id']}
+    cards = {c.id: c for c in db.session.scalars(
+        sa.select(Card).where(Card.id.in_(ids)).options(selectinload(Card.faces)))} if ids else {}
+    order = {name: i for i, name in enumerate(TYPE_GROUP_ORDER)}
+    special = {'commander': _t('Commander'), 'companion': _t('Companion')}
+
+    def detail(entry):
+        line = line_of.get((entry['board'], entry['name']), {})
+        card = cards.get(line.get('card_id'))
+        faces = sorted(card.faces, key=lambda f: f.face_index) if card else []
+        kind = line.get('board_kind', 'custom')
+        if kind in special:
+            group, rank = special[kind], (0, 0)
+        elif kind in COUNTED_KINDS:
+            group = classify_type(card.type_line if card else '', has_fuse(card))
+            rank = (1, order.get(group, len(order)))
+        else:
+            group, rank = entry['board'], (2, 0)
+        return {**entry, 'type_group': group, 'rank': rank,
+                'mana_cost': (card.mana_cost if card else None) or (faces[0].mana_cost if faces else None),
+                'price': display_price(card, line.get('finish')) if card else None,
+                'image': next((f.image_uri for f in faces if f.image_uri), None)}
+
+    def groups(entries):
+        # The list of a group is called ``cards``: in a template ``group.items`` would be the dict's own method.
+        out: dict[tuple, dict] = {}
+        for item in (detail(e) for e in entries):
+            key = (item['rank'], item['type_group'])
+            group = out.setdefault(key, {'label': item['type_group'], 'count': 0, 'cards': []})
+            group['cards'].append(item)
+            group['count'] += item.get('count', item.get('b', 0)) or 0
+        for group in out.values():
+            group['cards'].sort(key=lambda i: i['name'].casefold())
+        return [out[k] for k in sorted(out)]
+
+    return {key: groups(result[key]) for key in ('only_a', 'changed', 'only_b', 'both')}
 
 
 def changes_since_version(deck: Deck) -> Optional[int]:

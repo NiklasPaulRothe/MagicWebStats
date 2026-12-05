@@ -1,196 +1,181 @@
 {% extends "base.html" %}
+{# The History tab of a deck (design pass): versions (everyone who may see the cards), snapshots (owner) and the
+   recent changes with Undo and Redo (owner; an admin sees them without the buttons), closed by default.
+   Variables: deck, rows (one per version row: entry, label, previous, older_label, diff, is_current, is_played),
+   start, user_names, current_version, played_version, played_marked, is_owner, snapshots, snapshot_counts,
+   change_rows (deck_undo_service.change_list, or None). #}
 
 {% block head %}
-<head>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/deckpage.css') }}">
-</head>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_history.css') }}">
 {% endblock %}
 
+{% macro played_form(label) %}
+<form method="post" action="{{ url_for('decks.deck_played_version', deck_id=deck_id) }}" class="hp-inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="version" value="{{ label }}">
+    <button type="submit" class="hp-pill">{{ _('Mark as played') }}</button>
+</form>
+{% endmacro %}
+
+{% macro type_pill(kind) %}
+{% if kind == 'rework' %}<span class="hp-type is-rework">{{ _('Rework') }}</span>
+{% elif kind == 'patch' %}<span class="hp-type is-patch">{{ _('Patch') }}</span>
+{% else %}<span class="hp-type is-change">{{ _('Change') }}</span>{% endif %}
+{% endmacro %}
+
 {% block content %}
-<main class="deck-container">
-    {% set hub_tab = 'versions' %}
-    {% include 'decks/_hub.html' %}
-    <h2 style="color: #f4c430; font-size: 1.2em; margin-top: 0; margin-bottom: 20px;">
-        {{ _('Version History') }}
-    </h2>
-    
-    <div style="width: 100%; max-width: 900px; margin-bottom: 20px;">
-        <a href="{{ url_for('decks.deck_show', deck_id=deck_id) }}" 
-           style="color: #f4c430; text-decoration: none; font-size: 0.9em;">
-            {{ _('← Back to Deck') }}
-        </a>
+{% set hub_tab = 'history' %}
+{% include 'decks/_hub.html' %}
+<div class="hp-page" id="hp-page">
+    <header class="hp-head">
+        <div>
+            <h1 class="hp-h1">{{ _('History of %(name)s', name=deck.name) }}</h1>
+            <p class="hp-sub" id="vh-played">
+                {{ _('Current %(version)s', version=current_version) }} &middot;
+                <span class="hp-ok">{{ _('played %(version)s', version=played_version) }}</span>
+                {% if played_marked %}
+                    {% if played_version != current_version %}<span class="hp-warn">{{ _('New games record version %(played)s, not the current version %(current)s.', played=played_version, current=current_version) }}</span>{% endif %}
+                    {% if is_owner %}
+                    <form method="post" action="{{ url_for('decks.deck_played_version', deck_id=deck_id) }}" class="hp-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="version" value="">
+                        <button type="submit" class="hp-link">{{ _('Clear the mark') }}</button>
+                    </form>
+                    {% endif %}
+                {% else %}
+                    <span class="hp-muted">{{ _('(no version is marked, so the current version is used)') }}</span>
+                {% endif %}
+            </p>
+        </div>
+        <div class="hp-head-actions">
+            <a class="hp-btn hp-primary" href="{{ url_for('decks.deck_compare', a_deck=deck_id, b_deck=deck_id) }}">{{ _('Compare…') }}</a>
+            {% if is_owner %}<a class="hp-btn" href="{{ url_for('decks.deck_edit', deck_id=deck_id) }}">+ {{ _('Create version') }}</a>{% endif %}
+        </div>
+    </header>
+
+    <div class="hp-grid{% if not is_owner %} is-single{% endif %}">
+        {# ── Versions ─────────────────────────────────────────────────────────────────────────────── #}
+        <section class="hp-card" id="hp-versions" data-compare-url="{{ url_for('decks.deck_compare') }}" data-deck="{{ deck_id }}">
+            <div class="hp-card-head">
+                <h2 class="hp-h2">{{ _('Versions') }}</h2>
+                <span class="hp-pick-hint" id="hp-pick" hidden>{{ _('pick two to compare') }}
+                    <button type="button" class="hp-pill" id="hp-pick-go" disabled>{{ _('Compare the two') }}</button></span>
+            </div>
+            {% if not rows and not start %}
+            <p class="hp-empty">{{ _('No version history available yet.') }} {{ _('Version changes will appear here once you update the deck.') }}</p>
+            {% endif %}
+            <ol class="hp-versions">
+                {% for r in rows %}
+                {% set e = r.entry %}
+                <li class="hp-version{% if r.is_current %} is-current{% endif %}">
+                    <div class="hp-v-top">
+                        {% if r.diff is not none %}<input type="checkbox" class="hp-pick-box" value="{{ r.label }}" aria-label="{{ _('Pick version %(version)s to compare', version=r.label) }}" hidden>{% endif %}
+                        <span class="hp-v-label">{{ r.label }}</span>
+                        {{ type_pill(e.change_type) }}
+                        {% if r.is_current and r.is_played %}<span class="hp-tag is-gold">{{ _('current') }} &middot; {{ _('currently played') }}</span>
+                        {% elif r.is_current %}<span class="hp-tag is-gold">{{ _('current') }}</span>
+                        {% elif r.is_played %}<span class="hp-tag is-ok">{{ _('currently played') }}</span>{% endif %}
+                    </div>
+                    <p class="hp-v-comment">{% if e.comment %}&ldquo;{{ e.comment }}&rdquo;{% else %}<span class="hp-muted">{{ _('No comment') }}</span>{% endif %}</p>
+                    <div class="hp-v-foot">
+                        <span class="hp-v-meta">{{ e.timestamp|datetime_de }}{% if user_names.get(e.user_id) %} &middot; {{ user_names.get(e.user_id) }}{% endif %} &middot;
+                            {% if r.diff is none %}<span class="hp-muted">{{ _('No card list recorded') }}</span>
+                            {% elif not (r.diff.added or r.diff.removed or r.diff.changed) %}<span class="hp-muted">{{ _('No card changes') }}</span>
+                            {% else %}<span class="hp-plus">+{{ r.diff.added|length }}</span> <span class="hp-minus">&minus;{{ r.diff.removed|length }}</span>{% if r.diff.changed %} <span class="hp-gold">~{{ r.diff.changed|length }}</span>{% endif %}{% endif %}
+                        </span>
+                        <span class="hp-v-actions">
+                            {% if not r.is_played and is_owner %}{{ played_form(r.label) }}{% endif %}
+                            {% if r.diff is not none %}
+                            {% if r.older_label %}<a class="hp-pill" href="{{ url_for('decks.deck_compare', a_deck=deck_id, a_version=r.older_label, b_deck=deck_id, b_version=r.label) }}">{{ _('vs %(version)s', version=r.older_label) }}</a>{% endif %}
+                            <a class="hp-pill" href="{{ url_for('decks.deck_compare', a_deck=deck_id, a_version=r.label, b_deck=deck_id) }}">{{ _('vs now') }}</a>
+                            {% endif %}
+                        </span>
+                    </div>
+                    {% if r.diff and (r.diff.added or r.diff.removed or r.diff.changed) %}
+                    <details class="hp-v-cards">
+                        <summary>{{ _('show cards') }}</summary>
+                        <ul class="hp-diff">
+                            {% for c in r.diff.added %}<li class="hp-plus">+ {{ c.count }} {{ c.name }} <small>({{ c.board }})</small></li>{% endfor %}
+                            {% for c in r.diff.removed %}<li class="hp-minus">&minus; {{ c.count }} {{ c.name }} <small>({{ c.board }})</small></li>{% endfor %}
+                            {% for c in r.diff.changed %}<li class="hp-gold">~ {{ c.name }}: {{ c.old }} &rarr; {{ c.new }} <small>({{ c.board }})</small></li>{% endfor %}
+                        </ul>
+                    </details>
+                    {% endif %}
+                </li>
+                {% endfor %}
+                {% if start %}
+                <li class="hp-version is-start">
+                    <div class="hp-v-top"><span class="hp-v-label">0.0.0</span> <span class="hp-muted">{{ _('Start version') }} &middot; {{ _('No card list recorded') }}</span>
+                        {% if played_version == '0.0.0' %}<span class="hp-tag is-ok">{{ _('currently played') }}</span>{% elif is_owner %}<span class="hp-v-actions">{{ played_form('0.0.0') }}</span>{% endif %}
+                    </div>
+                </li>
+                {% endif %}
+            </ol>
+        </section>
+
+        {# ── Snapshots ────────────────────────────────────────────────────────────────────────────── #}
+        {% if is_owner %}
+        <section class="hp-card" id="snapshots">
+            <h2 class="hp-h2">{{ _('Snapshots') }}</h2>
+            <p class="hp-hint">{{ _('Your own save points, without a version number.') }}</p>
+            <form method="post" action="{{ url_for('decks.deck_snapshot_create', deck_id=deck_id) }}" class="hp-snap-new">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="text" name="name" maxlength="100" required placeholder="{{ _('Name, for example: before the rework') }}" aria-label="{{ _('Name') }}" class="hp-input">
+                <button type="submit" class="hp-btn hp-primary">{{ _('Save snapshot') }}</button>
+            </form>
+            <ul class="hp-snaps" id="snapshots-table">
+                {% for s in snapshots %}
+                <li class="hp-snap">
+                    <div class="hp-snap-name">{{ s.name }}</div>
+                    <div class="hp-v-meta">{{ s.created_at|datetime_de }} &middot; {{ ngettext('%(num)s card', '%(num)s cards', snapshot_counts.get(s.id, 0)) }}{% if s.note %} &middot; {{ s.note }}{% endif %}</div>
+                    <div class="hp-snap-actions">
+                        <a class="hp-pill" href="{{ url_for('decks.deck_compare', a_deck=deck_id, a_version='s' ~ s.id, b_deck=deck_id) }}">{{ _('vs now') }}</a>
+                        <form method="post" action="{{ url_for('decks.deck_snapshot_restore', deck_id=deck_id, snapshot_id=s.id) }}" class="hp-inline"
+                              onsubmit="return confirm({{ _('Replace the cards of this deck with this snapshot? You can undo it.')|tojson }});">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="rev" value="{{ deck_rev(deck_id) }}">
+                            <button type="submit" class="hp-pill">{{ _('Restore') }}</button>
+                        </form>
+                        <details class="hp-more">
+                            <summary class="hp-pill" aria-label="{{ _('More') }}">&#8943;</summary>
+                            <div class="hp-pop">
+                                <form method="post" action="{{ url_for('decks.deck_snapshot_rename', deck_id=deck_id, snapshot_id=s.id) }}" class="hp-row">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="text" name="name" value="{{ s.name }}" maxlength="100" required aria-label="{{ _('Name') }}" class="hp-input">
+                                    <button type="submit" class="hp-pill">{{ _('Rename') }}</button>
+                                </form>
+                                <form method="post" action="{{ url_for('decks.deck_snapshot_delete', deck_id=deck_id, snapshot_id=s.id) }}"
+                                      onsubmit="return confirm({{ _('Delete this snapshot?')|tojson }});">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="hp-pill hp-danger">{{ _('Delete') }}</button>
+                                </form>
+                            </div>
+                        </details>
+                    </div>
+                </li>
+                {% else %}
+                <li class="hp-empty">{{ _('No snapshots yet.') }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
     </div>
 
-    <section class="deck-games" style="max-width: 900px; margin-bottom: 20px;" id="vh-played">
-        <p>{{ _('Current version: %(version)s', version=current_version) }}</p>
-        <p>
-            {% if played_marked %}
-                {{ _('Currently played version: %(version)s (marked by the owner)', version=played_version) }}
-                {% if played_version != current_version %}
-                <br><span style="color: #f4c430;">{{ _('New games record version %(played)s, not the current version %(current)s.', played=played_version, current=current_version) }}</span>
-                {% endif %}
-            {% else %}
-                {{ _('Currently played version: %(version)s (no version is marked, so the current version is used)', version=played_version) }}
-            {% endif %}
-        </p>
-        {% if is_owner and played_marked %}
-        <form method="post" action="{{ url_for('decks.deck_played_version', deck_id=deck_id) }}" style="display: inline;">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="version" value="">
-            <button type="submit" class="btn">{{ _('Clear the mark') }}</button>
-        </form>
-        {% endif %}
-        <p><a href="{{ url_for('decks.deck_compare', a_deck=deck_id, b_deck=deck_id) }}" style="color: #f4c430;">{{ _('Compare versions') }}</a></p>
-    </section>
-
-    <section class="deck-games" style="max-width: 900px;">
-        {% if history %}
-        <table class="deck-games-table">
-            <thead>
-                <tr>
-                    <th>{{ _('Date') }}</th>
-                    <th>{{ _('Change Type') }}</th>
-                    <th>{{ _('Previous Version') }}</th>
-                    <th>{{ _('New Version') }}</th>
-                    <th>{{ _('By') }}</th>
-                    <th>{{ _('Comment') }}</th>
-                    <th>{{ _('Card changes') }}</th>
-                    <th>{{ _('Compare') }}</th>
-                    <th>{{ _('Played') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-            {% for entry in history %}
-                {% set label = entry.new_version ~ '.' ~ entry.new_patch ~ '.' ~ entry.new_change %}
-                <tr>
-                    <td>{{ entry.timestamp|datetime_de }}</td>
-                    <td>
-                        {% if entry.change_type == 'rework' %}
-                            <span style="color: #ff6b6b; font-weight: 600;">{{ _('Rework') }}</span>
-                        {% elif entry.change_type == 'patch' %}
-                            <span style="color: #4ecdc4; font-weight: 600;">{{ _('Patch') }}</span>
-                        {% else %}
-                            <span style="color: #95e1d3; font-weight: 600;">{{ _('Change') }}</span>
-                        {% endif %}
-                    </td>
-                    <td>{{ entry.previous_version }}.{{ entry.previous_patch }}.{{ entry.previous_change }}</td>
-                    <td style="color: #f4c430; font-weight: 600;">
-                        {{ entry.new_version }}.{{ entry.new_patch }}.{{ entry.new_change }}
-                    </td>
-                    <td>{{ user_names.get(entry.user_id, '') }}</td>
-                    <td style="max-width: 300px; white-space: pre-wrap; word-wrap: break-word;">
-                        {% if entry.comment %}
-                            {{ entry.comment }}
-                        {% else %}
-                            <span style="color: #666; font-style: italic;">{{ _('No comment') }}</span>
-                        {% endif %}
-                    </td>
-                    <td style="max-width: 360px;">
-                        {% set diff = changes.get(entry.id) %}
-                        {% if diff is none %}
-                            <span style="color: #666; font-style: italic;">{{ _('No card list recorded') }}</span>
-                        {% elif not (diff.added or diff.removed or diff.changed) %}
-                            <span style="color: #666; font-style: italic;">{{ _('No card changes') }}</span>
-                        {% else %}
-                            <details>
-                                <summary>
-                                    <span style="color: #4ecdc4;">+{{ diff.added|length }}</span>
-                                    <span style="color: #ff6b6b;">-{{ diff.removed|length }}</span>
-                                    <span style="color: #f4c430;">~{{ diff.changed|length }}</span>
-                                </summary>
-                                {% for c in diff.added %}<div style="color: #4ecdc4;">+ {{ c.count }} {{ c.name }} <small>({{ c.board }})</small></div>{% endfor %}
-                                {% for c in diff.removed %}<div style="color: #ff6b6b;">- {{ c.count }} {{ c.name }} <small>({{ c.board }})</small></div>{% endfor %}
-                                {% for c in diff.changed %}<div style="color: #f4c430;">~ {{ c.name }}: {{ c.old }} → {{ c.new }} <small>({{ c.board }})</small></div>{% endfor %}
-                            </details>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if changes.get(entry.id) is not none %}
-                            {% set older = loop.nextitem %}
-                            {% if older %}<a href="{{ url_for('decks.deck_compare', a_deck=deck_id, a_version=older.new_version ~ '.' ~ older.new_patch ~ '.' ~ older.new_change, b_deck=deck_id, b_version=label) }}" style="color: #f4c430;">{{ _('with the previous version') }}</a><br>{% endif %}
-                            <a href="{{ url_for('decks.deck_compare', a_deck=deck_id, a_version=label, b_deck=deck_id) }}" style="color: #f4c430;">{{ _('with the deck now') }}</a>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if label == played_version %}
-                            <strong style="color: #4ecdc4;">{{ _('currently played') }}</strong>
-                        {% elif is_owner %}
-                            <form method="post" action="{{ url_for('decks.deck_played_version', deck_id=deck_id) }}">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <input type="hidden" name="version" value="{{ label }}">
-                                <button type="submit" class="btn">{{ _('Mark as played') }}</button>
-                            </form>
-                        {% endif %}
-                    </td>
-                </tr>
-            {% endfor %}
-            {% if '0.0.0' in versions_by_label and versions_by_label['0.0.0'].row is none %}
-                <tr>
-                    <td colspan="3">{{ _('Start version') }}</td>
-                    <td style="color: #f4c430; font-weight: 600;">0.0.0</td>
-                    <td colspan="4"><span style="color: #666; font-style: italic;">{{ _('No card list recorded') }}</span></td>
-                    <td>
-                        {% if played_version == '0.0.0' %}
-                            <strong style="color: #4ecdc4;">{{ _('currently played') }}</strong>
-                        {% elif is_owner %}
-                            <form method="post" action="{{ url_for('decks.deck_played_version', deck_id=deck_id) }}">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <input type="hidden" name="version" value="0.0.0">
-                                <button type="submit" class="btn">{{ _('Mark as played') }}</button>
-                            </form>
-                        {% endif %}
-                    </td>
-                </tr>
-            {% endif %}
-            </tbody>
-        </table>
-        {% else %}
-        <div style="background-color: #1e1e1e; padding: 40px; border-radius: 10px; text-align: center; color: #999;">
-            <p style="margin: 0; font-size: 1.1em;">{{ _('No version history available yet.') }}</p>
-            <p style="margin: 10px 0 0 0; font-size: 0.9em;">{{ _('Version changes will appear here once you update the deck.') }}</p>
+    {# ── Recent changes (closed by default) ───────────────────────────────────────────────────────── #}
+    {% if change_rows is not none %}
+    <details class="hp-card hp-changes" id="hp-changes"
+             data-undo-url="{{ url_for('decks.deck_changes_undo', deck_id=deck_id) }}"
+             data-redo-url="{{ url_for('decks.deck_changes_redo', deck_id=deck_id) }}">
+        <summary class="hp-changes-head">
+            <span class="hp-h2">{{ _('Recent changes') }}</span>
+            <span class="hp-muted">{{ ngettext('%(num)s change', '%(num)s changes', change_rows|length) }}</span>
+        </summary>
+        <p class="hp-status" id="hp-changes-status" aria-live="polite"></p>
+        <div class="hp-changes-body{% if not is_owner %} is-readonly{% endif %}">
+            {% with deck=deck, rows=change_rows, readonly=not is_owner %}{% include 'decks/_changes.html' %}{% endwith %}
         </div>
-        {% endif %}
-    </section>
-
-    <section class="deck-games" style="max-width: 900px; margin-top: 30px;">
-        <h2 style="color: #f4c430; font-size: 1.2em;">{{ _('Recent changes') }}</h2>
-        {% if events %}
-        <table class="deck-games-table">
-            <thead>
-                <tr>
-                    <th>{{ _('Date') }}</th>
-                    <th>{{ _('By') }}</th>
-                    <th>{{ _('Change') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-            {% for event in events %}
-                <tr>
-                    <td>{{ event.created_at|datetime_de }}</td>
-                    <td>{{ user_names.get(event.user_id, '') }}</td>
-                    <td>
-                        {% if event.kind == 'import' %}
-                            {{ _('Card list imported') }}:
-                            <span style="color: #4ecdc4;">+{{ event.data.added_total }}</span>
-                            <span style="color: #ff6b6b;">-{{ event.data.removed_total }}</span>
-                            <span style="color: #f4c430;">~{{ event.data.changed_total }}</span>
-                        {% elif event.kind == 'printing_change' %}
-                            {{ _('Printing changed') }}: {{ event.data.name }}
-                        {% elif event.kind == 'collection_mark' %}
-                            {{ _('Collection marking changed') }}
-                        {% elif event.data and event.data.details %}
-                            {{ event.data.details }}
-                        {% else %}
-                            {{ event.kind }}
-                        {% endif %}
-                    </td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-        {% else %}
-        <p style="color: #999;">{{ _('No changes recorded yet.') }}</p>
-        {% endif %}
-    </section>
-</main>
+    </details>
+    {% endif %}
+</div>
+<script src="{{ url_for('static', filename='js/deck_history.js') }}" defer></script>
 {% endblock %}

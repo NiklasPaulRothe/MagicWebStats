@@ -1,0 +1,92 @@
+/* Compare page (design pass, Archidekt style). Theme tokens only. The site-wide form rules of basic.css are reset
+   inside the page. */
+
+.dc-page { width: 100%; max-width: 1400px; margin: 0 auto; box-sizing: border-box; padding: var(--space-4) clamp(12px, 2vw, 28px) var(--space-5); color: var(--color-text-strong); }
+.dc-page form { max-width: none; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.dc-page label { margin: 0; font-weight: var(--fw-normal); }
+.dc-page section { margin: 0; box-shadow: none; }
+.app-main .dc-page a:link, .app-main .dc-page a:visited { color: var(--color-accent); }
+
+/* Head */
+.dc-head { margin-bottom: var(--space-3); }
+.dc-crumbs { margin: 0 0 6px; font-size: var(--fs-xs); }
+.app-main .dc-crumbs a:link, .app-main .dc-crumbs a:visited { color: var(--color-muted); }
+.dc-h1 { margin: 0 0 4px; color: var(--color-accent); font-size: var(--fs-xl); }
+.dc-sub { margin: 0; color: var(--color-muted); font-size: var(--fs-sm); }
+
+/* The two sides */
+.dc-form { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-3); align-items: stretch; margin-bottom: var(--space-4) !important; }
+.dc-side { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); background: var(--color-surface); border: 1px solid var(--accent-border); border-radius: 12px; }
+.dc-letter { align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-weight: 700; font-size: var(--fs-sm); }
+.dc-side-a .dc-letter { background: #2a1717; color: #e48a87; border: 1px solid #c0504d; }
+.dc-side-b .dc-letter { background: #172417; color: #6fbf7a; border: 1px solid #4f8a56; }
+.dc-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 12rem; min-width: 0; color: var(--color-muted); font-size: var(--fs-xs); }
+.dc-page .dc-input { box-sizing: border-box; width: 100%; max-width: none; height: 34px; margin: 0; padding: 0 10px; background: #141414; border: 1px solid var(--accent-border); border-radius: 7px; color: var(--color-text-strong); font: inherit; font-size: var(--fs-sm); }
+.dc-page .dc-input:focus-visible { outline: none; border-color: var(--color-accent); }
+.dc-swap { align-self: center; font-size: 26px; text-decoration: none; padding: 0 4px; }
+.app-main .dc-page a.dc-swap:hover { color: #ffd75a; font-weight: inherit; }
+.dc-swap.is-off { color: var(--color-faint); }
+.dc-go { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+@media (max-width: 820px) { .dc-form { grid-template-columns: minmax(0, 1fr); } .dc-swap { justify-self: center; } }
+.dc-page .dc-btn { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 18px; margin: 0; width: auto; border: 1px solid var(--accent-border); border-radius: 7px; background: var(--color-surface-2); color: var(--color-text-strong); font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: none; }
+.dc-page .dc-primary { background: var(--color-accent); border-color: var(--color-accent); color: #141414; font-weight: var(--fw-semibold); }
+.dc-page .dc-primary:hover { background: #ffd75a; color: #141414; }
+
+.dc-error { padding: 10px 14px; border: 1px solid #7a6226; border-radius: 8px; background: rgba(42, 34, 16, .95); color: var(--color-warn); }
+
+/* Summary strip */
+.dc-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); padding: var(--space-3) var(--space-4); background: var(--color-surface); border: 1px solid var(--accent-border); border-radius: 12px; }
+.dc-stat { display: flex; flex-direction: column; gap: 2px; }
+.dc-stat strong { font-size: var(--fs-md); }
+.dc-stat-label { color: var(--color-muted); font-size: var(--fs-xs); }
+.dc-stat-note { color: var(--color-faint); font-size: 11px; }
+.dc-stat-wide strong { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.dc-plus, .dc-down { color: #6fbf7a; }
+.dc-minus, .dc-up { color: #e48a87; }
+.dc-gold { color: var(--color-accent); }
+.dc-muted { color: var(--color-muted); font-weight: var(--fw-normal); }
+.dc-seg { margin-left: auto; display: inline-flex; padding: 3px; background: #1a1a1a; border: 1px solid var(--accent-border); border-radius: 8px; }
+.app-main .dc-seg a:link, .app-main .dc-seg a:visited { padding: 4px 14px; border-radius: 6px; color: var(--color-muted); font-size: var(--fs-xs); text-decoration: none; }
+.app-main .dc-seg a.is-on { background: var(--color-accent); color: #141414; font-weight: var(--fw-semibold); }
+.dc-note { margin: var(--space-2) 0 var(--space-3); color: var(--color-faint); font-size: var(--fs-xs); }
+.dc-identical { margin: 0 0 var(--space-3); padding: 10px 14px; border: 1px solid #3d6b3d; border-radius: 8px; background: rgba(20, 34, 20, .92); color: #6fbf7a; }
+
+/* Three columns */
+.dc-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); align-items: start; }
+@media (max-width: 980px) { .dc-columns { grid-template-columns: minmax(0, 1fr); } }
+.dc-col { background: var(--color-surface); border: 1px solid var(--accent-border); border-radius: 12px; overflow: hidden; padding-bottom: var(--space-3); }
+.dc-col-head { margin: 0 0 var(--space-2); padding: 10px var(--space-4); font-size: var(--fs-sm); font-weight: 700; }
+.dc-col-a .dc-col-head { background: #2a1717; color: #e48a87; }
+.dc-col-mid .dc-col-head { background: #2a2312; color: var(--color-accent); }
+.dc-col-b .dc-col-head { background: #172417; color: #6fbf7a; }
+.dc-group { margin: var(--space-3) var(--space-4) 6px; color: var(--color-muted); font-size: 11px; font-weight: var(--fw-semibold); letter-spacing: .06em; text-transform: uppercase; }
+.dc-cards { list-style: none; margin: 0; padding: 0 var(--space-3); display: flex; flex-direction: column; gap: 6px; }
+.dc-card { display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 4px; background: #1e1e1e; border-radius: 6px; }
+.dc-card[data-preview] { cursor: default; }
+.dc-card:hover { background: #242424; }
+.dc-thumb { flex: none; width: 28px; height: 39px; object-fit: cover; border-radius: 3px; background: #333; }
+.dc-thumb-none { display: inline-block; }
+.dc-card-main { display: flex; flex-direction: column; min-width: 0; }
+.dc-card-name { color: var(--color-text-strong); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--color-muted); font-size: 11px; }
+.dc-change { color: var(--color-accent); font-size: var(--fs-sm); }
+.dc-empty { margin: var(--space-3) var(--space-4); color: var(--color-faint); font-size: var(--fs-xs); }
+.dc-same { margin-top: var(--space-3); border-top: 1px solid var(--accent-border); }
+.dc-same > summary { padding: 10px var(--space-4); cursor: pointer; color: var(--color-muted); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.dc-titles { margin: var(--space-3) 0 0; color: var(--color-faint); font-size: var(--fs-xs); }
+
+/* Mana symbols */
+.dc-cost { display: inline-flex; gap: 1px; }
+.dc-sym { display: inline-flex; align-items: center; justify-content: center; min-width: 13px; height: 13px; padding: 0 1px; border-radius: 7px; background: #9aa0a6; color: #141414; font-size: 8px; font-weight: 700; line-height: 1; }
+.dc-sym-W { background: var(--mtg-white); }
+.dc-sym-U { background: var(--mtg-blue); color: #fff; }
+.dc-sym-B { background: var(--mtg-black); }
+.dc-sym-R { background: var(--mtg-red); color: #fff; }
+.dc-sym-G { background: var(--mtg-green); color: #fff; }
+.dc-sym-C { background: #c9c3b6; }
+
+/* Hover preview (card_preview.js) */
+.card-preview { position: fixed; z-index: 2000; display: flex; gap: 6px; pointer-events: none; left: 0; top: 0; }
+.card-preview[hidden] { display: none; }
+.card-preview img { display: block; width: 260px; height: auto; border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .7); background: #1e1e1e; }
+.card-preview.is-double img { max-width: calc((100vw - 22px) / 2); }

@@ -1,4 +1,5 @@
-{# The list inside the "Change history" popup. Expects `deck` and `rows` (deck_undo_service.change_list). #}
+{# The list of recent changes in the History tab. Expects `deck` and `rows` (deck_undo_service.change_list), and
+   `readonly` (true: no Undo and Redo buttons). #}
 {% if not rows %}
 <p class="ch-empty" id="ch-empty">{{ _('No changes recorded yet.') }}</p>
 {% else %}
@@ -11,7 +12,9 @@
                 {% if r.deprecated %}&middot; <span class="ch-badge">{{ _('undone') }}</span>{% endif %}
                 {% if r.barrier %}&middot; {{ _('older changes cannot be undone') }}{% endif %}</small>
         </div>
-        {% if r.can_undo %}
+        {% if readonly %}
+        {# An admin sees the list without the buttons. #}
+        {% elif r.can_undo %}
         <button type="button" class="hub-btn ch-undo" data-change-undo="{{ r.id }}">{{ _('Undo') }}</button>
         {% elif r.can_redo %}
         <button type="button" class="hub-btn is-primary ch-redo" data-change-redo="{{ r.id }}">{{ _('Redo') }}</button>
