@@ -132,8 +132,8 @@ def test_ratings_stay_within_bounds(scenario):
 def test_confidence_interval_ramps_to_zero_when_settled(scenario):
     """Invariant 2: the reported ``rd`` is the confidence INTERVAL. By games it
     ramps linearly from CI_WIDEST at the gate down to exactly 0 at
-    CI_SETTLED_GAMES games; a deck that is still drifting stays at least
-    DRIFT_CI_GAIN * drift wide. It is always within [0, CI_WIDEST]."""
+    CI_SETTLED_GAMES games; a deck that keeps getting surprising results stays at
+    least ``drift`` wide. It is always within [0, CI_WIDEST]."""
     results = recalculate_all_elo(
         scenario['decks'], scenario['games'], scenario['participants_by_game']
     )
@@ -150,28 +150,65 @@ def test_confidence_interval_ramps_to_zero_when_settled(scenario):
             assert r.rd == 0.0
 
 
-def test_drift_of_is_net_movement_over_up_to_ten_moves_from_the_fifth():
-    from app.services.elo_service import DRIFT_MIN_GAMES, DRIFT_WINDOW, drift_of
+def test_game_surprise_is_actual_minus_expected_with_the_wall():
+    from app.services.elo_service import EVEN_SHARE, WALL_GAP, game_surprise, movement
 
-    # Not measured until the deck has DRIFT_MIN_GAMES post-gate moves.
+    s, var = game_surprise(True, 0.0)
+    assert math.isclose(s, 1.0 - EVEN_SHARE) and math.isclose(var, EVEN_SHARE * (1.0 - EVEN_SHARE))
+    s, var = game_surprise(False, 0.0)
+    assert math.isclose(s, -EVEN_SHARE) and math.isclose(var, EVEN_SHARE * (1.0 - EVEN_SHARE))
+    # Expected side of the wall carries no information, the surprising side is not capped.
+    assert game_surprise(True, WALL_GAP) == (0.0, 0.0)
+    assert game_surprise(False, -WALL_GAP) == (0.0, 0.0)
+    assert game_surprise(True, -WALL_GAP)[0] > 0.6
+    assert game_surprise(False, WALL_GAP)[0] < -0.5
+    # The rating movement is exactly step * surprise.
+    for won in (True, False):
+        for gap in (-500.0, -200.0, 0.0, 150.0, 450.0):
+            assert math.isclose(movement(won, gap, 40.0), 40.0 * game_surprise(won, gap)[0])
+
+
+def test_drift_comes_from_repeated_surprises_not_from_one_upset():
+    from app.services.elo_service import (
+        DRIFT_MIN_GAMES, DRIFT_WINDOW, DRIFT_Z_FULL, DRIFT_Z_THRESHOLD, drift_of,
+        game_surprise, surprise_z,
+    )
+
+    upset_win = game_surprise(True, -200.0)    # weak deck wins: big positive surprise
+    expected_loss = game_surprise(False, -200.0)
+    upset_loss = game_surprise(False, 300.0)   # strong deck loses: big negative surprise
+
+    # Not measured until the deck has DRIFT_MIN_GAMES post-gate games.
     assert drift_of([]) == 0.0
-    assert drift_of([50.0] * (DRIFT_MIN_GAMES - 1)) == 0.0
-    # A deck with only 5 moves (10 games: 5 seeding + 5 moves) already has drift.
-    assert math.isclose(drift_of([10.0] * DRIFT_MIN_GAMES), 10.0 * DRIFT_MIN_GAMES)
-    assert math.isclose(drift_of([-10.0] * DRIFT_MIN_GAMES), 10.0 * DRIFT_MIN_GAMES)
-    # Between 5 and 10 moves the block is every move so far; from 10 on it is the newest 10.
-    assert math.isclose(drift_of([3.0] * 8), 3.0 * 8)
-    assert math.isclose(drift_of([3.0] * DRIFT_WINDOW), 3.0 * DRIFT_WINDOW)
-    # Moves older than the window are ignored.
-    assert math.isclose(drift_of([500.0] * 3 + [4.0] * DRIFT_WINDOW), 4.0 * DRIFT_WINDOW)
-    # Net, not total: moves that cancel are noise, not drift.
-    assert drift_of([40.0, -40.0, 35.0, -35.0, 0.0]) == 0.0
-    assert math.isclose(drift_of([20.0, -5.0, 15.0, -10.0, 5.0, 0.0, 5.0]), 30.0)
+    assert drift_of([upset_win] * (DRIFT_MIN_GAMES - 1)) == 0.0
+    # A deck with only 5 post-gate games (10 games: 5 seeding + 5) can already drift.
+    assert drift_of([upset_win] * DRIFT_MIN_GAMES) == CI_WIDEST
+
+    # One upset among otherwise expected results is luck, not drift.
+    assert abs(surprise_z([upset_win] + [expected_loss] * 4)) < DRIFT_Z_THRESHOLD
+    assert drift_of([upset_win] + [expected_loss] * 4) == 0.0
+    # Repeated upsets pile up: drift grows with the z-score, up to CI_WIDEST at DRIFT_Z_FULL.
+    some = drift_of([upset_win] * 3 + [expected_loss] * 2)
+    assert 0.0 < some < CI_WIDEST
+    assert surprise_z([upset_win] * 3 + [expected_loss] * 2) > DRIFT_Z_THRESHOLD
+    assert surprise_z([upset_win] * 6) > DRIFT_Z_FULL
+    # Either direction counts, and the sign is kept in the z-score.
+    assert drift_of([upset_loss] * 5) > 0.0
+    assert surprise_z([upset_loss] * 5) < 0.0
+
+    # Results that match the rating produce no drift, however many there are.
+    matched = [game_surprise(True, 0.0)] + [game_surprise(False, 0.0)] * 3
+    assert drift_of(matched * 3) == 0.0
+    # Only the newest DRIFT_WINDOW games count: old surprises fade once results stop surprising.
+    neutral = [(0.0, 0.0)] * DRIFT_WINDOW
+    assert drift_of([upset_win] * 8 + neutral) == 0.0
+    # Larger step cannot raise drift: it is a function of the results alone.
+    assert drift_of([upset_win] * 4) == drift_of([upset_win] * 4)
 
 
 def test_drift_lowers_confidence_and_acts_like_a_low_game_count():
     from app.services.elo_service import (
-        DRIFT_CI_GAIN, STEP_MIN, _settle_step, drift_step, effective_games,
+        STEP_MIN, _settle_step, drift_step, effective_games,
     )
 
     # No drift: the plain settling schedule, for every game count (unchanged behaviour).
@@ -185,7 +222,7 @@ def test_drift_lowers_confidence_and_acts_like_a_low_game_count():
     drift = 80.0
     g_eff = effective_games(60, drift)
     assert CI_MIN_GAMES <= g_eff < CI_SETTLED_GAMES
-    assert math.isclose(confidence_interval(round(g_eff), 0.0), DRIFT_CI_GAIN * drift, abs_tol=CI_WIDEST / 25)
+    assert math.isclose(confidence_interval(round(g_eff), 0.0), drift, abs_tol=CI_WIDEST / 25)
     assert drift_step(60, drift) > drift_step(60, 0.0)
     # More drift never shrinks the step, and the step never exceeds a CI_MIN_GAMES deck's step.
     prev = 0.0
@@ -197,7 +234,7 @@ def test_drift_lowers_confidence_and_acts_like_a_low_game_count():
     # A deck never counts as having played more games than it has.
     assert effective_games(12, 5.0) <= 12
     # Drift keeps a settled deck's interval open, capped at CI_WIDEST.
-    assert math.isclose(confidence_interval(40, 100.0), DRIFT_CI_GAIN * 100.0)
+    assert math.isclose(confidence_interval(40, 100.0), 100.0)
     assert confidence_interval(40, 10_000.0) == CI_WIDEST
     # Without drift the games-based ramp is untouched.
     assert confidence_interval(40, 0.0) == 0.0

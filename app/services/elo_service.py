@@ -36,12 +36,17 @@ This is the model described in ideas/elo.md. Core rules:
   decks it beat / lost to (see ``bootstrap_seed``) rather than the per-game
   update, to avoid the cold-start bias of everyone sitting at 500.
 
-- **Drift.** The absolute net rating change over a deck's last 10 post-gate
-  moves, measured as soon as it has 5 (so a deck with 10 games, 5 of them
-  seeding, can already drift). Drift lowers confidence: it widens the
-  confidence interval, and the interval sets the per-game step exactly as a low
-  game count does (a drifting deck counts as having played fewer games, so each
-  game moves it more; see ``drift_of``, ``effective_games``, ``drift_step``).
+- **Drift.** Repeated surprises in one direction. Each post-gate game gives a
+  signed surprise (actual - expected); over the last 10 games, measured as soon
+  as the deck has 5, a z-score says how far the sum is from luck (see
+  ``surprise_z``). Above |z| = 2 the drift grows to its maximum at |z| = 4.
+  Either direction counts: a deck that got stronger or weaker keeps surprising.
+  It measures evidence, not how far the rating moved, so a larger step cannot
+  raise it, and it fades once the rating has caught up. Drift lowers confidence:
+  it widens the confidence interval, and the interval sets the per-game step
+  exactly as a low game count does (a drifting deck counts as having played
+  fewer games, so each game moves it more; see ``drift_of``,
+  ``effective_games``, ``drift_step``).
 
 - **Confidence interval.** How settled the score is: widest at the gate (5
   games), linear to 0 at ~30 games, but never narrower than a share of the
@@ -51,6 +56,7 @@ The scale is friendly to a future Commander *bracket* estimate, but no bracket
 logic lives here.
 """
 
+import math
 from dataclasses import dataclass
 
 
@@ -120,25 +126,30 @@ CI_SETTLED_GAMES: int = 30
 """Games at which the confidence interval reaches 0 (fully settled)."""
 
 # --- Drift (recent net movement) --------------------------------------------
-# A rating that is still travelling is not settled, whatever its game count.
-# Drift is the absolute NET movement over a deck's last DRIFT_WINDOW post-gate
-# moves, measured from its 5th move on (see drift_of). Net (not total) movement: steady one-way travel means the estimate is
-# off (bad seed, changed deck), while up/down swings that cancel are mostly
-# noise from a 25% base win rate and say little about where the deck sits.
+# A deck whose real power changed (rework, changes the data cannot show) keeps
+# producing results the rating did not expect, always in the same direction.
+# Drift measures that evidence, not how far the rating moved: movement depends
+# on the step size, and the step depends on drift, which would feed itself.
+# Each post-gate game gives a surprise (actual - expected, signed) and a variance
+# p * (1 - p). Over the last DRIFT_WINDOW games the surprises of a correctly rated
+# deck average out; a changed deck piles them up. The z-score of the sum says how
+# many standard deviations from luck that is (see drift_of). A single upset is
+# not enough, repeated surprises in one direction are.
 DRIFT_WINDOW: int = 10
-"""Number of a deck's most recent post-gate games whose rating changes are
-summed to get its drift. Games with no movement count toward the window."""
+"""Number of a deck's most recent post-gate games whose surprises are summed."""
 
 DRIFT_MIN_GAMES: int = 5
-"""Post-gate moves a deck needs before drift is measured. From here on drift
-uses the moves it has, so a deck with 5 post-gate moves (10 games in total: 5
-seeding games + 5 moves) already shows drift; earlier the drift is 0."""
+"""Post-gate games a deck needs before drift is measured. From here on drift
+uses the games it has, so a deck with 5 post-gate games (10 games in total: 5
+seeding games + 5) can already drift; earlier the drift is 0."""
 
-DRIFT_CI_GAIN: float = 1.0
-"""Share of the drift that lowers confidence: ``ci = max(by_games,
-DRIFT_CI_GAIN * drift)``, capped at CI_WIDEST. The same interval drives the
-per-game step (see ``effective_games`` / ``drift_step``), so a drifting deck is
-treated like a deck with fewer games: it moves more per game until it settles."""
+DRIFT_Z_THRESHOLD: float = 2.0
+"""|z| up to this is treated as luck and gives no drift. A single upset at an
+even gap has z ~ 1.7, so it takes more than one surprise in a row."""
+
+DRIFT_Z_FULL: float = 4.0
+"""|z| at which the drift is fully developed (the interval is opened to
+CI_WIDEST). Between DRIFT_Z_THRESHOLD and here the drift grows linearly."""
 
 # --- Bootstrap --------------------------------------------------------------
 BOOTSTRAP_OFFSET: float = 200.0
@@ -216,19 +227,36 @@ def _settle_step(games_so_far: int) -> float:
     return STEP_MAX - (STEP_MAX - STEP_MIN) * frac
 
 
-def drift_of(recent_deltas: list[float]) -> float:
-    """How far a deck's rating is still travelling: the absolute net change over
-    its last ``DRIFT_WINDOW`` (10) moves.
+def surprise_z(evidence: list[tuple[float, float]]) -> float:
+    """Signed z-score of a deck's recent surprises (0.0 if there is too little).
 
-    ``recent_deltas`` holds a deck's post-gate rating changes in play order
-    (zero-movement games included). The block grows with the deck: with only
-    ``DRIFT_MIN_GAMES`` (5) moves it is those 5, with 10 or more it is the newest
-    10. Returns 0.0 until the deck has ``DRIFT_MIN_GAMES`` moves. Moves that
-    cancel give 0; one-way travel gives its full length.
+    ``evidence`` holds ``(surprise, variance)`` per post-gate game in play order
+    (see ``game_surprise``). Uses the newest ``DRIFT_WINDOW`` games, and nothing
+    until the deck has ``DRIFT_MIN_GAMES``. ``z = sum(surprise) / sqrt(sum(var))``:
+    positive when the deck keeps doing better than its rating says, negative
+    when it keeps doing worse.
     """
-    if len(recent_deltas) < DRIFT_MIN_GAMES:
+    if len(evidence) < DRIFT_MIN_GAMES:
         return 0.0
-    return abs(sum(recent_deltas[-DRIFT_WINDOW:]))
+    window = evidence[-DRIFT_WINDOW:]
+    variance = sum(v for _, v in window)
+    if variance <= 0.0:
+        return 0.0
+    return sum(s for s, _ in window) / math.sqrt(variance)
+
+
+def drift_of(evidence: list[tuple[float, float]]) -> float:
+    """Drift in confidence-interval points (0 to ``CI_WIDEST``) from repeated surprises.
+
+    0 while ``|z|`` (see ``surprise_z``) is within ``DRIFT_Z_THRESHOLD``, growing
+    linearly to ``CI_WIDEST`` at ``DRIFT_Z_FULL``. Either direction counts. It
+    does not depend on how far the rating moved, so a larger step cannot raise
+    it, and it fades as soon as the rating has caught up and surprises stop.
+    """
+    excess = abs(surprise_z(evidence)) - DRIFT_Z_THRESHOLD
+    if excess <= 0.0:
+        return 0.0
+    return CI_WIDEST * min(1.0, excess / (DRIFT_Z_FULL - DRIFT_Z_THRESHOLD))
 
 
 def effective_games(games_so_far: int, drift: float = 0.0) -> float:
@@ -274,19 +302,26 @@ def movement(won: bool, gap: float, step: float) -> float:
 
     Returns the signed rating delta (positive = up).
     """
+    return step * game_surprise(won, gap)[0]
+
+
+def game_surprise(won: bool, gap: float) -> tuple[float, float]:
+    """Signed surprise of one game and its variance, ``(surprise, variance)``.
+
+    The surprise is actual minus expected: a win gives ``1 - expected_share``, a
+    loss gives ``-expected_share``. The variance is ``p * (1 - p)`` with
+    ``p = expected_share(gap)``, the spread luck alone would produce. The
+    one-sided ``WALL_GAP`` rule of ``movement`` applies: an expected win or loss
+    beyond the wall carries no information, ``(0.0, 0.0)``.
+    """
+    p = expected_share(gap)
     if won:
-        # Expected side: already far above the field and you won -> no info.
         if gap >= WALL_GAP:
-            return 0.0
-        surprise = 1.0 - expected_share(gap)  # how unexpected the win was
-        return step * surprise
-    else:
-        # Expected side: already far below the winner and you lost -> no info.
-        if gap <= -WALL_GAP:
-            return 0.0
-        # Surprise of the loss: you were expected to win this share, but didn't.
-        surprise = expected_share(gap)
-        return -step * surprise
+            return 0.0, 0.0
+        return 1.0 - p, p * (1.0 - p)
+    if gap <= -WALL_GAP:
+        return 0.0, 0.0
+    return -p, p * (1.0 - p)
 
 
 @dataclass
@@ -299,8 +334,10 @@ class EloResult:
         games_played: The number of valid games the deck participated in.
         rd: The confidence interval half-width (see ``confidence_interval``);
             0 once the deck is settled and no longer drifting.
-        drift: How far the rating is still travelling, from the deck's last
-            ``DRIFT_WINDOW`` post-gate games (see ``drift_of``).
+        drift: Interval points (0 to ``CI_WIDEST``) from repeated surprises in
+            the deck's last ``DRIFT_WINDOW`` post-gate games (see ``drift_of``).
+        drift_z: The signed z-score behind the drift (see ``surprise_z``):
+            positive = keeps beating its rating, negative = keeps falling short.
     """
 
     deck_id: int
@@ -308,16 +345,17 @@ class EloResult:
     games_played: int
     rd: float
     drift: float = 0.0
+    drift_z: float = 0.0
 
 
 def confidence_interval(games_played: int, drift: float = 0.0) -> float:
     """+/- confidence interval for a deck's current rating (snapshot statistic).
 
     Linear ramp from ``CI_WIDEST`` at ``CI_MIN_GAMES`` down to 0 at
-    ``CI_SETTLED_GAMES``; 0 beyond. A deck whose rating is still drifting stays
-    at least ``DRIFT_CI_GAIN * drift`` wide (capped at ``CI_WIDEST``), so it is
-    not reported as settled while it is still travelling. With ``drift=0`` this
-    is the plain games-based ramp.
+    ``CI_SETTLED_GAMES``; 0 beyond. A deck that keeps getting surprising results
+    stays at least ``drift`` wide (see ``drift_of``, capped at ``CI_WIDEST``), so
+    it is not reported as settled while its rating is still off. With
+    ``drift=0`` this is the plain games-based ramp.
     """
     if games_played <= CI_MIN_GAMES:
         by_games = CI_WIDEST
@@ -327,7 +365,7 @@ def confidence_interval(games_played: int, drift: float = 0.0) -> float:
         span = CI_SETTLED_GAMES - CI_MIN_GAMES
         remaining = CI_SETTLED_GAMES - games_played
         by_games = CI_WIDEST * remaining / span
-    return min(CI_WIDEST, max(by_games, DRIFT_CI_GAIN * drift))
+    return min(CI_WIDEST, max(by_games, drift))
 
 
 def _valid_pod(game, participants, deck_owners, known_ids):
@@ -502,8 +540,8 @@ def recalculate_all_elo(
         working: dict[int, float] = {deck.id: RATING_CENTER for deck in decks}
         working_rated: dict[int, bool] = {deck.id: False for deck in decks}
         seen: dict[int, int] = {deck.id: 0 for deck in decks}
-        # Post-gate rating changes per deck in play order (feeds drift).
-        moves: dict[int, list[float]] = {deck.id: [] for deck in decks}
+        # Post-gate (surprise, variance) per deck in play order (feeds drift).
+        evidence: dict[int, list[tuple[float, float]]] = {deck.id: [] for deck in decks}
         # (beaten, lost_to) evidence as (value, is_rated) tuples, collected this
         # pass and used to seed at the gate; the raw values are also carried to
         # the next pass for shortened estimates.
@@ -562,7 +600,7 @@ def recalculate_all_elo(
 
                 # Post-gate: move by the surprise rule.
                 rating = working[did]
-                step = drift_step(g - 1, drift_of(moves[did]))
+                step = drift_step(g - 1, drift_of(evidence[did]))
                 if won:
                     # Build the reference opponent field. Each opponent is kept
                     # with its real rating or shortened estimate; purely-unrated
@@ -600,12 +638,11 @@ def recalculate_all_elo(
                         reference = rating
                     gap = rating - reference
                     delta = movement(False, gap, step)
-                new_rating = _clamp(rating + delta)
-                moves[did].append(new_rating - rating)
-                working[did] = new_rating
+                evidence[did].append(game_surprise(won, gap))
+                working[did] = _clamp(rating + delta)
 
         ratings = working
-        final_moves = moves
+        final_evidence = evidence
         is_rated = working_rated
         # Carry this pass's raw evidence values for next pass's estimates.
         pre_evidence = {
@@ -618,8 +655,9 @@ def recalculate_all_elo(
             deck_id=deck_id,
             new_rating=ratings[deck_id],
             games_played=games_played[deck_id],
-            rd=confidence_interval(games_played[deck_id], drift_of(final_moves[deck_id])),
-            drift=drift_of(final_moves[deck_id]),
+            rd=confidence_interval(games_played[deck_id], drift_of(final_evidence[deck_id])),
+            drift=drift_of(final_evidence[deck_id]),
+            drift_z=surprise_z(final_evidence[deck_id]),
         )
         for deck_id in ratings
     ]
