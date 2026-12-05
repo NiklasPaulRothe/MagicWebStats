@@ -40,6 +40,8 @@ def _entry(card_id, name, count=1, finish="Normal", condition="NM", language="EN
 
 @pytest.fixture()
 def base(app):
+    app.config['ENABLE_COLLECTION_EXTRAS'] = True     # locations and extras are parked in the app; tested here
+    app.config['ENABLE_ACQUIRE'] = True
     with app.app_context():
         for m in MODELS:
             _db.session.query(m).delete()

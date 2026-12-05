@@ -110,16 +110,6 @@
     </p>
     {% else %}
 
-    {# The old row of links is now the section tabs. #}
-    <nav class="cl-tabs collection-links" aria-label="{{ _('Collection sections') }}">
-        <a class="cl-tab is-active" href="{{ url_for('collection.collection') }}" aria-current="page">{{ _('Collection') }}</a>
-        <a class="cl-tab" href="{{ url_for('collection.collection_sets') }}">{{ _('Set completion') }}</a>
-        <a class="cl-tab" href="{{ url_for('collection.collection_locations') }}">{{ _('Locations') }}</a>
-        <a class="cl-tab" href="{{ url_for('collection.collection_tags') }}">{{ _('Tags') }}</a>
-        <a class="cl-tab" href="{{ url_for('collection.collection_extras') }}">{{ _('Extras') }}</a>
-        <a class="cl-tab" href="{{ url_for('collection.acquire_list') }}">{{ _('Wishlist and acquire lists') }}</a>
-    </nav>
-
     {# Filter rail, bar above the cards and the server-side list (spec S10a). #}
     {% include 'collection/_browse.html' %}
 

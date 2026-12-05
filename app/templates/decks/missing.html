@@ -9,7 +9,7 @@
     <header class="collection-header">
         <h1>{{ _('Missing cards of %(name)s', name=deck.name) }}</h1>
         <p><a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a>
-           &middot; <a href="{{ url_for('collection.acquire_list', deck_id=deck.id) }}">{{ _('Acquire list of this deck') }}</a></p>
+           {% if config.get('ENABLE_ACQUIRE') %}&middot; <a href="{{ url_for('collection.acquire_list', deck_id=deck.id) }}">{{ _('Acquire list of this deck') }}</a>{% endif %}</p>
     </header>
     <p>{{ _('A card is covered when you marked it "in deck" or "proxy", or when you own a free copy of exactly this printing, finish and language. A free copy is one that no "in deck" mark of another active deck uses.') }}</p>
 
@@ -20,10 +20,12 @@
         &middot; {{ _('to complete the deck: %(price)s', price=result.total|eur) }}
         {% if result.unpriced %}&middot; {{ ngettext('%(num)s line without a price', '%(num)s lines without a price', result.unpriced) }}{% endif %}</p>
     <p class="cf-bar">
+        {% if config.get('ENABLE_ACQUIRE') %}
         <form method="post" action="{{ url_for('decks.deck_missing_add', deck_id=deck.id) }}" class="cf-plain">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn">{{ _('Add all missing cards to the acquire list') }}</button>
         </form>
+        {% endif %}
         <a href="{{ url_for('decks.deck_missing_export', deck_id=deck.id, format='cardmarket') }}">{{ _('Cardmarket wants list') }}</a> &middot;
         <a href="{{ url_for('decks.deck_missing_export', deck_id=deck.id, format='csv') }}">{{ _('CSV') }}</a>
     </p>

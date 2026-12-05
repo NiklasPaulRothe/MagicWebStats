@@ -203,7 +203,7 @@
                 <button type="submit" class="btn">{{ _('Add') }}</button>
             </form>
             {% endif %}
-            {% if ctx.has_player %}
+            {% if ctx.has_player and config.get('ENABLE_ACQUIRE') %}
             <form method="post" action="{{ url_for('collection.acquire_add') }}" class="cs-add cs-wish">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="back" value="{{ ctx.here }}">

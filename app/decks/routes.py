@@ -345,7 +345,10 @@ def deck_missing(deck_id):
 @login_required
 def deck_missing_add(deck_id):
     """Put every missing line on the deck's acquire list."""
+    from flask import current_app
     from app.services import deck_availability_service as svc
+    if not current_app.config.get('ENABLE_ACQUIRE'):             # the acquire lists are parked (config.py)
+        abort(404)
     deck = _own_deck_for_collection(deck_id)
     try:
         result = svc.add_missing(current_user.player_id, deck)

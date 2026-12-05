@@ -256,7 +256,7 @@
                         {% for b in search_boards %}
                         <button type="submit" class="sp-menu-item" name="board_id" value="{{ b.id }}">{{ _('Add to %(board)s', board=b.name) }}</button>
                         {% endfor %}
-                        {% if search.has_player %}
+                        {% if search.has_player and config.get('ENABLE_ACQUIRE') %}
                         <button type="submit" class="sp-menu-item" formaction="{{ url_for('collection.acquire_add') }}" name="card_id" value="{{ c.card_id }}" data-wishlist="1">{{ _('Add to wishlist') }}</button>
                         {% endif %}
                     </div>

@@ -40,6 +40,7 @@ def _line(deck_id, card_id, count=1, status="unset", finish="Normal", language="
 
 @pytest.fixture()
 def base(app):
+    app.config['ENABLE_ACQUIRE'] = True       # the acquire lists are parked in the app; these tests test them
     with app.app_context():
         for m in MODELS:
             _db.session.query(m).delete()
@@ -392,6 +393,19 @@ def test_the_lists_of_other_players_are_closed(app, base):
 def test_the_search_in_a_deck_offers_the_wishlist(app, base):
     body = _client(app, 1).get("/decks/1/cards/edit?s=1&name=bolt").data.decode()
     assert "Add to wishlist" in body and "/collection/acquire/add" in body
+
+
+def test_parked_acquire_lists_leave_no_wishlist_button_and_no_link(app, base):
+    app.config['ENABLE_ACQUIRE'] = False
+    try:
+        client = _client(app, 1)
+        body = client.get("/decks/1/cards/edit?s=1&name=bolt").data.decode()
+        assert "Add to wishlist" not in body and "/collection/acquire" not in body
+        missing = client.get("/decks/1/missing").data.decode()
+        assert "/collection/acquire" not in missing and "missing/add" not in missing
+        assert client.post("/decks/1/missing/add").status_code == 404
+    finally:
+        app.config['ENABLE_ACQUIRE'] = True
 
 
 def test_every_new_route_needs_login(app, base):

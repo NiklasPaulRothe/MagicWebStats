@@ -48,7 +48,7 @@
 }
 
 /* ── Header ───────────────────────────────────────────────────────────────────────────────────── */
-.collection .cl-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-3); }
+.collection .cl-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-4); }
 .collection .cl-head h1 { margin: 0; color: var(--color-accent); font-size: var(--fs-xl); }
 .collection .cl-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0 0; color: var(--color-muted); font-size: var(--fs-sm); position: relative; }
 .collection .cl-gold { color: var(--color-accent); font-weight: var(--fw-semibold); }
@@ -63,12 +63,6 @@
 .collection .cl-import[open] .collection-import-summary { border-bottom: 1px solid var(--accent-border); color: var(--color-accent); }
 .collection .cl-import .cl-pop { right: 0; width: min(520px, 90vw); }
 .collection .cl-import .collection-import-summary::before { content: none; }
-
-/* ── Section tabs ─────────────────────────────────────────────────────────────────────────────── */
-.collection .cl-tabs { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 0 0 var(--space-4); border-bottom: 1px solid var(--accent-border); font-size: var(--fs-md); }
-.app-main .collection a.cl-tab:link, .app-main .collection a.cl-tab:visited { padding: 6px 0 8px; color: var(--color-muted); text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; }
-.app-main .collection a.cl-tab:hover { color: var(--color-text-strong); font-weight: inherit; }
-.app-main .collection a.cl-tab.is-active { color: var(--color-accent); font-weight: var(--fw-semibold); border-bottom-color: var(--color-accent); }
 
 /* ── Layout: rail and the rest ────────────────────────────────────────────────────────────────── */
 .collection .cl-getform { display: none; }

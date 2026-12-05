@@ -13,7 +13,7 @@
 {% set sort_labels = {'name': _('Name'), 'price': _('Price'), 'set': _('Set (release)'), 'type': _('Type'), 'count': _('Count'), 'added': _('Date added'), 'availability': _('Availability'), 'location': _('Location')} %}
 {% set copy_on = f.get('finish') or f.get('condition') or f.get('language') %}
 {% set card_on = f.get('type') or f.get('set') %}
-{% set where_on = f.get('location') or f.get('tag') %}
+{% set where_on = f.get('tag') %}
 {% set range_on = f.get('price_min') is not none or f.get('price_max') is not none or f.get('count_min') is not none or f.get('count_max') is not none %}
 
 <form method="get" action="{{ url_for('collection.collection') }}" class="collection-filters cl-getform" id="collection-filters"></form>
@@ -121,27 +121,20 @@
             </div>
         </details>
 
+        {% if tag_names %}
         <details class="cl-acc"{% if where_on %} open{% endif %}>
-            <summary>{{ _('Location and tags') }}{% if where_on %}<span class="cl-dot" aria-hidden="true"></span>{% endif %}</summary>
+            <summary>{{ _('Tags') }}{% if where_on %}<span class="cl-dot" aria-hidden="true"></span>{% endif %}</summary>
             <div class="cl-acc-body">
-                <label class="cl-field">{{ _('Location') }}
-                    <select name="location" form="collection-filters" class="cl-input">
-                        <option value="">{{ _('any') }}</option>
-                        <option value="-"{% if f.get('location') == '-' %} selected{% endif %}>{{ _('no location') }}</option>
-                        {% for name in locations if name %}<option value="{{ name }}"{% if f.get('location') == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
-                    </select>
-                </label>
-                {% if tag_names %}
-                <h4>{{ _('Tags') }}
-                    <select name="tag_mode" form="collection-filters" aria-label="{{ _('Tag match') }}" class="cl-mini">
+                <label class="cl-field">{{ _('Tag match') }}
+                    <select name="tag_mode" form="collection-filters" class="cl-input">
                         <option value="any"{% if f.get('tag_mode') != 'all' %} selected{% endif %}>{{ _('any of') }}</option>
                         <option value="all"{% if f.get('tag_mode') == 'all' %} selected{% endif %}>{{ _('all of') }}</option>
                     </select>
-                </h4>
+                </label>
                 <div class="cl-chiprow">{% for name in tag_names %}<label class="cl-pill"><input type="checkbox" name="tag" value="{{ name }}" form="collection-filters"{% if name in f.get('tag', []) %} checked{% endif %}><span>{{ name }}</span></label>{% endfor %}</div>
-                {% endif %}
             </div>
         </details>
+        {% endif %}
 
         <details class="cl-acc"{% if range_on %} open{% endif %}>
             <summary>{{ _('Price and count range') }}{% if range_on %}<span class="cl-dot" aria-hidden="true"></span>{% endif %}</summary>

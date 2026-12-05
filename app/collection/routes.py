@@ -2,7 +2,7 @@ import io
 import logging
 import re
 
-from flask import render_template, redirect, url_for, request, flash, abort, jsonify
+from flask import render_template, redirect, url_for, request, flash, abort, jsonify, current_app
 import sqlalchemy as sa
 from flask_login import login_required, current_user
 
@@ -30,6 +30,27 @@ logger = logging.getLogger(__name__)
 
 # Only accept .csv uploads; keep the limit modest — a collection export is text.
 MAX_CSV_BYTES = 10 * 1024 * 1024  # 10 MB
+
+# Parked pages: built, switched off in config.py until they are wanted again. Endpoint -> config switch.
+_PARKED = {
+    'collection.collection_sets': 'ENABLE_COLLECTION_EXTRAS',
+    'collection.collection_locations': 'ENABLE_COLLECTION_EXTRAS',
+    'collection.collection_location_rename': 'ENABLE_COLLECTION_EXTRAS',
+    'collection.collection_extras': 'ENABLE_COLLECTION_EXTRAS',
+    'collection.acquire_list': 'ENABLE_ACQUIRE',
+    'collection.acquire_add': 'ENABLE_ACQUIRE',
+    'collection.acquire_item_action': 'ENABLE_ACQUIRE',
+    'collection.acquire_selected': 'ENABLE_ACQUIRE',
+    'collection.acquire_export': 'ENABLE_ACQUIRE',
+}
+
+
+@bp.before_request
+def _parked():
+    """A parked page answers 404 (config ENABLE_COLLECTION_EXTRAS / ENABLE_ACQUIRE, both off)."""
+    switch = _PARKED.get(request.endpoint)
+    if switch and not current_app.config.get(switch):
+        abort(404)
 
 
 @bp.route('/collection', methods=['GET'])

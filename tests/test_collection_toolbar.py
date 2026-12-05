@@ -24,8 +24,10 @@ def test_the_page_has_the_rail_the_bar_and_the_chips(app, base):
     assert 'id="cl-rail"' in body and 'id="cl-rail-toggle"' in body and 'id="collection-filters"' in body
     assert 'name="name" form="collection-filters"' in body          # the bar's search belongs to the filter form
     assert 'id="collection-chips"' in body and 'Rarity: mythic' in body and 'Colors: U' in body
-    for tab in ('Set completion', 'Locations', 'Tags', 'Extras', 'Wishlist and acquire lists'):
-        assert tab in body
+    assert 'cl-tabs' not in body                                      # the row of tabs is gone
+    for gone in ('/collection/sets', '/collection/locations', '/collection/extras', '/collection/acquire',
+                 '/collection/tags'):
+        assert gone not in body, gone
     assert 'id="ca-open"' in body
     # The bulk strip belongs to a list with rows (and not to one row per card).
     listed = _client(app, 1).get('/collection?view=table').data.decode()
