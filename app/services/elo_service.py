@@ -36,9 +36,14 @@ This is the model described in ideas/elo.md. Core rules:
   decks it beat / lost to (see ``bootstrap_seed``) rather than the per-game
   update, to avoid the cold-start bias of everyone sitting at 500.
 
-- **Confidence interval.** A snapshot of how settled the score is: widest at the
-  gate (5 games), linear to 0 once settled (~30 games). Stored, not a movement
-  driver, and not displayed yet.
+- **Drift.** The absolute net rating change over a deck's last 10 post-gate
+  games. A deck that is still travelling is not settled: drift raises the
+  per-game step (so it reaches its level faster) and keeps the confidence
+  interval open (see ``drift_of``, ``drift_step``, ``confidence_interval``).
+
+- **Confidence interval.** How settled the score is: widest at the gate (5
+  games), linear to 0 at ~30 games, but never narrower than a share of the
+  current drift. Stored in ``elo_rd``.
 
 The scale is friendly to a future Commander *bracket* estimate, but no bracket
 logic lives here.
@@ -111,6 +116,26 @@ the bootstrap. The confidence interval is at its widest here."""
 
 CI_SETTLED_GAMES: int = 30
 """Games at which the confidence interval reaches 0 (fully settled)."""
+
+# --- Drift (recent net movement) --------------------------------------------
+# A rating that is still travelling is not settled, whatever its game count.
+# Drift is the absolute NET movement over a deck's last DRIFT_WINDOW post-gate
+# games. Net (not total) movement: steady one-way travel means the estimate is
+# off (bad seed, changed deck), while up/down swings that cancel are mostly
+# noise from a 25% base win rate and say little about where the deck sits.
+DRIFT_WINDOW: int = 10
+"""Number of a deck's most recent post-gate games whose rating changes are
+summed to get its drift. Games with no movement count toward the window."""
+
+DRIFT_STEP_GAIN: float = 0.25
+"""Share of the drift added back to the per-game step: ``step = max(settle,
+DRIFT_STEP_GAIN * drift)``, capped at STEP_MAX. A drifting deck keeps a larger
+step so it can reach its level; once it stops moving, the drift decays and the
+step shrinks as usual."""
+
+DRIFT_CI_GAIN: float = 0.5
+"""Share of the drift reported as the confidence interval: ``ci = max(by_games,
+DRIFT_CI_GAIN * drift)``, capped at CI_WIDEST."""
 
 # --- Bootstrap --------------------------------------------------------------
 BOOTSTRAP_OFFSET: float = 200.0
@@ -188,6 +213,24 @@ def _settle_step(games_so_far: int) -> float:
     return STEP_MAX - (STEP_MAX - STEP_MIN) * frac
 
 
+def drift_of(recent_deltas: list[float]) -> float:
+    """Absolute net rating change over the last ``DRIFT_WINDOW`` moves.
+
+    ``recent_deltas`` holds a deck's post-gate rating changes in play order
+    (zero-movement games included). Returns 0.0 for an empty history.
+    """
+    return abs(sum(recent_deltas[-DRIFT_WINDOW:]))
+
+
+def drift_step(games_so_far: int, drift: float) -> float:
+    """Per-game step that also keeps ``drift`` in mind.
+
+    The settling step, raised to ``DRIFT_STEP_GAIN * drift`` while the deck is
+    still travelling, never above ``STEP_MAX``.
+    """
+    return min(STEP_MAX, max(_settle_step(games_so_far), DRIFT_STEP_GAIN * drift))
+
+
 def movement(won: bool, gap: float, step: float) -> float:
     """Rating change for one game, given the result, the power ``gap`` and the
     current ``step`` size.
@@ -228,28 +271,36 @@ class EloResult:
         new_rating: The deck's power-level estimate on the 0-1000 scale.
         games_played: The number of valid games the deck participated in.
         rd: The confidence interval half-width (see ``confidence_interval``);
-            0 once the deck is settled.
+            0 once the deck is settled and no longer drifting.
+        drift: Absolute net rating change over the deck's last
+            ``DRIFT_WINDOW`` post-gate games (see ``drift_of``).
     """
 
     deck_id: int
     new_rating: float
     games_played: int
     rd: float
+    drift: float = 0.0
 
 
-def confidence_interval(games_played: int) -> float:
+def confidence_interval(games_played: int, drift: float = 0.0) -> float:
     """+/- confidence interval for a deck's current rating (snapshot statistic).
 
     Linear ramp from ``CI_WIDEST`` at ``CI_MIN_GAMES`` down to 0 at
-    ``CI_SETTLED_GAMES``; 0 beyond. Does NOT move the rating.
+    ``CI_SETTLED_GAMES``; 0 beyond. A deck whose rating is still drifting stays
+    at least ``DRIFT_CI_GAIN * drift`` wide (capped at ``CI_WIDEST``), so it is
+    not reported as settled while it is still travelling. With ``drift=0`` this
+    is the plain games-based ramp.
     """
     if games_played <= CI_MIN_GAMES:
-        return CI_WIDEST
-    if games_played >= CI_SETTLED_GAMES:
-        return 0.0
-    span = CI_SETTLED_GAMES - CI_MIN_GAMES
-    remaining = CI_SETTLED_GAMES - games_played
-    return CI_WIDEST * remaining / span
+        by_games = CI_WIDEST
+    elif games_played >= CI_SETTLED_GAMES:
+        by_games = 0.0
+    else:
+        span = CI_SETTLED_GAMES - CI_MIN_GAMES
+        remaining = CI_SETTLED_GAMES - games_played
+        by_games = CI_WIDEST * remaining / span
+    return min(CI_WIDEST, max(by_games, DRIFT_CI_GAIN * drift))
 
 
 def _valid_pod(game, participants, deck_owners, known_ids):
@@ -424,6 +475,8 @@ def recalculate_all_elo(
         working: dict[int, float] = {deck.id: RATING_CENTER for deck in decks}
         working_rated: dict[int, bool] = {deck.id: False for deck in decks}
         seen: dict[int, int] = {deck.id: 0 for deck in decks}
+        # Post-gate rating changes per deck in play order (feeds drift).
+        moves: dict[int, list[float]] = {deck.id: [] for deck in decks}
         # (beaten, lost_to) evidence as (value, is_rated) tuples, collected this
         # pass and used to seed at the gate; the raw values are also carried to
         # the next pass for shortened estimates.
@@ -482,7 +535,7 @@ def recalculate_all_elo(
 
                 # Post-gate: move by the surprise rule.
                 rating = working[did]
-                step = _settle_step(g - 1)
+                step = drift_step(g - 1, drift_of(moves[did]))
                 if won:
                     # Build the reference opponent field. Each opponent is kept
                     # with its real rating or shortened estimate; purely-unrated
@@ -520,9 +573,12 @@ def recalculate_all_elo(
                         reference = rating
                     gap = rating - reference
                     delta = movement(False, gap, step)
-                working[did] = _clamp(rating + delta)
+                new_rating = _clamp(rating + delta)
+                moves[did].append(new_rating - rating)
+                working[did] = new_rating
 
         ratings = working
+        final_moves = moves
         is_rated = working_rated
         # Carry this pass's raw evidence values for next pass's estimates.
         pre_evidence = {
@@ -535,7 +591,8 @@ def recalculate_all_elo(
             deck_id=deck_id,
             new_rating=ratings[deck_id],
             games_played=games_played[deck_id],
-            rd=confidence_interval(games_played[deck_id]),
+            rd=confidence_interval(games_played[deck_id], drift_of(final_moves[deck_id])),
+            drift=drift_of(final_moves[deck_id]),
         )
         for deck_id in ratings
     ]

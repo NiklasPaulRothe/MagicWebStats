@@ -130,21 +130,54 @@ def test_ratings_stay_within_bounds(scenario):
 @given(scenario=elo_game_scenario())
 @settings(max_examples=200, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 def test_confidence_interval_ramps_to_zero_when_settled(scenario):
-    """Invariant 2: the reported ``rd`` is the confidence INTERVAL -- a snapshot
-    of how settled the score is, not a movement driver. It ramps linearly from
-    CI_WIDEST at the gate down to exactly 0 at CI_SETTLED_GAMES games, and is 0
-    beyond. It never widens as a deck plays more."""
+    """Invariant 2: the reported ``rd`` is the confidence INTERVAL. By games it
+    ramps linearly from CI_WIDEST at the gate down to exactly 0 at
+    CI_SETTLED_GAMES games; a deck that is still drifting stays at least
+    DRIFT_CI_GAIN * drift wide. It is always within [0, CI_WIDEST]."""
     results = recalculate_all_elo(
         scenario['decks'], scenario['games'], scenario['participants_by_game']
     )
     for r in results:
         # The interval is bounded by [0, CI_WIDEST].
         assert 0.0 <= r.rd <= CI_WIDEST
-        # It matches the deck's games via the shared function (single source).
-        assert math.isclose(r.rd, confidence_interval(r.games_played), rel_tol=1e-9)
-        # A settled deck has a zero-width interval (a single trusted number).
-        if r.games_played >= CI_SETTLED_GAMES:
+        assert r.drift >= 0.0
+        # It matches the deck's games and drift via the shared function.
+        assert math.isclose(
+            r.rd, confidence_interval(r.games_played, r.drift), rel_tol=1e-9
+        )
+        # A settled deck that is not drifting has a zero-width interval.
+        if r.games_played >= CI_SETTLED_GAMES and r.drift == 0.0:
             assert r.rd == 0.0
+
+
+def test_drift_of_is_absolute_net_movement_over_the_window():
+    from app.services.elo_service import DRIFT_WINDOW, drift_of
+
+    assert drift_of([]) == 0.0
+    # Moves that cancel are noise, not drift.
+    assert drift_of([40.0, -40.0, 35.0, -35.0]) == 0.0
+    # One-way travel is drift, whatever its sign.
+    assert math.isclose(drift_of([10.0, 20.0, 30.0]), 60.0)
+    assert math.isclose(drift_of([-10.0, -20.0]), 30.0)
+    # Only the last DRIFT_WINDOW moves count.
+    assert math.isclose(drift_of([100.0] + [1.0] * DRIFT_WINDOW), float(DRIFT_WINDOW))
+
+
+def test_drift_keeps_the_step_and_interval_open():
+    from app.services.elo_service import (
+        DRIFT_CI_GAIN, DRIFT_STEP_GAIN, STEP_MAX, STEP_MIN, drift_step,
+    )
+
+    # No drift: the plain settling schedule (unchanged behaviour).
+    assert drift_step(60, 0.0) == STEP_MIN
+    # Drift raises a settled deck's step, but never above STEP_MAX.
+    assert math.isclose(drift_step(60, 100.0), DRIFT_STEP_GAIN * 100.0)
+    assert drift_step(60, 10_000.0) == STEP_MAX
+    # Drift keeps a settled deck's interval open, capped at CI_WIDEST.
+    assert math.isclose(confidence_interval(40, 100.0), DRIFT_CI_GAIN * 100.0)
+    assert confidence_interval(40, 10_000.0) == CI_WIDEST
+    # Without drift the games-based ramp is untouched.
+    assert confidence_interval(40, 0.0) == 0.0
 
 
 def test_confidence_interval_is_monotone_non_increasing():
