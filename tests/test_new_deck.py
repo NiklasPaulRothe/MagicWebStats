@@ -21,7 +21,7 @@ def _card(id, name, identity=''):
     card = Card(id=id, oracle_id='o-' + id, name=name, type_line='Legendary Creature', layout='normal', set_code='x',
                 set_name='X', rarity='rare')
     card.color_identity = [CardColorIdentity(color=c) for c in identity]
-    card.faces = [CardFace(face_index=0, name=name)]
+    card.faces = [CardFace(face_index=0, name=name, image_uri=f'https://img/{id}.jpg')]
     _db.session.add(card)
 
 
@@ -118,6 +118,7 @@ def test_the_chosen_commander_and_partner_are_cards_on_the_commander_board(app, 
                        partner='Vial Smasher the Fierce')
     _db.session.commit()
     assert _commander_lines(deck.id) == [("Kraum, Ludevic's Opus", 1), ('Vial Smasher the Fierce', 1)]
+    assert deck.image_uri == 'https://img/kraum.jpg'          # the commander's image, not the partner's
     alone = create_deck(_db.session.get(User, 1), name='Alone', commander='Elf Lord')
     _db.session.commit()
     assert _commander_lines(alone.id) == [('Elf Lord', 1)]

@@ -15,7 +15,7 @@ from app import db
 from app.auth import is_admin
 from app.models import (
     DECK_FORMATS, DECK_STATUSES, VISIBILITIES, VISIBILITY_PRIVATE, Card, ColorIdentity, Deck,
-    DeckBoard, DeckComponent, DeckComponentCategory, DeckTag, Participant, TAG_SOURCE_USER,
+    CardFace, DeckBoard, DeckComponent, DeckComponentCategory, DeckTag, Participant, TAG_SOURCE_USER,
     User,
 )
 from app.services.deck_history import record_event
@@ -178,7 +178,13 @@ def create_deck(user, *, name, commander, color_identity=None, partner=None,
                                                           DeckBoard.kind == BOARD_COMMANDER))
     for card_name in (commander, partner):
         if card_name and board is not None:
-            add_card(deck, user, card_name, board=board)
+            line = add_card(deck, user, card_name, board=board)
+            # The deck image is the commander's (the printing the deck uses) from the start.
+            if card_name == commander and deck.image_uri is None and line.card_id:
+                face = db.session.scalar(sa.select(CardFace.image_uri).where(
+                    CardFace.card_id == line.card_id, CardFace.face_index == 0))
+                deck.image_uri = face or db.session.scalar(sa.select(CardFace.image_uri).where(
+                    CardFace.card_id == line.card_id, CardFace.image_uri.is_not(None)).limit(1))
     return deck
 
 
