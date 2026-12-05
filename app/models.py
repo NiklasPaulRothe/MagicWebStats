@@ -650,8 +650,9 @@ class DeckBoard(db.Model):
     """A board of a deck (S5b, migration 008): mainboard, commander zone, ...
 
     ``counts_deck`` decides whether its lines are part of the deck; the lines'
-    ``in_deck`` flag always equals it. Custom boards count toward nothing by
-    default (owner answer C3.1).
+    ``in_deck`` flag always equals it. Custom boards work like the maybeboard and
+    count toward nothing (owner answer C3.1, design pass; migration 025). ``hidden``
+    is no longer used (always false).
     """
 
     __tablename__ = 'deck_boards'
@@ -913,36 +914,11 @@ def _create_default_boards(connection, deck_id) -> None:
         connection.execute(boards.insert(), rows)
 
 
-def _create_template_boards(connection, deck_id, player_id) -> None:
-    """Every board template of the deck's owner becomes a linked custom board (S6e).
-
-    The owner is every user linked to the deck's player. A name that is already a board of the
-    deck, or that appears twice among the templates, is skipped.
-    """
-    if player_id is None:
-        return
-    boards, templates, users = DeckBoard.__table__, BoardTemplate.__table__, User.__table__
-    taken = {name.lower() for (name,) in connection.execute(
-        sa.select(boards.c.name).where(boards.c.deck_id == deck_id))}
-    rows = []
-    for t in connection.execute(
-            sa.select(templates).join(users, users.c.id == templates.c.user_id)
-            .where(users.c.player_id == player_id)
-            .order_by(templates.c.position, templates.c.id)):
-        if t.name.lower() in taken:
-            continue
-        taken.add(t.name.lower())
-        rows.append(dict(deck_id=deck_id, name=t.name, kind=BOARD_CUSTOM, position=10 + t.position,
-                         hidden=t.hidden, counts_deck=t.counts_deck, counts_price=t.counts_price,
-                         template_id=t.id))
-    if rows:
-        connection.execute(boards.insert(), rows)
-
-
 @sa.event.listens_for(Deck, 'after_insert')
 def _deck_default_boards(mapper, connection, target):
+    # Board templates are gone (design pass): a new deck gets the default boards only. The
+    # board_templates table and BoardTemplate stay, so backups of existing templates are not lost.
     _create_default_boards(connection, target.id)
-    _create_template_boards(connection, target.id, target.player_id)
 
 
 def _board_row(connection, board_id):

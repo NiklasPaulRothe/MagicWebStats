@@ -314,8 +314,7 @@ def clone_deck(deck: Deck, user) -> Deck:
             db.session.add(target)
         target.position, target.hidden = board.position, board.hidden
         target.counts_deck, target.counts_price = board.counts_deck, board.counts_price
-        from app.services.board_template_service import unlink_if_different
-        unlink_if_different(target)   # the copy's template board keeps its link only if it still matches
+        target.template_id = None     # board templates are gone (design pass)
         board_map[board.id] = target
     db.session.flush()
 

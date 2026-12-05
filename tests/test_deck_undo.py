@@ -12,7 +12,7 @@ from app.models import (AuditLog, Card, CardFace, ColorIdentity, Deck, DeckBoard
 from app.services import deck_card_service as cards
 from app.services import deck_snapshot_service as snaps
 from app.services import deck_undo_service as undo_svc
-from app.services.deck_board_service import create_board, delete_board, move_lines, update_board
+from app.services.deck_board_service import create_board, delete_board, move_lines, rename_board
 from app.services.deck_edit_service import DeckEditError, update_details
 from app.services.deck_history import deck_revision, record_event
 
@@ -181,34 +181,26 @@ def test_undo_board_create_update_delete(app, base):
     _redo()
     assert _db.session.get(DeckBoard, board_id).name == "Upgrades"
 
-    update_board(deck, _u(1), _db.session.get(DeckBoard, board_id), counts_deck=True, counts_price=True)
+    rename_board(deck, _u(1), _db.session.get(DeckBoard, board_id), "Ideas")
     _db.session.commit()
     _undo()
     reverted = _db.session.get(DeckBoard, board_id)
-    assert (reverted.counts_deck, reverted.counts_price) == (False, False)
+    assert reverted.name == "Upgrades"
 
     line = _add()
     move_lines(deck, _u(1), [line.id], reverted)
-    delete_board(deck, _u(1), reverted, _board("maybe"))
     _db.session.commit()
-    assert _db.session.get(DeckBoard, board_id) is None
-    _undo()                                   # the board is back ...
+    line_id = line.id
+    assert delete_board(deck, _u(1), reverted) == 1           # the card goes with the board
+    _db.session.commit()
+    assert _db.session.get(DeckBoard, board_id) is None and _db.session.get(DeckComponent, line_id) is None
+    _undo()                                   # one undo brings back the board and its card
     assert _db.session.get(DeckBoard, board_id) is not None
-    _undo()                                   # ... and then the card goes back onto it
-    assert _db.session.get(DeckComponent, line.id).board_id == board_id
-
-
-def test_undo_board_counts_deck_follows_in_deck(app, base):
-    deck = _deck()
-    board = create_board(deck, _u(1), "Tech")
-    line = _add()
-    move_lines(deck, _u(1), [line.id], board)
-    update_board(deck, _u(1), board, counts_deck=True)
-    _db.session.commit()
-    assert _db.session.get(DeckComponent, line.id).in_deck is True
+    assert _db.session.get(DeckComponent, line_id).board_id == board_id
+    _redo()                                   # and a redo deletes both again
+    assert _db.session.get(DeckBoard, board_id) is None and _db.session.get(DeckComponent, line_id) is None
     _undo()
-    _db.session.expire_all()
-    assert _db.session.get(DeckComponent, line.id).in_deck is False
+    assert _db.session.get(DeckComponent, line_id).board_id == board_id
 
 
 def test_undo_deck_details_including_the_note(app, base):
@@ -411,7 +403,7 @@ def test_snapshot_restore_recreates_a_custom_board_and_drops_a_new_empty_one(app
     line = _add()
     move_lines(deck, _u(1), [line.id], board)
     snap = snaps.create_snapshot(deck, _u(1), "With upgrades")
-    delete_board(deck, _u(1), board, _board("main"))
+    delete_board(deck, _u(1), board)                          # the card goes with the board
     extra = create_board(deck, _u(1), "Temp")
     _db.session.commit()
     snaps.restore_snapshot(deck, _u(1), snap.id)

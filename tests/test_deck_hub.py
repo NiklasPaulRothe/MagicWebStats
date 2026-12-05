@@ -9,7 +9,7 @@ from app.services import deck_hub_service as svc
 MODELS = (AuditLog, DeckEvent, DeckComponent, DeckBoard, Deck, DeckFolder, User, Player, ColorIdentity)
 
 PAGES = ('/decks/overview/{id}', '/decks/{id}', '/decks/{id}/versions',
-         '/decks/{id}/history', '/decks/{id}/edit', '/decks/{id}/cards/edit', '/decks/{id}/boards')
+         '/decks/{id}/history', '/decks/{id}/edit', '/decks/{id}/cards/edit')
 
 
 @pytest.fixture()

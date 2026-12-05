@@ -143,6 +143,9 @@ def test_the_sideboard_and_the_maybeboard_keep_their_own_sort_and_filter():
                  'filter': {'name': 'bolt', 'colors': ['R']}},
         'maybe': {'sort': [{'key': 'name', 'dir': 'asc'}], 'filter': {'colors': ['G']}}}
     assert clean_settings({'boards': 'nonsense'})['boards'] == {}
+    # A custom board keeps its own settings under its id; other keys are dropped.
+    custom = clean_settings({'boards': {'42': {'filter': {'name': 'x'}}, 'evil': {}, 'x1': {}}})['boards']
+    assert custom == {'42': {'sort': [{'key': 'name', 'dir': 'asc'}], 'filter': {'name': 'x'}}}
     assert clean_settings(s) == s
 
 
@@ -153,4 +156,4 @@ def test_the_overview_has_the_board_controls_and_the_strip_kind(app):
     html = open(os.path.join(root, 'templates', 'decks', 'overview.html'), encoding='utf-8').read()
     assert 'id="dv-strip-tools-tpl"' in html and 'data-strip-filter="name"' in html and 'dv-strip-sort' in html
     js = open(os.path.join(root, 'static', 'js', 'deck_view.js'), encoding='utf-8').read()
-    assert "boardView(s.kind || 'side')" in js and 'passes(e, v.filter)' in js and 'sorter(v.sort)' in js
+    assert "boardView(stripKey(s))" in js and 'passes(e, v.filter)' in js and 'sorter(v.sort)' in js

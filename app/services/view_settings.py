@@ -41,10 +41,12 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     'tokens_open': False,
     'filter': {},
     'layout': [],
-    # Sideboard and maybeboard have their own sort and filter (design pass): {'side': {'sort', 'filter'}, ...}.
+    # Sideboard, maybeboard and custom boards have their own sort and filter (design pass):
+    # {'side': {'sort', 'filter'}, 'maybe': {...}, '<board id>': {...}}.
     'boards': {},
 }
 BOARD_SETTING_KINDS = ('side', 'maybe')
+BOARD_SETTING_MAX = 30          # custom boards with their own sort and filter (a deck has at most 30 boards)
 
 
 def _clean_layout(value) -> list[list[str]]:
@@ -152,14 +154,18 @@ def clean_settings(raw: Any) -> dict:
 
 
 def _clean_boards(value) -> dict:
-    """The own sort and filter of the sideboard and the maybeboard; other kinds and keys are dropped."""
+    """The own sort and filter of each list above the stacks: ``side`` and ``maybe`` by kind, a custom board by
+    its id (digits). Other keys are dropped; at most BOARD_SETTING_MAX custom boards are kept."""
     out: dict[str, dict] = {}
     if not isinstance(value, dict):
         return out
-    for kind in BOARD_SETTING_KINDS:
-        item = value.get(kind)
+    keys = [k for k in BOARD_SETTING_KINDS if k in value]
+    keys += sorted((k for k in value if isinstance(k, str) and k.isdigit() and len(k) <= 12),
+                   key=int)[:BOARD_SETTING_MAX]
+    for key in keys:
+        item = value.get(key)
         if isinstance(item, dict):
-            out[kind] = {'sort': _clean_sort(item.get('sort')), 'filter': _clean_filter(item.get('filter'))}
+            out[key] = {'sort': _clean_sort(item.get('sort')), 'filter': _clean_filter(item.get('filter'))}
     return out
 
 

@@ -242,7 +242,8 @@ def deck_price_total(deck_id: int) -> dict:
             missing += 1
         else:
             total += each * (comp.count or 1)
-    boards = [b.name for b in db.session.scalars(
+    from app.services.deck_board_service import board_label
+    boards = [board_label(b) for b in db.session.scalars(
         sa.select(DeckBoard).where(DeckBoard.deck_id == deck_id, DeckBoard.counts_price.is_(True))
         .order_by(DeckBoard.position, DeckBoard.id))]
     return {'total': round(total, 2), 'missing': missing, 'boards': boards}

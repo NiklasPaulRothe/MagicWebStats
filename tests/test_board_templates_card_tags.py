@@ -1,4 +1,4 @@
-"""Spec S6e: account-wide board templates and tags per card line (global or one deck)."""
+"""Spec S6e: tags per card line (global or one deck). Board templates were removed in the design pass."""
 import pytest
 import sqlalchemy as sa
 from flask_login import FlaskLoginClient
@@ -7,12 +7,10 @@ from app import db as _db
 from app.models import (AuditLog, BoardTemplate, Card, CardTag, ColorIdentity, Deck, DeckBoard, DeckComponent,
                         DeckComponentCategory, DeckComponentTag, DeckEvent, DeckSnapshot, DeckSnapshotBoard,
                         DeckSnapshotLine, DeckTag, Player, User)
-from app.services import board_template_service as tpl
 from app.services import card_tag_service as tags
 from app.services import deck_card_service as cards
 from app.services import deck_snapshot_service as snaps
 from app.services import deck_undo_service as undo_svc
-from app.services.deck_board_service import update_board
 from app.services.deck_edit_service import DeckEditError, clone_deck, create_deck
 from app.services.deck_view_service import build_deck_entries
 
@@ -70,145 +68,22 @@ def _board(deck_id, name):
     return _db.session.scalar(sa.select(DeckBoard).where(DeckBoard.deck_id == deck_id, DeckBoard.name == name))
 
 
-# --- board templates (Requirement 1) ----------------------------------------------------------
+# --- board templates are gone (design pass) ----------------------------------------------------
 
-def test_template_goes_into_every_deck_including_archived(app, base):
-    template, result = tpl.create_template(_u(1), " Upgrades ", counts_price=True)
-    _db.session.commit()
-    assert template.name == "Upgrades" and result["added"] == 2
-    for deck_id in (1, 2):
-        board = _board(deck_id, "Upgrades")
-        assert (board.kind, board.template_id, board.counts_price, board.counts_deck) \
-            == ("custom", template.id, True, False)
-    assert _board(3, "Upgrades") is None                       # Bob's deck is not touched
-
-
-def test_existing_board_is_linked_only_when_it_matches(app, base):
-    _db.session.add_all([DeckBoard(deck_id=1, name="upgrades", kind="custom", position=9),
-                         DeckBoard(deck_id=2, name="Upgrades", kind="custom", position=9, counts_price=True)])
-    _db.session.commit()
-    template, result = tpl.create_template(_u(1), "Upgrades")
-    _db.session.commit()
-    assert result == {"added": 0, "linked": 1, "kept": 1, "full": 0}
-    assert _board(1, "Upgrades").template_id == template.id      # same values: linked, name aligned
-    assert _board(2, "Upgrades").template_id is None             # different values: stays deck-specific
-
-
-@pytest.mark.parametrize("name", ["", "  ", "x" * 101, "Sideboard", "mainboard"])
-def test_template_names(app, base, name):
-    with pytest.raises(DeckEditError):
-        tpl.create_template(_u(1), name)
-
-
-def test_template_name_unique_and_limit(app, base, monkeypatch):
-    tpl.create_template(_u(1), "A")
-    with pytest.raises(DeckEditError):
-        tpl.create_template(_u(1), "a")
-    monkeypatch.setattr(tpl, "MAX_TEMPLATES", 1)
-    with pytest.raises(DeckEditError):
-        tpl.create_template(_u(1), "B")
-
-
-def test_new_and_cloned_decks_get_the_templates(app, base):
-    template, _r = tpl.create_template(_u(1), "Upgrades", counts_price=True)
+def test_a_template_no_longer_goes_into_new_decks(app, base):
+    _db.session.add(BoardTemplate(user_id=1, name="Upgrades", position=0, counts_price=True))
     _db.session.commit()
     deck = create_deck(_u(1), name="Fresh", commander="Forest", color_identity="G")
     _db.session.commit()
-    assert _board(deck.id, "Upgrades").template_id == template.id
-    copy = clone_deck(_deck(1), _u(1))
-    _db.session.commit()
-    assert _board(copy.id, "Upgrades").template_id == template.id
-    bobs = Deck(name="Bob new", commander="B", player_id=2, active=True, color_identity="G")
-    _db.session.add(bobs)
-    _db.session.commit()
-    assert _board(bobs.id, "Upgrades") is None
+    assert _board(deck.id, "Upgrades") is None
+    assert {b.kind for b in _db.session.scalars(sa.select(DeckBoard).where(DeckBoard.deck_id == deck.id))} \
+        == {"main", "commander", "companion", "side", "maybe"}
 
 
-def test_template_change_updates_linked_boards_and_in_deck(app, base):
-    template, _r = tpl.create_template(_u(1), "Tech")
-    line = DeckComponent(deck_id=1, name="Forest", count=1, card_id="f1", board_id=_board(1, "Tech").id)
-    _db.session.add(line)
-    _db.session.commit()
-    assert line.in_deck is False
-    result = tpl.update_template(_u(1), template.id, name="Tech cards", counts_deck=True)
-    _db.session.commit()
-    _db.session.expire_all()
-    assert result["boards"] == 2
-    assert _board(1, "Tech cards").counts_deck is True and _db.session.get(DeckComponent, line.id).in_deck is True
-
-
-def test_changing_a_template_board_inside_a_deck_makes_it_deck_specific(app, base):
-    template, _r = tpl.create_template(_u(1), "Tech")
-    _db.session.commit()
-    board = _board(1, "Tech")
-    changed = update_board(_deck(1), _u(1), board, counts_price=True)
-    _db.session.commit()
-    assert board.template_id is None and changed["template_id"] == [template.id, None]
-    tpl.update_template(_u(1), template.id, hidden=True)
-    _db.session.commit()
-    assert board.hidden is False and _board(2, "Tech").hidden is True     # only linked boards follow
-    undo_svc.undo(_deck(1), _u(1))                                        # undo the in-deck change
-    _db.session.commit()
-    assert board.counts_price is False
-    assert board.template_id is None          # the template moved on (hidden now), so no link again
-
-
-def test_rename_clash_unlinks_instead_of_renaming_over_a_board(app, base):
-    template, _r = tpl.create_template(_u(1), "Tech")
-    _db.session.add(DeckBoard(deck_id=1, name="Spicy", kind="custom", position=20))
-    _db.session.commit()
-    result = tpl.update_template(_u(1), template.id, name="Spicy")
-    _db.session.commit()
-    assert result == {"boards": 1, "unlinked": 1}
-    assert _board(1, "Tech").template_id is None and _board(2, "Spicy").template_id == template.id
-
-
-def test_delete_template_keeps_boards_with_cards(app, base):
-    template, _r = tpl.create_template(_u(1), "Tech")
-    _db.session.add(DeckComponent(deck_id=1, name="Forest", count=1, card_id="f1", board_id=_board(1, "Tech").id))
-    _db.session.commit()
-    result = tpl.delete_template(_u(1), template.id, remove_empty_boards=True)
-    _db.session.commit()
-    assert result == {"kept": 1, "removed": 1}
-    assert _board(1, "Tech").template_id is None and _board(2, "Tech") is None
-    assert _db.session.get(BoardTemplate, template.id) is None
-
-
-def test_templates_belong_to_their_user(app, base):
-    template, _r = tpl.create_template(_u(1), "Tech")
-    with pytest.raises(DeckEditError):
-        tpl.update_template(_u(2), template.id, hidden=True)
-    with pytest.raises(DeckEditError):
-        tpl.delete_template(_u(2), template.id)
-
-
-def test_template_routes(app, base):
+def test_the_template_pages_are_gone(app, base):
     client = _client(app, 1)
-    assert client.get("/decks/board-templates").status_code == 200
-    assert client.post("/decks/board-templates", data={"name": "Upgrades", "counts_price": "on"}).status_code == 302
-    template = _db.session.scalar(sa.select(BoardTemplate))
-    assert template.counts_price is True and _board(1, "Upgrades") is not None
-    client.post(f"/decks/board-templates/{template.id}/update", data={"name": "Upgrades"})
-    _db.session.expire_all()
-    assert _db.session.get(BoardTemplate, template.id).counts_price is False      # unticked = off
-    client.post(f"/decks/board-templates/{template.id}/delete", data={"remove_empty": "on"})
-    assert _db.session.scalar(sa.select(sa.func.count()).select_from(BoardTemplate)) == 0
-    assert _board(1, "Upgrades") is None
-
-
-@pytest.mark.parametrize("method,path", [("get", "/decks/board-templates"), ("post", "/decks/board-templates"),
-                                         ("post", "/decks/board-templates/1/update"),
-                                         ("post", "/decks/board-templates/1/delete")])
-def test_template_routes_need_login(app, base, method, path):
-    r = getattr(app.test_client(), method)(path)
-    assert r.status_code in (301, 302, 401) and "login" in (r.headers.get("Location") or "login")
-
-
-def test_another_users_template_route_changes_nothing(app, base):
-    template, _r = tpl.create_template(_u(1), "Tech")
-    _db.session.commit()
-    _client(app, 2).post(f"/decks/board-templates/{template.id}/delete", data={})
-    assert _db.session.get(BoardTemplate, template.id) is not None
+    assert client.get("/decks/board-templates").status_code == 404
+    assert "Board templates" not in client.get("/decks/").get_data(as_text=True)
 
 
 # --- card tags (Requirement 2) -----------------------------------------------------------------

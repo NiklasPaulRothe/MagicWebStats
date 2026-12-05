@@ -269,9 +269,11 @@ def bracket(deck: list[AnalysisLine], fmt: str, cedh: bool) -> Optional[dict]:
 
 def prices(lines: list[AnalysisLine]) -> dict:
     """Price per board, the total of the boards that count toward price and the most expensive cards."""
+    from app.services.deck_board_service import board_label
     boards: dict[int, dict] = {}
     for ln in lines:
-        b = boards.setdefault(ln.board_id, {'name': ln.board_name, 'position': ln.board_position,
+        b = boards.setdefault(ln.board_id, {'name': board_label({'kind': ln.board_kind, 'name': ln.board_name}),
+                                            'position': ln.board_position,
                                             'counts_price': ln.counts_price, 'cards': 0, 'price': 0.0,
                                             'missing': 0, 'id': ln.board_id})
         b['cards'] += ln.count

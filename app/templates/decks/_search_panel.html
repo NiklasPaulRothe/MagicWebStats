@@ -254,7 +254,7 @@
                     <summary class="sp-plus sp-caret" aria-label="{{ _('More') }}">&#9662;</summary>
                     <div class="sp-menu sp-menu-right">
                         {% for b in search_boards %}
-                        <button type="submit" class="sp-menu-item" name="board_id" value="{{ b.id }}">{{ _('Add to %(board)s', board=b.name) }}</button>
+                        <button type="submit" class="sp-menu-item" name="board_id" value="{{ b.id }}">{{ _('Add to %(board)s', board=board_label(b)) }}</button>
                         {% endfor %}
                         {% if search.has_player and config.get('ENABLE_ACQUIRE') %}
                         <button type="submit" class="sp-menu-item" formaction="{{ url_for('collection.acquire_add') }}" name="card_id" value="{{ c.card_id }}" data-wishlist="1">{{ _('Add to wishlist') }}</button>

@@ -1,4 +1,4 @@
-"""Boards of a deck (S6b): create, rename, hide, switches, delete, move cards.
+"""Boards of a deck (S6b, design pass): create and rename custom boards, delete them with their cards, move cards.
 
 Nothing here commits; the caller owns the transaction. Every change writes a
 deck event. Only the owner may change boards (``can_edit``).
@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 
 from app import db
-from app.models import BOARD_COMMANDER, BOARD_CUSTOM, DeckBoard, DeckComponent
+from app.models import BOARD_COMMANDER, BOARD_CUSTOM, BOARD_MAIN, DeckBoard, DeckComponent
 from app.services.deck_edit_service import DeckEditError, can_edit, commander_guarded
 from app.services.deck_history import record_event
 
@@ -92,52 +92,37 @@ def create_board(deck, user, name) -> DeckBoard:
     return board
 
 
-def update_board(deck, user, board, *, name=None, hidden=None, counts_deck=None,
-                 counts_price=None) -> dict:
-    """Change a board. A None argument leaves the field alone.
+def board_label(board) -> str:
+    """The name shown for a board: the main board is "Deck" (design pass), every other board its own name.
 
-    Rules (owner answer Q1): default boards keep their name and their "counts toward
-    deck" value, because that is part of what the deck is; every board can be hidden and
-    can change "counts toward price". Custom boards can change everything.
-    Returns ``{field: [before, after]}`` and records one event. Does not commit.
+    Takes a DeckBoard or a dict with ``kind`` and ``name``. The stored name stays "Mainboard", because
+    exports and backups use it.
+    """
+    from app.i18n import _
+    kind = board.get('kind') if isinstance(board, dict) else getattr(board, 'kind', None)
+    name = board.get('name') if isinstance(board, dict) else getattr(board, 'name', '')
+    return _('Deck') if kind == BOARD_MAIN else (name or '')
+
+
+def rename_board(deck, user, board, name) -> dict:
+    """Rename a custom board. Returns ``{'name': [before, after]}`` (empty when unchanged). Does not commit.
+
+    Custom boards work like the maybeboard: they never count toward the deck or the price, so the name is
+    the only thing to change. Default boards keep their names.
     """
     from app.i18n import _
     _check_owner(deck, user)
     board = get_board(deck, board.id)
-    is_custom = board.kind == BOARD_CUSTOM
-    new = {}
-    if name is not None and name.strip() != board.name:
-        if not is_custom:
-            raise DeckEditError(_('A default board cannot be renamed.'))
-        new['name'] = _clean_board_name(deck, name, ignore_board_id=board.id)
-    if hidden is not None:
-        new['hidden'] = bool(hidden)
-    if counts_deck is not None and bool(counts_deck) != board.counts_deck:
-        if not is_custom:
-            raise DeckEditError(_('Whether a default board counts toward the deck cannot be changed.'))
-        new['counts_deck'] = bool(counts_deck)
-    if counts_price is not None:
-        new['counts_price'] = bool(counts_price)
-
-    changed = {}
-    for field, value in new.items():
-        before = getattr(board, field)
-        if before != value:
-            changed[field] = [before, value]
-            setattr(board, field, value)
-    if changed and board.template_id is not None:
-        # A change inside one deck turns a template board into a deck-specific board (S6e). The
-        # old link is part of the change, so an undo links the board again.
-        changed['template_id'] = [board.template_id, None]
-        board.template_id = None
-    if 'counts_deck' in changed:
-        # The lines' in_deck flag always equals their board's counts_deck.
-        db.session.execute(
-            sa.update(DeckComponent).where(DeckComponent.board_id == board.id)
-            .values(in_deck=board.counts_deck))
-    if changed:
-        record_event(deck.id, 'board_update', {'board': changed.get('name', [board.name])[0],
-                                               'board_id': board.id, 'changes': changed})
+    if board.kind != BOARD_CUSTOM:
+        raise DeckEditError(_('A default board cannot be renamed.'))
+    new = _clean_board_name(deck, name, ignore_board_id=board.id)
+    if new == board.name:
+        return {}
+    changed = {'name': [board.name, new]}
+    board.name = new
+    db.session.flush()
+    record_event(deck.id, 'board_update', {'board': changed['name'][0], 'board_id': board.id,
+                                           'changes': changed})
     return changed
 
 
@@ -189,32 +174,35 @@ def move_lines(deck, user, line_ids, target) -> int:
     return len(lines)
 
 
-def delete_board(deck, user, board, target) -> int:
-    """Delete a custom board; its cards move to ``target`` first. Returns lines moved.
+def delete_board(deck, user, board) -> int:
+    """Delete a custom board together with its cards (owner decision, design pass). Returns the lines deleted.
 
-    A board is never deleted together with its cards. Default boards cannot be deleted
-    (they can be hidden). Does not commit.
+    Default boards cannot be deleted. One event holds the board and its lines, so one undo brings both back.
+    A board with cards cannot be deleted while the deck is linked (its cards are locked then). Does not commit.
     """
     from app.i18n import _
+    from app.models import DeckComponentTag
+    from app.services.deck_card_service import _states, check_cards_editable
     _check_owner(deck, user)
     board = get_board(deck, board.id)
     if board.kind != BOARD_CUSTOM:
-        raise DeckEditError(_('A default board cannot be deleted. Hide it instead.'))
-    target = get_board(deck, target.id) if target is not None else None
-    if target is not None and target.id == board.id:
-        raise DeckEditError(_('Choose another board for the cards.'))
-    line_ids = list(db.session.scalars(
-        sa.select(DeckComponent.id).where(DeckComponent.board_id == board.id)))
-    if line_ids and target is None:
-        raise DeckEditError(_('This board has cards. Choose a board to move them to.'))
-    moved = 0
-    if line_ids:
-        for start in range(0, len(line_ids), MAX_MOVE_LINES):   # the per-request limit applies per chunk
-            moved += move_lines(deck, user, line_ids[start:start + MAX_MOVE_LINES], target)
+        raise DeckEditError(_('A default board cannot be deleted.'))
+    lines = list(db.session.scalars(
+        sa.select(DeckComponent).where(DeckComponent.board_id == board.id).order_by(DeckComponent.id)))
+    if lines:
+        check_cards_editable(deck, user)
+    states = _states(lines)
+    names = [line.name for line in lines]
+    if lines:
+        db.session.execute(sa.delete(DeckComponentTag).where(
+            DeckComponentTag.deck_component_id.in_([line.id for line in lines])))
+        for line in lines:
+            db.session.delete(line)
+        db.session.flush()
     name = board.name
-    state = board_state(board)   # an undo recreates the (empty) board with the same id
+    state = board_state(board)   # an undo recreates the board with the same id, then its lines
     db.session.delete(board)
     db.session.flush()
-    record_event(deck.id, 'board_delete', {'board': name, 'moved': moved, 'board_state': state,
-                                           'to': target.name if target else None})
-    return moved
+    record_event(deck.id, 'board_delete', {'board': name, 'deleted': len(lines), 'board_state': state,
+                                           'lines': states, 'cards': names[:EVENT_NAME_LIMIT]})
+    return len(lines)

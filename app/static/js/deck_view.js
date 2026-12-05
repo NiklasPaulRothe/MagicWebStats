@@ -624,13 +624,38 @@
     try {
         (JSON.parse(localStorage.getItem(STRIP_KEY) || '[]') || []).forEach(function (id) { openStrips[id] = true; });
     } catch (err) { /* storage blocked or damaged: start closed */ }
+    // A board that was just created (?open=<id>) opens at once.
+    var justMade = new URLSearchParams(location.search).get('open');
+    if (justMade && strips.some(function (s) { return String(s.id) === justMade; })) {
+        openStrips[justMade] = true;
+        try { localStorage.setItem(STRIP_KEY, JSON.stringify(Object.keys(openStrips).filter(function (k) { return openStrips[k]; }))); }
+        catch (err) { /* ignore */ }
+    }
+
+    // The settings key of a list: sideboard and maybeboard by kind, a custom board by its id.
+    function stripKey(s) { return s.kind === 'custom' ? String(s.id) : (s.kind || 'side'); }
+
+    // Rename and delete for a custom board (owner only; the server sends the addresses).
+    function stripManage(s) {
+        var tpl = document.getElementById('dv-strip-custom-tpl');
+        if (!s.rename_url || !tpl || !tpl.content) { return null; }
+        var node = tpl.content.firstElementChild.cloneNode(true);
+        var rename = node.querySelector('.dv-strip-rename'), del = node.querySelector('.dv-strip-delete');
+        rename.action = s.rename_url;
+        rename.querySelector('input[name="name"]').value = s.name;
+        del.action = s.delete_url;
+        del.addEventListener('submit', function (ev) {
+            if (!window.confirm(del.getAttribute('data-confirm'))) { ev.preventDefault(); }
+        });
+        return node;
+    }
 
     function saveStrips() {
         try { localStorage.setItem(STRIP_KEY, JSON.stringify(Object.keys(openStrips).filter(function (k) { return openStrips[k]; }))); }
         catch (err) { /* ignore */ }
     }
 
-    // The own sort and filter of a sideboard or maybeboard list, kept in settings.boards[kind] (saved with the view).
+    // The own sort and filter of a list, kept in settings.boards[key] (saved with the view; see stripKey).
     function boardView(kind) {
         if (!settings.boards || typeof settings.boards !== 'object') { settings.boards = {}; }
         var v = settings.boards[kind];
@@ -647,7 +672,7 @@
         var tpl = document.getElementById('dv-strip-tools-tpl');
         if (!tpl || !tpl.content) { return null; }
         var tools = tpl.content.firstElementChild.cloneNode(true);
-        var kind = s.kind || 'side';
+        var kind = stripKey(s);
         var search = tools.querySelector('[data-strip-filter="name"]');
         var sort = tools.querySelector('.dv-strip-sort');
         var dir = tools.querySelector('.dv-strip-dir');
@@ -709,6 +734,8 @@
         head.appendChild(count);
         var tools = stripTools(s);
         if (tools) { head.appendChild(tools); }
+        var manage = stripManage(s);
+        if (manage) { head.appendChild(manage); }
         var close = el('button', 'dv-btn dv-board-strip-close', '\u00d7');
         close.type = 'button';
         close.setAttribute('data-strip-close', s.id);
@@ -730,7 +757,7 @@
             if (!openStrips[s.id]) { return; }
             shown[s.id] = true;
             var node = stripNode(s);
-            var v = boardView(s.kind || 'side');
+            var v = boardView(stripKey(s));
             var visible = s.entries.filter(function (e) { return passes(e, v.filter); }).sort(sorter(v.sort));
             var total = visible.reduce(function (n, e) { return n + e.count; }, 0);
             node.title.textContent = s.name;
@@ -795,7 +822,7 @@
         else { node = renderStacks(groups); }
         board.replaceChildren(node);
         var none = document.getElementById('dv-no-match');
-        if (none) { none.hidden = visible.length > 0; }
+        if (none) { none.hidden = visible.length > 0 || !entries.length; }   // an empty deck is no filter miss
         var note = document.getElementById('dv-highlight-note');
         if (note) {
             note.hidden = !highlight;

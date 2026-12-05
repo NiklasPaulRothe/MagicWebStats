@@ -123,22 +123,37 @@ def _h_lines(deck, payload):
 
 
 def _h_board_absent(deck, payload):
-    """Remove a board that the reverted change had created (it must be empty by now)."""
+    """Remove a board that the reverted change had created.
+
+    ``with_lines`` (the redo of a board deletion): its cards go with it, and the reverse brings both back.
+    Otherwise the board must be empty by now.
+    """
     from app.i18n import _
     board = db.session.get(DeckBoard, payload['board_id'])
     if board is None or board.deck_id != deck.id:
         raise DeckEditError(_('This change can no longer be undone.'))
-    if db.session.scalar(sa.select(sa.func.count()).select_from(DeckComponent)
-                         .where(DeckComponent.board_id == board.id)):
+    lines = list(db.session.scalars(
+        sa.select(DeckComponent).where(DeckComponent.board_id == board.id).order_by(DeckComponent.id)))
+    if lines and not payload.get('with_lines'):
         raise DeckEditError(_('The board has cards again. Undo the newer changes first.'))
+    states = _states(lines)
+    if lines:
+        db.session.execute(sa.delete(DeckComponentTag).where(
+            DeckComponentTag.deck_component_id.in_([line.id for line in lines])))
+        for line in lines:
+            db.session.delete(line)
+        db.session.flush()
     state = board_state(board)
     db.session.delete(board)
     db.session.flush()
-    return 'board_present', {'board': state}
+    reverse = {'board': state}
+    if payload.get('with_lines'):
+        reverse['lines'] = states
+    return 'board_present', reverse
 
 
 def _h_board_present(deck, payload):
-    """Recreate a board with its old id and values."""
+    """Recreate a board with its old id and values, and its cards when the payload has them."""
     from app.i18n import _
     st = payload['board']
     if db.session.get(DeckBoard, st['board_id']) is not None:
@@ -152,7 +167,13 @@ def _h_board_present(deck, payload):
                       counts_price=st['counts_price'])
     db.session.add(board)
     db.session.flush()
-    return 'board_absent', {'board_id': board.id}
+    if 'lines' not in payload:
+        return 'board_absent', {'board_id': board.id}
+    by_id, by_name = _boards_lookup(deck)
+    for line_st in payload['lines']:
+        _apply_line_state(deck, line_st, by_id, by_name)
+    db.session.flush()
+    return 'board_absent', {'board_id': board.id, 'with_lines': True}
 
 
 def _h_board_fields(deck, payload):
@@ -169,16 +190,12 @@ def _h_board_fields(deck, payload):
         if clash is not None:
             raise DeckEditError(_('This deck already has a board with this name.'))
     for field, value in values.items():
-        if field == 'template_id' and value is not None:
-            from app.models import BoardTemplate
-            if db.session.get(BoardTemplate, value) is None:
-                value = None                   # the template was deleted meanwhile
+        if field == 'template_id':
+            value = None                       # board templates are gone (design pass): no link comes back
         setattr(board, field, value)
     if 'counts_deck' in values:
         db.session.execute(sa.update(DeckComponent).where(DeckComponent.board_id == board.id)
                            .values(in_deck=board.counts_deck))
-    from app.services.board_template_service import unlink_if_different
-    unlink_if_different(board)                 # a linked board always equals its template
     db.session.flush()
     return 'board_fields', {'board_id': board.id, 'values': current}
 
@@ -206,8 +223,7 @@ def _h_deck_state(deck, payload):
             db.session.add(board)
         board.position, board.hidden = st['position'], st['hidden']
         board.counts_deck, board.counts_price = st['counts_deck'], st['counts_price']
-        from app.services.board_template_service import unlink_if_different
-        unlink_if_different(board)
+        board.template_id = None
     db.session.flush()
     by_id, by_name = _boards_lookup(deck)
 
@@ -281,7 +297,11 @@ def _event_action(event: DeckEvent) -> tuple[str, dict]:
         return 'board_fields', {'board_id': data['board_id'],
                                 'values': {f: v[0] for f, v in data['changes'].items()}}
     if kind == 'board_delete':
-        return 'board_present', {'board': data['board_state']}
+        # Deletions since the design pass carry the board's lines; older ones moved the cards away first.
+        payload = {'board': data['board_state']}
+        if 'lines' in data:
+            payload['lines'] = data['lines']
+        return 'board_present', payload
     if kind == 'details':
         return 'deck_fields', {'values': {f: v[0] for f, v in data.items() if f in DECK_FIELDS}}
     if kind == 'cover_image':

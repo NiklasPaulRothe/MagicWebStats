@@ -138,7 +138,8 @@ def preview(package_id):
     if deck is None or not can_edit(deck, current_user):
         return jsonify({'ok': False, 'message': _('Not allowed.')}), 403
     from app.services.deck_card_service import is_linked
-    boards = [{'id': b.id, 'name': b.name, 'kind': b.kind} for b in deck_boards(deck.id, include_hidden=False)
+    from app.services.deck_board_service import board_label
+    boards = [{'id': b.id, 'name': board_label(b), 'kind': b.kind} for b in deck_boards(deck.id)
               if b.kind != 'commander']
     return jsonify({'ok': True, 'linked': is_linked(deck), 'boards': boards, **add_preview(package, deck, current_user)})
 

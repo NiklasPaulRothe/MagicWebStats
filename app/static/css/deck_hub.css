@@ -646,3 +646,34 @@
 .dv-step-inline .dv-step-btn:focus-visible { opacity: 1; }
 @media (hover: none) { .dv-step-inline .dv-step-btn { opacity: 1; } }
 .dv-list-item .dv-step-inline { flex: none; }
+
+/* The + next to the maybeboard: a small popup with the name of a new board (design pass). */
+.dv-new-board { position: relative; display: inline-block; }
+.dv-new-board > summary { list-style: none; cursor: pointer; font-weight: 700; min-width: 2rem; text-align: center; }
+.dv-new-board > summary::-webkit-details-marker { display: none; }
+.dv-new-board[open] > summary { border-color: var(--color-accent); color: var(--color-accent); }
+.dv-new-board-form {
+    position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: 18rem;
+    display: flex; flex-wrap: wrap; gap: 6px; padding: var(--space-2);
+    background: var(--color-surface, #1e1e24); border: 1px solid var(--color-border, #3a3a44); border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+}
+.dv-new-board-form .dv-input { flex: 1 1 10rem; height: 28px; }
+.dv-new-board-form .dv-muted { flex-basis: 100%; margin: 0; font-size: var(--fs-xs); }
+
+/* Rename and delete in a custom board's list. */
+.dv-strip-manage { position: relative; }
+.dv-strip-manage > summary { list-style: none; cursor: pointer; padding: 0 var(--space-2); line-height: 1.4; }
+.dv-strip-manage > summary::-webkit-details-marker { display: none; }
+.dv-strip-manage-menu {
+    position: absolute; z-index: 30; top: calc(100% + 4px); right: 0; width: 17rem;
+    display: grid; gap: var(--space-2); padding: var(--space-2);
+    background: var(--color-surface, #1e1e24); border: 1px solid var(--color-border, #3a3a44); border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+}
+.dv-strip-rename { display: flex; gap: 6px; }
+.dv-strip-rename .dv-input { flex: 1; height: 28px; }
+.dv-btn--danger { color: #ff8a8a; border-color: rgba(255, 110, 110, .5); }
+.dv-btn--danger:hover { background: rgba(220, 53, 69, .18); }
+.dv-board-strip-head .dv-strip-manage + .dv-board-strip-close { margin-left: 0; }
+.dv-board-strip-head .dv-strip-manage { margin-left: auto; }

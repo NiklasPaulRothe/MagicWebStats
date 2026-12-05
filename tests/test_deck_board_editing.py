@@ -1,4 +1,5 @@
-"""Spec S6b: boards - create, switches, hide, delete, move cards; readers follow the board flags."""
+"""Spec S6b and the design pass: custom boards (create, rename, delete with their cards), move cards;
+readers follow the board flags."""
 import re
 from pathlib import Path
 
@@ -10,7 +11,8 @@ from app import db as _db
 from app.models import (AuditLog, Card, CardFace, ColorIdentity, Deck, DeckBoard, DeckComponent,
                         DeckEvent, Player, User)
 from app.services.deck_board_service import (COMMANDER_ZONE_LIMIT, MAX_BOARDS, MAX_MOVE_LINES,
-                                             create_board, delete_board, move_lines, update_board)
+                                             board_label, create_board, delete_board, move_lines,
+                                             rename_board)
 from app.services.deck_edit_service import DeckEditError
 from app.services.deck_view_service import build_deck_entries, deck_price_total, price_summary
 from app.services.my_decks_service import deck_prices
@@ -103,49 +105,39 @@ def test_only_the_owner_changes_boards(app, base, user_id):
     deck = _db.session.get(Deck, 1)
     with pytest.raises(DeckEditError):
         create_board(deck, _u(user_id), "Mine")
+    board = create_board(deck, _u(1), "Ideas")
     with pytest.raises(DeckEditError):
-        update_board(deck, _u(user_id), _board(1, "main"), hidden=True)
-
-
-# --- switches, hide, rename (Requirement 3, Q1) -------------------------------------
-
-def test_counts_deck_on_a_custom_board_moves_in_deck_with_it(app, base):
-    deck = _db.session.get(Deck, 1)
-    board = create_board(deck, _u(1), "Tech")
-    line = _line()
-    move_lines(deck, _u(1), [line.id], board)
-    _db.session.commit()
-    assert line.in_deck is False
-    changed = update_board(deck, _u(1), board, counts_deck=True)
-    _db.session.commit()
-    _db.session.refresh(line)
-    assert changed == {"counts_deck": [False, True]} and line.in_deck is True
-
-
-def test_default_boards_keep_name_and_counts_deck_but_may_change_price_and_hide(app, base):
-    deck = _db.session.get(Deck, 1)
-    side = _board(1, "side")
+        rename_board(deck, _u(user_id), board, "Theirs")
     with pytest.raises(DeckEditError):
-        update_board(deck, _u(1), side, name="Other")
-    with pytest.raises(DeckEditError):
-        update_board(deck, _u(1), side, counts_deck=True)
-    changed = update_board(deck, _u(1), side, counts_price=True, hidden=True)
-    assert changed == {"counts_price": [False, True], "hidden": [False, True]}
+        delete_board(deck, _u(user_id), board)
 
+
+# --- rename (design pass) --------------------------------------------------------------
 
 def test_rename_custom_board_and_name_clash(app, base):
     deck = _db.session.get(Deck, 1)
     a, b = create_board(deck, _u(1), "A"), create_board(deck, _u(1), "B")
-    update_board(deck, _u(1), a, name="A2")
-    assert a.name == "A2"
+    assert rename_board(deck, _u(1), a, " A2 ") == {"name": ["A", "A2"]} and a.name == "A2"
+    assert rename_board(deck, _u(1), a, "A2") == {}
     with pytest.raises(DeckEditError):
-        update_board(deck, _u(1), b, name="a2")
+        rename_board(deck, _u(1), b, "a2")
+
+
+def test_default_boards_keep_their_names(app, base):
+    with pytest.raises(DeckEditError):
+        rename_board(_db.session.get(Deck, 1), _u(1), _board(1, "side"), "Other")
 
 
 def test_a_board_of_another_deck_is_not_found(app, base):
-    other = _board(2, "main")
+    other = create_board(_db.session.get(Deck, 2), _u(2), "Theirs")
     with pytest.raises(DeckEditError):
-        update_board(_db.session.get(Deck, 1), _u(1), other, hidden=True)
+        rename_board(_db.session.get(Deck, 1), _u(1), other, "Mine")
+
+
+def test_the_main_board_is_shown_as_deck(app, base):
+    assert board_label(_board(1, "main")) == "Deck" and _board(1, "main").name == "Mainboard"
+    assert board_label(_board(1, "side")) == "Sideboard"
+    assert board_label({"kind": "custom", "name": "Ideas"}) == "Ideas"
 
 
 # --- move (Requirement 2) ------------------------------------------------------------
@@ -199,27 +191,29 @@ def test_no_commander_zone_in_other_formats(app, base):
         move_lines(deck, _u(1), [line.id], _board(1, "commander"))
 
 
-# --- delete (Requirement 3.3) ---------------------------------------------------------
+# --- delete (design pass: the cards go with the board) --------------------------------
 
-def test_delete_board_moves_cards_first(app, base):
+def test_delete_board_deletes_its_cards(app, base):
     deck = _db.session.get(Deck, 1)
     board = create_board(deck, _u(1), "Temp")
     line = _line()
+    keep = _line(name="Keep")
     move_lines(deck, _u(1), [line.id], board)
-    with pytest.raises(DeckEditError):
-        delete_board(deck, _u(1), board, None)               # cards need a target
-    assert delete_board(deck, _u(1), board, _board(1, "maybe")) == 1
+    assert delete_board(deck, _u(1), board) == 1
     _db.session.commit()
     assert _db.session.get(DeckBoard, board.id) is None
-    assert _db.session.get(DeckComponent, line.id).board_id == _board(1, "maybe").id
+    assert _db.session.get(DeckComponent, line.id) is None
+    assert _db.session.get(DeckComponent, keep.id) is not None
+    event = _db.session.scalar(sa.select(DeckEvent).where(DeckEvent.kind == "board_delete"))
+    assert event.data["deleted"] == 1 and event.data["lines"][0]["name"] == "Forest"
 
 
 def test_delete_empty_board_and_default_boards_stay(app, base):
     deck = _db.session.get(Deck, 1)
     board = create_board(deck, _u(1), "Empty")
-    assert delete_board(deck, _u(1), board, None) == 0
+    assert delete_board(deck, _u(1), board) == 0
     with pytest.raises(DeckEditError):
-        delete_board(deck, _u(1), _board(1, "side"), _board(1, "main"))
+        delete_board(deck, _u(1), _board(1, "side"))
 
 
 # --- readers follow the flags (Requirement 4) -----------------------------------------
@@ -232,24 +226,24 @@ def test_entries_by_tab_and_prices_follow_the_flags(app, base):
     side = _board(1, "side")
     assert [e["name"] for e in build_deck_entries(deck, board=side.id)] == ["Spare"]
     assert deck_prices([1])[1]["total"] == 3.0
-    update_board(deck, _u(1), side, counts_price=True)
+    side.counts_price = True             # no page sets this any more; the readers still follow the flag
     _db.session.commit()
     assert deck_prices([1])[1]["total"] == 4.5
     total = deck_price_total(1)
     assert total["total"] == 4.5 and "Sideboard" in total["boards"]
     entries = build_deck_entries(deck, board=side.id)
     assert price_summary(entries)["total"] == 1.5
-    update_board(deck, _u(1), side, counts_price=False)
+    side.counts_price = False
     assert price_summary(build_deck_entries(deck, board=side.id))["total"] == 0
 
 
-def test_a_board_that_counts_toward_deck_shows_in_the_counted_tab(app, base):
+def test_a_new_board_counts_toward_nothing(app, base):
     deck = _db.session.get(Deck, 1)
     board = create_board(deck, _u(1), "Extra")
-    move_lines(deck, _u(1), [_line(name="X").id], board)
-    assert build_deck_entries(deck) == []
-    update_board(deck, _u(1), board, counts_deck=True)
-    assert [e["name"] for e in build_deck_entries(deck)] == ["X"]
+    move_lines(deck, _u(1), [_line(name="X", card_id="c1").id], board)
+    _db.session.commit()
+    assert build_deck_entries(deck) == [] and deck_prices([1]).get(1, {}).get("total", 0) == 0
+    assert [e["name"] for e in build_deck_entries(deck, board=board.id)] == ["X"]
 
 
 def test_no_code_reads_deck_component_in_deck():
@@ -267,54 +261,71 @@ def test_no_code_reads_deck_component_in_deck():
 
 # --- routes (owner only, login) --------------------------------------------------------
 
-def test_boards_page_for_the_owner(app, base):
-    body = _client(app, 1).get("/decks/1/boards").get_data(as_text=True)
-    assert "Mainboard" in body and "Sideboard" in body
+def test_the_manage_boards_page_and_board_templates_are_gone(app, base):
+    client = _client(app, 1)
+    assert client.get("/decks/1/boards").status_code == 405           # only the create POST is left
+    assert client.post("/decks/1/boards/move", data={"target_board_id": 1}).status_code == 404
+    assert client.get("/decks/board-templates").status_code == 404
+    assert "Manage boards" not in client.get("/decks/overview/1").get_data(as_text=True)
 
 
 @pytest.mark.parametrize("user_id", [2, 4])
-def test_boards_routes_refuse_other_users(app, base, user_id):
+def test_board_routes_refuse_other_users(app, base, user_id):
+    board = create_board(_db.session.get(Deck, 1), _u(1), "Ideas")
+    _db.session.commit()
     client = _client(app, user_id)
-    assert client.get("/decks/1/boards").status_code == 403
     assert client.post("/decks/1/boards", data={"name": "X"}).status_code == 403
-    assert client.post(f"/decks/1/boards/{_board(1, 'main').id}/update", data={"hidden": "on"}).status_code == 403
-    assert client.post("/decks/1/boards/move", data={"target_board_id": 1}).status_code == 403
+    assert client.post(f"/decks/1/boards/{board.id}/rename", data={"name": "Y"}).status_code == 403
+    assert client.post(f"/decks/1/boards/{board.id}/delete").status_code == 403
     assert _db.session.scalar(sa.select(sa.func.count()).select_from(DeckBoard)
-                              .where(DeckBoard.deck_id == 1)) == 5
+                              .where(DeckBoard.deck_id == 1)) == 6
 
 
-@pytest.mark.parametrize("method,path", [("get", "/decks/1/boards"), ("post", "/decks/1/boards"),
-                                         ("post", "/decks/1/boards/1/update"),
-                                         ("post", "/decks/1/boards/1/delete"),
-                                         ("post", "/decks/1/boards/move")])
-def test_boards_routes_need_login(app, base, method, path):
-    r = getattr(app.test_client(), method)(path)
+@pytest.mark.parametrize("path", ["/decks/1/boards", "/decks/1/boards/1/rename", "/decks/1/boards/1/delete"])
+def test_board_routes_need_login(app, base, path):
+    r = app.test_client().post(path)
     assert r.status_code in (301, 302, 401) and "login" in (r.headers.get("Location") or "login")
 
 
-def test_create_update_and_move_through_the_routes(app, base):
+def test_create_rename_and_delete_through_the_routes(app, base):
     client = _client(app, 1)
-    assert client.post("/decks/1/boards", data={"name": "Upgrades"}).status_code == 302
+    r = client.post("/decks/1/boards", data={"name": "Upgrades"})
     board = _board(1, "custom", "Upgrades")
-    assert board is not None
-    line = _line()
-    r = client.post("/decks/1/boards/move", data={"target_board_id": board.id, "line_id": [str(line.id)]})
-    assert r.status_code == 302
+    assert board is not None and (board.counts_deck, board.counts_price) == (False, False)
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/decks/overview/1?open={board.id}")
+    line = _line(kind="custom")
+    assert client.post(f"/decks/1/boards/{board.id}/rename", data={"name": "Ideas"}).status_code == 302
     _db.session.expire_all()
-    assert _db.session.get(DeckComponent, line.id).board_id == board.id
-    client.post(f"/decks/1/boards/{board.id}/update",
-                data={"name": "Upgrades", "counts_deck": "on", "counts_price": "on"})
+    assert _db.session.get(DeckBoard, board.id).name == "Ideas"
+    assert client.post(f"/decks/1/boards/{board.id}/delete").status_code == 302
     _db.session.expire_all()
-    board = _db.session.get(DeckBoard, board.id)
-    assert (board.counts_deck, board.counts_price) == (True, True)
-    assert _db.session.get(DeckComponent, line.id).in_deck is True
-    assert _db.session.query(AuditLog).filter_by(action="deck_board_move").count() == 1
+    assert _db.session.get(DeckBoard, board.id) is None and _db.session.get(DeckComponent, line.id) is None
+    assert _db.session.query(AuditLog).filter_by(action="deck_board_delete").count() == 1
+
+
+def test_the_overview_shows_custom_boards_as_lists_with_a_plus(app, base):
+    board = create_board(_db.session.get(Deck, 1), _u(1), "Ideas")
+    _db.session.commit()
+    body = _client(app, 1).get("/decks/overview/1").get_data(as_text=True)
+    assert 'data-strip="%s"' % board.id in body and 'id="dv-new-board"' in body
+    assert 'id="dv-strip-custom-tpl"' in body and f"/decks/1/boards/{board.id}/rename" in body
+    assert ">Deck <" in body
+
+
+def test_a_reader_gets_the_lists_but_no_plus_and_no_rename(app, base):
+    deck = _db.session.get(Deck, 1)
+    deck.visibility = "site"
+    board = create_board(deck, _u(1), "Ideas")
+    _db.session.commit()
+    body = _client(app, 2).get("/decks/overview/1").get_data(as_text=True)
+    assert 'data-strip="%s"' % board.id in body
+    assert 'id="dv-new-board"' not in body and "/rename" not in body
 
 
 def test_overview_tabs_and_unknown_board(app, base):
     client = _client(app, 1)
     body = client.get("/decks/overview/1").get_data(as_text=True)
-    assert "Counted" not in body and ">Main <" in body
+    assert "Counted" not in body and ">Deck <" in body
     # sideboard and maybeboard are lists above the stacks (buttons), not tabs; main/commander/companion are in Main
     assert 'data-strip="%s"' % _board(1, "side").id in body and 'data-strip="%s"' % _board(1, "maybe").id in body
     assert 'href="/decks/overview/1?board=%s"' % _board(1, "main").id not in body

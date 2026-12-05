@@ -1065,24 +1065,39 @@ def _board_tabs(deck, selected):
     boards = list_boards(deck.id)
     counts = board_line_counts(deck.id)
     counted = sum(counts.get(b.id, 0) for b in boards if b.counts_deck)
-    tabs = [{'key': 'counted', 'name': _('Main'), 'count': counted}]
-    # The main, commander and companion boards are part of "Main" (the companion shows on the right of the
-    # stacks); sideboard and maybeboard are lists above the stacks (see _strip_boards). Others stay tabs.
-    tabs += [{'key': b.id, 'name': b.name, 'count': counts.get(b.id, 0)}
-             for b in boards if b.id == selected or (not b.hidden and b.kind not in _MERGED_KINDS)]
+    tabs = [{'key': 'counted', 'name': _('Deck'), 'count': counted}]
+    # The main, commander and companion boards are part of "Deck" (the companion shows on the right of the
+    # stacks); sideboard, maybeboard and custom boards are lists above the stacks (see _strip_boards). A board
+    # opened by its address (?board=) still gets a tab.
+    from app.services.deck_board_service import board_label
+    tabs += [{'key': b.id, 'name': board_label(b), 'count': counts.get(b.id, 0)}
+             for b in boards if b.id == selected]
     return tabs
 
 
-_STRIP_KINDS = ('side', 'maybe')
-_MERGED_KINDS = ('main', 'commander', 'companion') + _STRIP_KINDS
+_STRIP_KINDS = ('side', 'maybe', 'custom')
 
 
 def _strip_boards(deck):
-    """Sideboard and maybeboard (not hidden): shown as side-scrolling lists above the stacks."""
+    """Sideboard, maybeboard and the custom boards: shown as side-scrolling lists above the stacks."""
     from app.services.deck_board_service import board_line_counts, deck_boards as list_boards
     counts = board_line_counts(deck.id)
     return [{'id': b.id, 'name': b.name, 'kind': b.kind, 'count': counts.get(b.id, 0)}
-            for b in list_boards(deck.id) if b.kind in _STRIP_KINDS and not b.hidden]
+            for b in list_boards(deck.id) if b.kind in _STRIP_KINDS]
+
+
+def _strip_payload(deck, viewer_player_id, strip_boards):
+    """The strip lists with their cards; for the owner, custom boards also carry their rename and delete addresses."""
+    from app.services.deck_view_service import build_deck_entries
+    owner = can_edit(deck, current_user)
+    strips = []
+    for sb in strip_boards:
+        item = {**sb, 'entries': build_deck_entries(deck, viewer_player_id, board=sb['id'])}
+        if owner and sb['kind'] == models.BOARD_CUSTOM:
+            item['rename_url'] = url_for('decks.deck_board_rename', deck_id=deck.id, board_id=sb['id'])
+            item['delete_url'] = url_for('decks.deck_board_delete', deck_id=deck.id, board_id=sb['id'])
+        strips.append(item)
+    return strips
 
 
 def _require_card_access(deck):
@@ -1134,7 +1149,7 @@ def deck_overview(deck_id):
 
     # Sideboard and maybeboard travel with the page so they can be opened above the stacks at any time.
     strip_boards = _strip_boards(deck)
-    strips = [{**sb, 'entries': build_deck_entries(deck, viewer_player_id, board=sb['id'])} for sb in strip_boards]
+    strips = _strip_payload(deck, viewer_player_id, strip_boards)
 
     # Tokens and emblems the deck makes, each once (Requirement 9).
     from app.services.token_service import get_tokens_for_cards
@@ -1177,7 +1192,8 @@ def deck_overview(deck_id):
     payload['board_selected'] = board
     if payload['can_drop']:
         from app.services.deck_board_service import deck_boards as _list_boards
-        payload['boards'] = [{'id': b.id, 'name': b.name, 'kind': b.kind, 'counts_deck': bool(b.counts_deck)}
+        from app.services.deck_board_service import board_label as _board_label
+        payload['boards'] = [{'id': b.id, 'name': _board_label(b), 'kind': b.kind, 'counts_deck': bool(b.counts_deck)}
                              for b in _list_boards(deck.id)]
 
     from app.services.deck_analysis_service import budget_status
@@ -1213,6 +1229,9 @@ def deck_overview(deck_id):
         payload=payload,
         rules=rules,
         has_cards=bool(entries),
+        # The lists above the stacks also show for a deck whose cards are all on other boards, or that has a
+        # custom board (a new, still empty board must be visible).
+        show_board=bool(entries) or any(sb['count'] or sb['kind'] == models.BOARD_CUSTOM for sb in strip_boards),
         total_cards=sum(e['count'] for e in entries if not e.get('is_companion')),
         strip_boards=strip_boards,
         prices=price_summary(entries),
@@ -1247,7 +1266,7 @@ def deck_entries(deck_id):
     entries = build_deck_entries(deck, viewer, board=board)
     rules = _apply_rules(deck, entries)
     # Sideboard and maybeboard lists and the board counts, so a drag and drop can refresh the page in place.
-    strips = [{**sb, 'entries': build_deck_entries(deck, viewer, board=sb['id'])} for sb in _strip_boards(deck)]
+    strips = _strip_payload(deck, viewer, _strip_boards(deck))
     tabs = [{'key': str(t['key']), 'count': t['count']} for t in _board_tabs(deck, board)]
     # The format rules summary of the header, so a change made in place (add, drop) shows up there too.
     rules_html = render_template('decks/_rules.html', rules=rules)
@@ -2192,114 +2211,81 @@ def _board_owner_deck(deck_id):
     return deck
 
 
-def _boards_redirect(deck_id):
-    return redirect(url_for('decks.deck_boards', deck_id=deck_id))
+def _boards_redirect(deck_id, open_board=None):
+    """Boards are created, renamed and deleted on the cards page (design pass); back there, with a new board open."""
+    if open_board is not None:
+        return redirect(url_for('decks.deck_overview', deck_id=deck_id, open=open_board))
+    return redirect(url_for('decks.deck_overview', deck_id=deck_id))
 
 
-@bp.route('/<int:deck_id>/boards', methods=['GET'], strict_slashes=False)
-@login_required
-def deck_boards(deck_id):
-    from app.services.deck_board_service import board_line_counts, deck_boards as list_boards
+class _StalePage(Exception):
+    def __init__(self, page):
+        super().__init__('stale page')
+        self.page = page
+
+
+def _stale_guarded(view):
+    """Return the "changed elsewhere" page when _board_action finds a stale form."""
+    from functools import wraps
+
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        try:
+            return view(*args, **kwargs)
+        except _StalePage as stale:
+            return stale.page
+    return wrapper
+
+
+def _board_action(deck_id, action, audit_action, audit_text):
+    """Run ``action(deck)`` for the owner (else 403); commit and audit, or flash the error. Returns the result.
+
+    A form that posts an old ``rev`` gets the "changed elsewhere" page instead (raised as _StalePage)."""
     deck = _board_owner_deck(deck_id)
-    boards = list_boards(deck.id)
-    counts = board_line_counts(deck.id)
-    selected = request.args.get('board', type=int)
-    lines = []
-    if selected is not None and any(b.id == selected for b in boards):
-        lines = db.session.execute(
-            sa.select(models.DeckComponent.id, models.DeckComponent.name, models.DeckComponent.count)
-            .where(models.DeckComponent.board_id == selected)
-            .order_by(models.DeckComponent.name)).all()
-    return render_template('decks/boards.html', deck=deck, boards=boards, counts=counts,
-                           selected=selected, lines=lines)
+    stale = _stale_page(deck_id)
+    if stale is not None:
+        raise _StalePage(stale)
+    try:
+        result = action(deck)
+        write_audit_log(audit_action, 'Deck', deck.id, audit_text(deck, result))
+        db.session.commit()
+        return result
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+        return None
 
 
 @bp.route('/<int:deck_id>/boards', methods=['POST'], strict_slashes=False)
 @login_required
+@_stale_guarded
 def deck_board_create(deck_id):
+    """The + next to the maybeboard: a named board that works like the maybeboard."""
     from app.services.deck_board_service import create_board
-    deck = _board_owner_deck(deck_id)
-    stale = _stale_page(deck_id)
-    if stale is not None:
-        return stale
-    try:
-        board = create_board(deck, current_user, request.form.get('name'))
-        write_audit_log('deck_board_create', 'Deck', deck.id, f'Created board {board.name} on {deck.name}')
-        db.session.commit()
-    except DeckEditError as error:
-        db.session.rollback()
-        flash(str(error))
-    return _boards_redirect(deck_id)
+    board = _board_action(deck_id, lambda deck: create_board(deck, current_user, request.form.get('name')),
+                          'deck_board_create', lambda deck, b: f'Created board {b.name} on {deck.name}')
+    return _boards_redirect(deck_id, board.id if board is not None else None)
 
 
-@bp.route('/<int:deck_id>/boards/<int:board_id>/update', methods=['POST'], strict_slashes=False)
+@bp.route('/<int:deck_id>/boards/<int:board_id>/rename', methods=['POST'], strict_slashes=False)
 @login_required
-def deck_board_update(deck_id, board_id):
-    from app.services.deck_board_service import get_board, update_board
-    deck = _board_owner_deck(deck_id)
-    stale = _stale_page(deck_id)
-    if stale is not None:
-        return stale
-    try:
-        board = get_board(deck, board_id)
-        custom = board.kind == models.BOARD_CUSTOM
-        # An unchecked box is not posted, so a missing key means "off".
-        update_board(
-            deck, current_user, board,
-            name=request.form.get('name') if custom and 'name' in request.form else None,
-            hidden='hidden' in request.form,
-            counts_deck=('counts_deck' in request.form) if custom else None,
-            counts_price='counts_price' in request.form)
-        write_audit_log('deck_board_update', 'Deck', deck.id, f'Changed board {board.name} on {deck.name}')
-        db.session.commit()
-    except DeckEditError as error:
-        db.session.rollback()
-        flash(str(error))
+@_stale_guarded
+def deck_board_rename(deck_id, board_id):
+    from app.services.deck_board_service import get_board, rename_board
+    _board_action(deck_id, lambda deck: rename_board(deck, current_user, get_board(deck, board_id),
+                                                     request.form.get('name')),
+                  'deck_board_update', lambda deck, r: f'Renamed board {board_id} on {deck.name}')
     return _boards_redirect(deck_id)
 
 
 @bp.route('/<int:deck_id>/boards/<int:board_id>/delete', methods=['POST'], strict_slashes=False)
 @login_required
+@_stale_guarded
 def deck_board_delete(deck_id, board_id):
+    """Delete a custom board with its cards (one undoable change)."""
     from app.services.deck_board_service import delete_board, get_board
-    deck = _board_owner_deck(deck_id)
-    stale = _stale_page(deck_id)
-    if stale is not None:
-        return stale
-    try:
-        board = get_board(deck, board_id)
-        target_id = request.form.get('target_board_id', type=int)
-        target = get_board(deck, target_id) if target_id is not None else None
-        name = board.name
-        delete_board(deck, current_user, board, target)
-        write_audit_log('deck_board_delete', 'Deck', deck.id, f'Deleted board {name} on {deck.name}')
-        db.session.commit()
-    except DeckEditError as error:
-        db.session.rollback()
-        flash(str(error))
-    return _boards_redirect(deck_id)
-
-
-@bp.route('/<int:deck_id>/boards/move', methods=['POST'], strict_slashes=False)
-@login_required
-def deck_board_move(deck_id):
-    from app.services.deck_board_service import get_board, move_lines
-    deck = _board_owner_deck(deck_id)
-    stale = _stale_page(deck_id)
-    if stale is not None:
-        return stale
-    try:
-        target = get_board(deck, request.form.get('target_board_id', type=int))
-        line_ids = [int(i) for i in request.form.getlist('line_id') if i.isdigit()]
-        moved = move_lines(deck, current_user, line_ids, target)
-        write_audit_log('deck_board_move', 'Deck', deck.id,
-                        f'Moved {moved} cards to {target.name} on {deck.name}')
-        db.session.commit()
-        flash(ngettext('%(num)s card moved to %(board)s.', '%(num)s cards moved to %(board)s.',
-                       moved, board=target.name))
-    except DeckEditError as error:
-        db.session.rollback()
-        flash(str(error))
+    _board_action(deck_id, lambda deck: delete_board(deck, current_user, get_board(deck, board_id)),
+                  'deck_board_delete', lambda deck, n: f'Deleted board {board_id} and {n} card lines on {deck.name}')
     return _boards_redirect(deck_id)
 
 
@@ -2335,7 +2321,7 @@ def _run_card_edit(deck_id, action, audit_action, message=None):
 @login_required
 def deck_cards_edit(deck_id):
     from sqlalchemy.orm import selectinload
-    from app.services.deck_board_service import deck_boards as list_boards
+    from app.services.deck_board_service import board_label, deck_boards as list_boards
     from app.services.deck_card_service import is_linked
     deck = db.get_or_404(Deck, deck_id)
     if not can_edit(deck, current_user):
@@ -2348,7 +2334,7 @@ def deck_cards_edit(deck_id):
         .options(selectinload(models.DeckComponent.categories))
         .order_by(models.DeckBoard.position, models.DeckComponent.name, models.DeckComponent.id)).all()
     lines = [{
-        'id': line.id, 'name': line.name, 'count': line.count or 1, 'board': board.name,
+        'id': line.id, 'name': line.name, 'count': line.count or 1, 'board': board_label(board),
         'set_code': (card.set_code if card else '') or '', 'finish': line.physical_finish,
         'language': line.physical_language,
         'categories': ', '.join(c.category for c in sorted(line.categories, key=lambda c: c.position)),
@@ -2522,7 +2508,8 @@ def _deck_revision_for_templates():
             logger.exception('Deck hub failed for deck %s', deck_id)
             db.session.rollback()
             return None
-    return {'deck_rev': deck_revision, 'deck_hub': deck_hub}
+    from app.services.deck_board_service import board_label
+    return {'deck_rev': deck_revision, 'deck_hub': deck_hub, 'board_label': board_label}
 
 
 def _stale_page(deck_id):
@@ -2718,81 +2705,6 @@ def deck_snapshot_restore(deck_id, snapshot_id):
                     lambda n: ngettext('Snapshot restored: %(num)s card line.',
                                        'Snapshot restored: %(num)s card lines.', n))
     return _history_redirect(deck_id)
-
-
-# --- Board templates (spec S6e): boards the user wants in every one of their decks. Per user;
-# login-protected; the service checks that the template belongs to the user. ---
-
-def _templates_redirect():
-    return redirect(url_for('decks.board_templates'))
-
-
-def _template_action(action, message):
-    try:
-        result = action()
-        write_audit_log('board_template', 'User', current_user.id, f'Board template change by {current_user.username}')
-        db.session.commit()
-    except DeckEditError as error:
-        db.session.rollback()
-        flash(str(error))
-        return _templates_redirect()
-    flash(message(result))
-    return _templates_redirect()
-
-
-@bp.route('/board-templates', methods=['GET'], strict_slashes=False)
-@login_required
-def board_templates():
-    from app.services.board_template_service import MAX_TEMPLATES, list_templates
-    templates = list_templates(current_user)
-    linked = dict(db.session.execute(
-        sa.select(models.DeckBoard.template_id, sa.func.count())
-        .where(models.DeckBoard.template_id.in_([t.id for t in templates]))
-        .group_by(models.DeckBoard.template_id)).all()) if templates else {}
-    return render_template('decks/board_templates.html', templates=templates, linked=linked,
-                           max_templates=MAX_TEMPLATES,
-                           has_player=getattr(current_user, 'player_id', None) is not None)
-
-
-@bp.route('/board-templates', methods=['POST'], strict_slashes=False)
-@login_required
-def board_template_create():
-    from app.services.board_template_service import create_template
-
-    def message(result):
-        template, counts = result
-        return _('Template "%(name)s" saved: added to %(added)s decks, linked in %(linked)s, '
-                 'kept the existing board in %(kept)s, %(full)s decks were full.',
-                 name=template.name, added=counts['added'], linked=counts['linked'],
-                 kept=counts['kept'], full=counts['full'])
-
-    return _template_action(lambda: create_template(
-        current_user, request.form.get('name'), counts_deck='counts_deck' in request.form,
-        counts_price='counts_price' in request.form, hidden='hidden' in request.form), message)
-
-
-@bp.route('/board-templates/<int:template_id>/update', methods=['POST'], strict_slashes=False)
-@login_required
-def board_template_update(template_id):
-    from app.services.board_template_service import update_template
-    return _template_action(
-        lambda: update_template(current_user, template_id, name=request.form.get('name'),
-                                counts_deck='counts_deck' in request.form,
-                                counts_price='counts_price' in request.form,
-                                hidden='hidden' in request.form),
-        lambda r: _('Template saved: %(boards)s boards changed, %(unlinked)s became deck-specific.',
-                    boards=r['boards'], unlinked=r['unlinked']))
-
-
-@bp.route('/board-templates/<int:template_id>/delete', methods=['POST'], strict_slashes=False)
-@login_required
-def board_template_delete(template_id):
-    from app.services.board_template_service import delete_template
-    return _template_action(
-        lambda: delete_template(current_user, template_id,
-                                remove_empty_boards=request.form.get('remove_empty') == 'on'),
-        lambda r: _('Template deleted: %(kept)s boards kept as deck boards, %(removed)s empty boards removed.',
-                    kept=r['kept'], removed=r['removed']))
 
 
 # --- Import, export and sync (spec S8). Login-protected; the services check ownership and the

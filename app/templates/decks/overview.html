@@ -41,6 +41,19 @@
         <button type="button" class="dv-btn dv-board-toggle" data-strip="{{ sb.id }}" aria-pressed="false"
                 aria-controls="dv-strips">{{ sb.name }} <small>{{ sb.count }}</small></button>
         {% endfor %}
+        {% if is_owner %}
+        {# A new board works like the maybeboard: not part of the deck, not in the price. #}
+        <details class="dv-new-board" id="dv-new-board">
+            <summary class="dv-btn dv-new-board-btn" title="{{ _('New board') }}" aria-label="{{ _('New board') }}">+</summary>
+            <form method="post" action="{{ url_for('decks.deck_board_create', deck_id=deck_id) }}" class="dv-new-board-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="text" name="name" class="dv-input" maxlength="100" required autocomplete="off"
+                       placeholder="{{ _('Name of the board') }}" aria-label="{{ _('Name of the board') }}">
+                <button type="submit" class="dv-btn">{{ _('Create') }}</button>
+                <p class="dv-muted">{{ _('Like the maybeboard: not part of the deck and not in the price.') }}</p>
+            </form>
+        </details>
+        {% endif %}
         {% if search %}<button type="button" class="dv-btn dv-search-toggle" id="dv-search-toggle" aria-pressed="true" aria-controls="dv-search">{{ _('Search cards') }}</button>{% endif %}
         {% if is_owner and not deck_linked %}
         {# Add a card by name: suggestions forgive typos; picking one adds it at once (deck_add_card.js). Without
@@ -63,9 +76,8 @@
             <button type="submit" class="dv-sr-only">{{ _('Add') }}</button>
         </form>
         {% endif %}
-        {# Manage boards, check for changes and export are actions on the deck, not boards: they sit on the right. #}
+        {# Check for changes and export are actions on the deck, not boards: they sit on the right. #}
         <div class="dv-boards-right">
-        {% if is_owner %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_boards', deck_id=deck_id) }}">{{ _('Manage boards') }}</a>{% endif %}
         {% if is_owner and deck_has_source %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_sync_check', deck_id=deck_id) }}">{{ _('Check for changes') }}</a>{% endif %}
         <details class="dv-export" id="dv-export">
             <summary class="dv-seg-btn">{{ _('Export') }}</summary>
@@ -91,7 +103,7 @@
     {# Undo and redo live in the "Change history" popup of the deck tabs. The "add a card" box sits in the board
        bar, next to "Search cards". #}
 
-    {% if has_cards %}
+    {% if show_board %}
     <section class="dv-toolbar" aria-label="{{ _('View options') }}">
         <div class="dv-seg" role="group" aria-label="{{ _('View mode') }}">
             <button type="button" class="dv-seg-btn" data-mode="stacks" aria-pressed="false">{{ _('Stacks') }}</button>
@@ -197,6 +209,25 @@
             <button type="button" class="dv-btn dv-btn--quiet dv-strip-clear" hidden>{{ _('Clear filter') }}</button>
         </div>
     </template>
+    {% if is_owner %}
+    {# Rename and delete for a custom board's list. The script sets the addresses and the current name. #}
+    <template id="dv-strip-custom-tpl">
+        <details class="dv-strip-manage">
+            <summary class="dv-btn dv-btn--quiet" title="{{ _('Rename or delete this board') }}" aria-label="{{ _('Rename or delete this board') }}">&#8943;</summary>
+            <div class="dv-strip-manage-menu">
+                <form method="post" class="dv-strip-rename">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="text" name="name" class="dv-input" maxlength="100" required autocomplete="off" aria-label="{{ _('Name of the board') }}">
+                    <button type="submit" class="dv-btn">{{ _('Rename') }}</button>
+                </form>
+                <form method="post" class="dv-strip-delete" data-confirm="{{ _('Delete this board and every card on it? You can undo it on the History tab.') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="dv-btn dv-btn--danger">{{ _('Delete the board and its cards') }}</button>
+                </form>
+            </div>
+        </details>
+    </template>
+    {% endif %}
     <div id="dv-strips" class="dv-strips"></div>
     <div id="dv-board" class="dv-board" aria-live="polite"></div>
     <p class="deck-overview-empty" id="dv-no-match" hidden>{{ _('No cards match the filter.') }}</p>

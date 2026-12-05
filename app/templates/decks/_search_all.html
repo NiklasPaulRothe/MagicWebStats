@@ -26,7 +26,7 @@
                     <button type="button" class="sa-step" data-step="1" aria-label="{{ _('One more') }}">+</button>
                 </div>
                 <select name="board_id" aria-label="{{ _('Board') }}">
-                    {% for b in boards %}<option value="{{ b.id }}"{% if b.id == target_board %} selected{% endif %}>{{ b.name }}</option>{% endfor %}
+                    {% for b in boards %}<option value="{{ b.id }}"{% if b.id == target_board %} selected{% endif %}>{{ board_label(b) }}</option>{% endfor %}
                 </select>
                 <button type="submit" class="sp-btn sp-primary sa-go">{{ _('Add') }}</button>
             </form>

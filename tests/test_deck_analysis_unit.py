@@ -170,10 +170,10 @@ def test_prices_per_board_total_and_top_list():
     lines = [spell('Cheap', 2, board_id=1, board_name='Main', price_each=1.5),
              spell('Dear', 1, board_id=1, board_name='Main', price_each=40.0),
              spell('Unknown', 1, board_id=1, board_name='Main', price_each=None),
-             spell('Side', 1, board_id=2, board_name='Side', board_position=1, counts_price=False,
-                   price_each=99.0)]
+             spell('Side', 1, board_id=2, board_name='Side', board_kind='side', board_position=1,
+                   counts_price=False, price_each=99.0)]
     p = analyse(lines)['prices']
-    assert [b['name'] for b in p['boards']] == ['Main', 'Side']
+    assert [b['name'] for b in p['boards']] == ['Deck', 'Side']        # the main board shows as "Deck"
     assert p['boards'][0]['price'] == 43.0 and p['boards'][0]['missing'] == 1
     assert p['total'] == 43.0 and p['missing'] == 1
     assert [c['name'] for c in p['top']] == ['Dear', 'Cheap']           # the side board does not count

@@ -659,8 +659,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_deck_view_settings_user_deck
 -- ---------------------------------------------------------------------------
 -- Boards of a deck. Every deck gets Mainboard, Commander, Companion (count
 -- toward deck and price) and Sideboard, Maybeboard (count toward nothing);
--- custom boards count toward nothing by default. The app creates the default
--- boards when a deck is inserted.
+-- custom boards work like the maybeboard and always count toward nothing
+-- (design pass, migration deckbuilder/025). hidden is no longer used (always
+-- false). The app creates the default boards when a deck is inserted.
 CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_boards (
     id           SERIAL PRIMARY KEY,
     deck_id      INTEGER NOT NULL REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
@@ -788,8 +789,8 @@ ALTER TABLE magic_stats_owner.deck_events
 -- ---------------------------------------------------------------------------
 -- 11g. board templates and card tags (spec S6e; migration deckbuilder/012)
 -- ---------------------------------------------------------------------------
--- A board template exists in every deck of its user (deck_boards.template_id
--- links the copy while its values still match). Card tags are GLOBAL (deck_id
+-- Board templates are no longer used (design pass, migration deckbuilder/025):
+-- the table stays for backups, and deck_boards.template_id stays NULL. Card tags are GLOBAL (deck_id
 -- NULL, shared by all the user's decks) or belong to ONE deck.
 CREATE TABLE IF NOT EXISTS magic_stats_owner.board_templates (
     id            SERIAL PRIMARY KEY,

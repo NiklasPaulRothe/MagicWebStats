@@ -10,7 +10,6 @@
     <h2 style="margin-bottom: 5px;">{{ _('Edit cards of %(name)s', name=deck.name) }}</h2>
     <p>
         <a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a>
-        &middot; <a href="{{ url_for('decks.deck_boards', deck_id=deck.id) }}">{{ _('Manage boards') }}</a>
     </p>
 
     {% if linked %}
@@ -28,7 +27,7 @@
             <datalist id="add-card-suggestions"></datalist>
             <input type="number" name="quantity" value="1" min="1" max="999" style="width: 5em;">
             <select name="board_id">
-                {% for board in boards %}<option value="{{ board.id }}"{% if board.kind == 'main' %} selected{% endif %}>{{ board.name }}</option>{% endfor %}
+                {% for board in boards %}<option value="{{ board.id }}"{% if board.kind == 'main' %} selected{% endif %}>{{ board_label(board) }}</option>{% endfor %}
             </select>
             <button type="submit" class="btn">{{ _('Add') }}</button>
         </form>
@@ -45,7 +44,7 @@
                 {% for p in packages %}<option value="{{ p.id }}">{{ p.name }} ({{ ngettext('%(num)s card', '%(num)s cards', p.cards) }}){% if p.user_id != current_user.id %} &middot; {{ p.owner }}{% endif %}</option>{% endfor %}
             </select>
             <select name="board_id" aria-label="{{ _('Board') }}">
-                {% for board in boards if board.kind != 'commander' %}<option value="{{ board.id }}"{% if board.kind == 'main' %} selected{% endif %}>{{ board.name }}</option>{% endfor %}
+                {% for board in boards if board.kind != 'commander' %}<option value="{{ board.id }}"{% if board.kind == 'main' %} selected{% endif %}>{{ board_label(board) }}</option>{% endfor %}
             </select>
             <button type="submit" class="btn">{{ _('Add the package') }}</button>
             <a href="{{ url_for('packages.index') }}">{{ _('Manage packages') }}</a>
@@ -124,7 +123,7 @@
             </p>
             <p>
                 <select name="target_board_id">
-                    {% for board in boards %}<option value="{{ board.id }}">{{ board.name }}</option>{% endfor %}
+                    {% for board in boards %}<option value="{{ board.id }}">{{ board_label(board) }}</option>{% endfor %}
                 </select>
                 <button type="submit" name="action" value="move" class="btn">{{ _('Move to this board') }}</button>
             </p>
