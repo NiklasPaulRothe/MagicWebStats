@@ -36,9 +36,10 @@ This is the model described in ideas/elo.md. Core rules:
   decks it beat / lost to (see ``bootstrap_seed``) rather than the per-game
   update, to avoid the cold-start bias of everyone sitting at 500.
 
-- **Drift.** The absolute net rating change over a deck's last 10 post-gate
-  games, with the newest 5 weighted double, used from the deck's 5th post-gate
-  game on. A deck that is still travelling is not settled: drift raises the
+- **Drift.** The absolute net rating change over a deck's newest 5 post-gate
+  games, used from the deck's 5th post-gate game on. If the 5 games before those
+  moved the same way by a similar amount, the drift is enlarged by up to 50%
+  (it is sustained, not a blip). A deck that is still travelling is not settled: drift raises the
   per-game step (so it reaches its level faster) and keeps the confidence
   interval open (see ``drift_of``, ``drift_step``, ``confidence_interval``).
 
@@ -120,8 +121,8 @@ CI_SETTLED_GAMES: int = 30
 
 # --- Drift (recent net movement) --------------------------------------------
 # A rating that is still travelling is not settled, whatever its game count.
-# Drift is the absolute NET movement over a deck's last DRIFT_WINDOW post-gate
-# games. Net (not total) movement: steady one-way travel means the estimate is
+# Drift is the absolute NET movement over a deck's newest post-gate games,
+# confirmed by the block before it (see drift_of). Net (not total) movement: steady one-way travel means the estimate is
 # off (bad seed, changed deck), while up/down swings that cancel are mostly
 # noise from a 25% base win rate and say little about where the deck sits.
 DRIFT_WINDOW: int = 10
@@ -129,16 +130,19 @@ DRIFT_WINDOW: int = 10
 summed to get its drift. Games with no movement count toward the window."""
 
 DRIFT_RECENT_GAMES: int = 5
-"""The newest this-many moves in the window carry extra weight."""
-
-DRIFT_RECENT_WEIGHT: float = 2.0
-"""Weight of the newest DRIFT_RECENT_GAMES moves; older moves in the window
-weigh 1. The sum is normalised by the total weight, so a deck moving at a steady
-pace reads the same drift as without weighting (the gains stay comparable)."""
+"""Size of one drift block. The base drift is the net movement of the newest
+block (the last DRIFT_RECENT_GAMES moves); the block before it (games 6-10 back)
+only confirms or does not confirm it."""
 
 DRIFT_MIN_GAMES: int = 5
-"""Post-gate games a deck needs before drift is used. Earlier it is 0; from here
-on it uses the moves it has, up to DRIFT_WINDOW."""
+"""Post-gate games a deck needs before drift is used (one full block). Earlier
+the drift is 0."""
+
+DRIFT_SUSTAIN_BOOST: float = 0.5
+"""Largest enlargement of the base drift when the previous block kept moving the
+same way by the same amount: ``drift = base * (1 + DRIFT_SUSTAIN_BOOST *
+sustain)``, with ``sustain`` in [0, 1] (see ``drift_of``). 0.5 means at most +50%.
+Needs a full previous block (DRIFT_WINDOW moves in total)."""
 
 DRIFT_STEP_GAIN: float = 0.25
 """Share of the drift added back to the per-game step: ``step = max(settle,
@@ -227,24 +231,32 @@ def _settle_step(games_so_far: int) -> float:
 
 
 def drift_of(recent_deltas: list[float]) -> float:
-    """Weighted absolute net rating change over the last ``DRIFT_WINDOW`` moves.
+    """How far a deck's rating is still travelling, from its last 10 moves.
 
     ``recent_deltas`` holds a deck's post-gate rating changes in play order
-    (zero-movement games included). The newest ``DRIFT_RECENT_GAMES`` moves
-    weigh ``DRIFT_RECENT_WEIGHT``, older ones in the window weigh 1. The weighted
-    sum is scaled by ``n / total_weight`` so uniform movement reads the same as
-    an unweighted sum. Returns 0.0 until the deck has ``DRIFT_MIN_GAMES`` moves.
+    (zero-movement games included).
+
+    1. Base drift: the absolute net change over the newest ``DRIFT_RECENT_GAMES``
+       moves. 0.0 until the deck has ``DRIFT_MIN_GAMES`` moves.
+    2. Confirmation: with a full previous block (games 6-10 back), look at its
+       net change. If it points the same way as the newest block, the drift is
+       not a blip: the base drift is enlarged by ``DRIFT_SUSTAIN_BOOST *
+       sustain``, where ``sustain = min(|prev|, |new|) / max(|prev|, |new|)``
+       (1 when the two blocks moved by the same amount, towards 0 when the
+       previous block barely moved). A previous block that moved the other way
+       or not at all adds nothing.
     """
     if len(recent_deltas) < DRIFT_MIN_GAMES:
         return 0.0
-    window = recent_deltas[-DRIFT_WINDOW:]
-    n = len(window)
-    weights = [
-        DRIFT_RECENT_WEIGHT if i >= n - DRIFT_RECENT_GAMES else 1.0
-        for i in range(n)
-    ]
-    weighted = sum(w * d for w, d in zip(weights, window))
-    return abs(weighted) * n / sum(weights)
+    newest = sum(recent_deltas[-DRIFT_RECENT_GAMES:])
+    base = abs(newest)
+    if len(recent_deltas) < DRIFT_WINDOW or base == 0.0:
+        return base
+    previous = sum(recent_deltas[-DRIFT_WINDOW:-DRIFT_RECENT_GAMES])
+    if previous * newest <= 0.0:  # opposite direction, or no movement
+        return base
+    sustain = min(abs(previous), base) / max(abs(previous), base)
+    return base * (1.0 + DRIFT_SUSTAIN_BOOST * sustain)
 
 
 def drift_step(games_so_far: int, drift: float) -> float:
@@ -297,7 +309,7 @@ class EloResult:
         games_played: The number of valid games the deck participated in.
         rd: The confidence interval half-width (see ``confidence_interval``);
             0 once the deck is settled and no longer drifting.
-        drift: Absolute net rating change over the deck's last
+        drift: How far the rating is still travelling, from the deck's last
             ``DRIFT_WINDOW`` post-gate games (see ``drift_of``).
     """
 
