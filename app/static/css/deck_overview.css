@@ -573,46 +573,42 @@ body.modal-open {
     position: relative;
 }
 
-/* Corner dot showing the card's collection status. Sits top-left over the card art, on a dark ring with a light
-   edge so it reads on light and dark art alike. Three colours only (owner decision): green = in the deck,
-   purple = proxy or paper proxy, grey = everything else (available, other printing, no free copy, not owned).
-   The detailed status stays in the class, the tooltip, the grouping and the filters. */
+/* Collection status as a thin colour stripe on the left edge of the card, inside its black border: it never
+   covers the name or the art, and it shows on the visible top of every card in a stack, so a whole stack reads at
+   a glance. Three colours only (owner decision): green = in the deck, purple = proxy or paper proxy, grey =
+   everything else (available, other printing, no free copy, not owned). The detailed status stays in the class,
+   the tooltip, the grouping and the filters. The hit area is wider than the stripe (still on the border). */
 .cc-marker {
     position: absolute;
-    top: 5px;
-    left: 5px;
-    width: 22px;
-    height: 22px;
-    box-sizing: border-box;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(15, 15, 15, 0.88);
-    border: 2px solid rgba(255, 255, 255, 0.85);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+    top: 10px;                  /* below the rounded corner, so most of the stripe shows in a stack's peek */
+    bottom: 10px;
+    left: 0;
+    width: 10px;
+    display: block;
     z-index: 2;
 }
 
 .cc-marker .cc-dot {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 2px;
+    width: 4px;
+    border-radius: 2px;
     background: #9aa0a6;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    font-weight: 800;
-    line-height: 1;
-    color: #0d1117;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+    transition: width .12s ease;
 }
 
 .cc-marker.cc-editable {
     cursor: pointer;
 }
 
-.cc-marker.cc-editable:hover,
+.cc-marker.cc-editable:hover .cc-dot,
+.cc-marker.cc-editable:focus-visible .cc-dot {
+    width: 6px;
+}
+
 .cc-marker.cc-editable:focus-visible {
     outline: 2px solid #f4c430;
     outline-offset: 1px;
@@ -624,8 +620,12 @@ body.modal-open {
 .cc-proxy .cc-dot,
 .cc-paper_proxy .cc-dot      { background: #b083f0; }  /* purple: proxy, paper proxy */
 
-/* In the deck, but the collection has fewer matching copies than the decks claim: still green, with a "!". */
-.cc-in_deck_faulty .cc-dot::after { content: "!"; }
+/* In the deck, but the collection has fewer matching copies than the decks claim: still green, broken into
+   dashes so it stands out without a fourth colour. */
+.cc-in_deck_faulty .cc-dot {
+    background: repeating-linear-gradient(to bottom, #3fb950 0 6px, transparent 6px 9px);
+    box-shadow: none;
+}
 
 /* ── Collection marker editor popover (owner only) ───────────────────────── */
 
@@ -1160,7 +1160,9 @@ textarea.edit-deck-input {
     cursor: pointer;
 }
 .dv-cat-chip.is-active { border-color: #f4c430; color: #f4c430; }
-.dv-table .cc-marker { position: static; display: inline-flex; }
+/* In the table and the list the stripe stands in the flow as a short bar. */
+.dv-table .cc-marker,
+.dv-list-item .cc-marker { position: relative; display: inline-block; vertical-align: middle; height: 16px; }
 .dv-columns { margin-top: 10px; font-size: 0.85rem; color: #9aa0a6; }
 .dv-columns summary { cursor: pointer; min-height: 32px; }
 .dv-columns .dv-chip { margin-right: 12px; }
@@ -1180,7 +1182,7 @@ textarea.edit-deck-input {
 .dv-list-count { color: #9aa0a6; text-align: right; }
 .dv-list-cost { color: #9aa0a6; font-size: 0.82rem; white-space: nowrap; }
 .dv-list-price { white-space: nowrap; font-size: 0.85rem; }
-.dv-list-item .cc-marker { position: static; display: inline-flex; }
+
 
 @media (max-width: 640px) {
     .dv-toolbar { gap: 8px; }
@@ -1327,11 +1329,11 @@ textarea.edit-deck-input {
         margin: 2px 0 2px 6px;
     }
     .dv-chip input { width: 22px; height: 22px; }
+    /* Touch: a wider hit area along the stripe, still on the card's border. */
     .cc-marker.cc-editable::before {
         content: '';
         position: absolute;
-        inset: -11px;
-        border-radius: 50%;
+        top: 0; bottom: 0; left: 0; right: -8px;
     }
     .dv-list-item .dv-name-btn { width: 100%; }
     /* In table and list the dot is in the flow; make it the hit area's anchor. */
@@ -1345,10 +1347,10 @@ textarea.edit-deck-input {
 /* Card outside the commander's colors (spec S6c): a warning mark, never a block. */
 .dv-warn { color: #f4c430; margin-left: 6px; cursor: help; }
 .stack-card { position: relative; }
-/* Next to the collection marker, which has the top-left corner. */
+/* Top left, just right of the collection stripe on the card's border. */
 .stack-card > .dv-warn,
 .dv-board-strip-card > .dv-warn {
-    position: absolute; top: 5px; left: 31px; margin: 0; padding: 0 4px;
+    position: absolute; top: 4px; left: 10px; margin: 0; padding: 0 4px;
     background: rgba(20, 20, 20, 0.85); border-radius: 4px; font-size: 14px; line-height: 1.3;
 }
 

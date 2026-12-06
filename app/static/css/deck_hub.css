@@ -456,8 +456,12 @@
 .deck-overview #dv-boards .dv-boards-right .dv-seg-btn:hover,
 .deck-overview #dv-boards .dv-boards-right .dv-seg-btn:focus-visible { color: var(--color-accent); }
 .deck-overview #dv-boards .dv-boards-right .dv-export { margin-left: 0; }
-.deck-overview #dv-boards .dv-boards-right .dv-inline-form { margin: 0; display: inline-flex; }
-.deck-overview #dv-boards .dv-boards-right button.dv-seg-btn { border: 0; font: inherit; cursor: pointer; }
+/* "Optimize printings" is a form button; it looks and sizes like the "Check for changes" link next to it, so
+   the board bar keeps its height (a button would take the 40px minimum of .dv-seg-btn). */
+.deck-overview #dv-boards .dv-boards-right .dv-inline-form { margin: 0; display: contents; }
+.deck-overview #dv-boards .dv-boards-right button.dv-seg-btn {
+    min-height: 0; border: 0; padding: 5px 11px; font: inherit; line-height: inherit; cursor: pointer;
+}
 
 /* ── Change history: a tab-like button and its popup ───────────────────────────────────────────── */
 
