@@ -539,3 +539,16 @@ decklist and keep their folder.
 
 The other decks (366, statistics only) lose their empty default boards only. The data-loss check will report
 those boards as LOSS; nothing was on them. **Owner: accepted** (also the decklists for the two new-deck-page decks).
+
+### 12.7 Step 2 in the code (done before the split)
+
+- **2a:** the statistics code uses the name `StatsDeck` (for now an alias of `Deck`).
+- **2b:** `app/services/deck_link_service.py` holds every read or change across the link. Today a decklist's
+  statistics deck is the same row; step 3 changes only this module's bodies. Routed through it:
+  - the deck hub: games, wins, Elo and played version (`games_and_wins`, `elo_of`, `played_label_of`);
+  - My Decks: game counts and Elo (`game_counts`, `elo_of`);
+  - `deck_edit_service.game_count`, so the commander lock, the delete protection, `has_games` on the settings and
+    new-commander pages, and the restore all ask the link;
+  - the analysis bracket (`is_cedh`);
+  - a new version from the settings page, with the "Don't play the new version yet" box (`new_version`);
+  - the Elo shown on the Statistics page (`rated_elo`).

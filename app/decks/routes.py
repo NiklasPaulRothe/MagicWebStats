@@ -19,9 +19,9 @@ from app.services.deck_edit_service import (
     game_count, set_budget, update_details,
 )
 from app.services.deck_history import record_event, version_changes
+from app.services.deck_link_service import rated_elo
 from app.services.deck_version_service import results_per_version
 from app.services.deck_service import (
-    version_change, version_patch, version_rework,
     archive_deck, dearchive_deck, update_decklist,
     build_game_history,
 )
@@ -119,21 +119,20 @@ def deck_edit(deck_id):
             # list, so the overview would 404/no longer be the right place.
             return redirect(url_for('main.user', identifier=current_user.player_id))
 
-        bump = None
+        kind = None
         if form.version_changed.data:
-            bump, kind = version_change, 'change'
+            kind = 'change'
         elif form.version_patched.data:
-            bump, kind = version_patch, 'patch'
+            kind = 'patch'
         elif form.version_reworked.data:
-            bump, kind = version_rework, 'rework'
-        if bump is not None:
-            from app.services.deck_version_service import played_after_new_version, played_label
+            kind = 'rework'
+        if kind is not None:
+            from app.services import deck_link_service
             comment = form.version_comment.data.strip() if form.version_comment.data else None
-            played_before = played_label(deck)
-            new_version = bump(deck, comment)
             # The new version is the played one, unless the owner ticked "don't play the new version yet".
             keep = bool(form.keep_played_version.data)
-            played_after_new_version(deck, played_before, keep=keep)
+            new_version, played_before = deck_link_service.new_version(deck, kind, comment, keep_played=keep)
+            keep = keep and played_before is not None
             write_audit_log('deck_version', 'Deck', deck.id, f'Version {kind}: {deck.name} → {new_version}')
             db.session.commit()
             flash(_('Deck version updated to %(version)s.', version=new_version))
@@ -836,7 +835,7 @@ def deck_show(deck_id):
         updated_on=format_date(deck.last_change) if deck.last_change else None,
         decklist_url=(deck.decklist or deck.decksite) if cards_visible else None,
         # Rating is only shown once the deck has >= 5 counted games (else unrated).
-        elo=(round(deck.elo_rating) if deck.elo_rating is not None and (deck.elo_games or 0) >= 5 else None),
+        elo=rated_elo(deck),
         elo_rd=(round(deck.elo_rd) if deck.elo_rd is not None else None),
         commander=deck.image_uri or "/static/img/default_commander.png",
         games=row,

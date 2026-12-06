@@ -262,8 +262,9 @@ def set_budget(deck: Deck, user, raw) -> bool:
 
 
 def game_count(deck_id: int) -> int:
-    return db.session.scalar(
-        sa.select(sa.func.count()).select_from(Participant).where(Participant.deck_id == deck_id)) or 0
+    """Recorded games of the deck's linked statistics deck (decoupling plan 12.3)."""
+    from app.services.deck_link_service import game_count as linked_game_count
+    return linked_game_count(deck_id)
 
 
 def delete_deck(deck: Deck, user) -> str:

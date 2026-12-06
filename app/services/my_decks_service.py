@@ -18,10 +18,10 @@ import sqlalchemy as sa
 from app import db
 from app.formatting import format_date
 from app.models import (Color, ColorComponent, ColorIdentity, Deck, DeckBoard, DeckComponent, DeckFolder,
-                        DeckTag, Participant, Card, TAG_SOURCE_USER)
+                        DeckTag, Card, TAG_SOURCE_USER)
+from app.services import deck_link_service as link
 
 WUBRG = 'WUBRG'
-ELO_MIN_GAMES = 5
 
 
 def _art_crop(image_uri: Optional[str]) -> Optional[str]:
@@ -121,9 +121,7 @@ def load_my_decks(player_id: int) -> dict:
                 sa.select(DeckTag.deck_id, DeckTag.tag, DeckTag.source)
                 .where(DeckTag.deck_id.in_(ids)).order_by(DeckTag.tag)):
             tags.setdefault(deck_id, []).append({'tag': tag, 'user': source == TAG_SOURCE_USER})
-        games = dict(db.session.execute(
-            sa.select(Participant.deck_id, sa.func.count())
-            .where(Participant.deck_id.in_(ids)).group_by(Participant.deck_id)).all())
+        games = link.game_counts(ids)
     prices = deck_prices(ids)
     colors = _color_lookup()
     paths = _paths(folders)
@@ -132,7 +130,6 @@ def load_my_decks(player_id: int) -> dict:
     for d in decks:
         c = colors.get(d.color_identity) or colors['\x00colorless']
         price = prices.get(d.id, {'total': 0.0, 'missing': 0})
-        rated = d.elo_rating is not None and (d.elo_games or 0) >= ELO_MIN_GAMES
         deck_rows.append({
             'id': d.id,
             'name': d.name,
@@ -151,7 +148,7 @@ def load_my_decks(player_id: int) -> dict:
             'updated': d.updated_at.isoformat() if d.updated_at else None,
             'updated_label': format_date(d.updated_at) if d.updated_at else None,
             'games': int(games.get(d.id, 0)),
-            'elo': round(d.elo_rating) if rated else None,
+            'elo': link.elo_of(d),
             'price': price['total'],
             'price_missing': price['missing'],
         })
