@@ -118,7 +118,7 @@ def quick_add_deck():
     player_name = (data.get('player') or '').strip()
     color_identity = (data.get('color_identity') or '').strip()
     partner = (data.get('partner') or '').strip() or None
-    cedh = bool(data.get('cedh', False))
+    # A 'cedh' value is ignored: a deck is cEDH by its games (the deck flag is gone).
 
     # Validate required fields
     if not name:
@@ -162,7 +162,6 @@ def quick_add_deck():
         color_identity=color_identity,
         partner=partner,
         image_uri=img,
-        cedh=cedh,
         version=1,
         patch=0,
         change=0,

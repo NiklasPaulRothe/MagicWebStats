@@ -99,10 +99,20 @@ def test_tags_are_matched_ignoring_case_and_the_bracket_is_estimated(app, base):
 
 
 def test_cedh_decks_are_bracket_five(app, base):
+    """A cEDH deck by its games (the deck flag is gone): most of its games are cEDH games."""
+    from app.models import Game, Participant
     deck = _db.session.get(Deck, 1)
-    deck.cedh = True
+    assert analyse_deck(deck)['bracket']['value'] != '5'
+    _db.session.add(Game(id=1, date=date(2026, 1, 1), winner_id=1, cedh=True))
+    _db.session.flush()
+    _db.session.add(Participant(game_id=1, player_id=1, deck_id=1))
     _db.session.commit()
-    assert analyse_deck(deck)['bracket']['value'] == '5'
+    try:
+        assert analyse_deck(deck)['bracket']['value'] == '5'
+    finally:
+        _db.session.query(Participant).delete()
+        _db.session.query(Game).delete()
+        _db.session.commit()
 
 
 def test_prices_match_the_deck_header(app, base):

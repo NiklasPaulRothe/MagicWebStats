@@ -49,15 +49,16 @@ def seeded_detail(app):
         _db.session.flush()
 
         _db.session.add_all([
-            Deck(id=1, name="AzoActive", commander="Cmd1", player_id=1, active=True, color_identity="Azorius", cedh=False),
-            Deck(id=2, name="AzoArchived", commander="Cmd2", player_id=2, active=False, color_identity="Azorius", cedh=False),
-            Deck(id=3, name="AzoCedh", commander="Cmd3", player_id=1, active=True, color_identity="Azorius", cedh=True),
-            Deck(id=4, name="DimirActive", commander="Cmd4", player_id=2, active=True, color_identity="Dimir", cedh=False),
+            Deck(id=1, name="AzoActive", commander="Cmd1", player_id=1, active=True, color_identity="Azorius"),
+            Deck(id=2, name="AzoArchived", commander="Cmd2", player_id=2, active=False, color_identity="Azorius"),
+            # A cEDH deck by its games (the deck flag is gone): it plays the cEDH game 3.
+            Deck(id=3, name="AzoCedh", commander="Cmd3", player_id=1, active=True, color_identity="Azorius"),
+            Deck(id=4, name="DimirActive", commander="Cmd4", player_id=2, active=True, color_identity="Dimir"),
         ])
         _db.session.add_all([
             Game(id=1, date=date(2024, 6, 1), winner_id=1, cedh=False),
             Game(id=2, date=date(2024, 6, 2), winner_id=2, cedh=False),
-            Game(id=3, date=date(2024, 6, 3), winner_id=1, cedh=False),
+            Game(id=3, date=date(2024, 6, 3), winner_id=1, cedh=True),
         ])
         _db.session.flush()
 
@@ -103,8 +104,8 @@ def test_detail_performance_excludes_cedh(app, seeded_detail):
 def test_detail_games_share(app, seeded_detail):
     with app.app_context():
         d = get_color_identity_detail("Azorius")
-    # Azorius (non-cEDH) appears in g1 and g2 -> 2 of 3 total non-cEDH games.
-    assert d["games_share_pct"] == round(2 / 3 * 100, 1)
+    # Azorius appears in the casual games g1 and g2 -> 2 of 2 casual games (g3 is a cEDH game).
+    assert d["games_share_pct"] == 100.0
 
 
 def test_detail_decks_breakdown_includes_archived(app, seeded_detail):

@@ -18,6 +18,7 @@ from app.models import (
     Player, Deck, ColorIdentity, ColorComponent, Color,
     Participant, Game, DeckComponent,
 )
+from app.services.deck_mode_service import cedh_deck_clause
 
 logger = logging.getLogger(__name__)
 
@@ -873,7 +874,7 @@ def get_deck_highlights(player_id: int, min_games_best: int = 5) -> dict:
         sa.select(Deck.id, Deck.name, Deck.commander, Deck.elo_rating)
         .where(Deck.player_id == player_id)
         .where(Deck.active == True)  # noqa: E712
-        .where(Deck.cedh != True)  # noqa: E712
+        .where(sa.not_(cedh_deck_clause(Deck.id)))      # cEDH decks by their games (decks.cedh is gone)
         .where(Deck.elo_rating.is_not(None))
         .where(Deck.elo_games >= 5)
         .order_by(Deck.elo_rating.desc(), Deck.name)
@@ -1025,10 +1026,9 @@ def get_aggregate_elo(player_id: int) -> int | None:
 
     Averages ``Deck.elo_rating`` over the player's **active**, non-cEDH decks
     that have a rating (``elo_rating IS NOT NULL``), then rounds the result to a
-    whole number (Req 8.4). cEDH decks are excluded via the ``Deck.cedh`` flag
-    to stay consistent with the rest of the profile (Req 8.2); the ``cedh``
-    column is nullable, so ``Deck.cedh != True`` keeps decks whose flag is NULL
-    or False.
+    whole number (Req 8.4). cEDH decks are excluded to stay consistent with the
+    rest of the profile (Req 8.2): a deck is a cEDH deck when most of its games
+    are cEDH games (``deck_mode_service``; the deck flag is gone).
 
     The average is computed in a single ``func.avg`` aggregate query (no row
     fetch). ``func.avg`` ignores NULL ratings, but the NULL filter is kept
@@ -1047,7 +1047,7 @@ def get_aggregate_elo(player_id: int) -> int | None:
         sa.select(func.avg(Deck.elo_rating))
         .where(Deck.player_id == player_id)
         .where(Deck.active == True)  # noqa: E712
-        .where(Deck.cedh != True)  # noqa: E712
+        .where(sa.not_(cedh_deck_clause(Deck.id)))      # cEDH decks by their games (decks.cedh is gone)
         .where(Deck.elo_rating.is_not(None))  # exclude unrated decks (NULL)
         .where(Deck.elo_games >= 5)  # and decks below the 5-game gate
     )
@@ -1407,7 +1407,7 @@ def get_color_identity_detail(name: str) -> dict | None:
         .join(Game, Game.id == Participant.game_id)
         .join(Deck, Deck.id == Participant.deck_id)
         .where(Participant.color_identity == name)
-        .where(Deck.cedh == False)  # noqa: E712
+        .where(Game.cedh.is_not(True))      # casual games by the game's flag (decks.cedh is gone)
     ) or 0
     wins = db.session.scalar(
         sa.select(func.count())
@@ -1415,7 +1415,7 @@ def get_color_identity_detail(name: str) -> dict | None:
         .join(Game, Game.id == Participant.game_id)
         .join(Deck, Deck.id == Participant.deck_id)
         .where(Participant.color_identity == name)
-        .where(Deck.cedh == False)  # noqa: E712
+        .where(Game.cedh.is_not(True))      # casual games by the game's flag (decks.cedh is gone)
         .where(Game.winner_id == Participant.player_id)
     ) or 0
     winrate = round((wins / games) * 100, 1) if games else 0.0
@@ -1432,7 +1432,7 @@ def get_color_identity_detail(name: str) -> dict | None:
         .join(Game, Game.id == Participant.game_id)
         .join(Deck, Deck.id == Participant.deck_id)
         .where(Participant.color_identity == name)
-        .where(Deck.cedh == False)  # noqa: E712
+        .where(Game.cedh.is_not(True))      # casual games by the game's flag (decks.cedh is gone)
     ) or 0
     games_share_pct = round((games_with_color / total_games) * 100, 1) if total_games else 0.0
 
@@ -1656,7 +1656,8 @@ def compute_playgroup_dashboard(cedh: bool = False) -> dict:
 
     active_decks = db.session.scalar(
         sa.select(func.count()).select_from(Deck)
-        .where(Deck.active.is_(True), Deck.cedh.is_(bool(cedh)))
+        .where(Deck.active.is_(True),
+               cedh_deck_clause(Deck.id) if cedh else sa.not_(cedh_deck_clause(Deck.id)))
     ) or 0
 
     if cedh:

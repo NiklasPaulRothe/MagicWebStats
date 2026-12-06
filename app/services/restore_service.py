@@ -380,7 +380,7 @@ def _details(deck: Deck, backup: dict, keep_identity: bool) -> None:
     deck.decksite = _str(backup.get('decksite')) or None
     deck.archidekt_id = _str(backup.get('archidekt_id')) or None
     deck.pinned = bool(backup.get('pinned'))
-    deck.cedh = bool(backup.get('cedh'))
+    # 'cedh' in older backups is ignored: a deck is cEDH by its games (the deck flag is gone).
     deck.active = bool(backup.get('active', True))
     played = _str(backup.get('played_version'))
     deck.played_version = played if is_label(played) else None

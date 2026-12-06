@@ -32,10 +32,11 @@ def seeded(app, monkeypatch):
         _db.session.add_all([Player(id=i, name=f"P{i}") for i in (1, 2, 3)])
         _db.session.flush()
         _db.session.add_all([
-            Deck(id=1, name="Casual A", commander="A", player_id=1, color_identity="C", active=True, cedh=False),
-            Deck(id=2, name="Casual B", commander="B", player_id=2, color_identity="C", active=True, cedh=False),
-            Deck(id=3, name="Casual C", commander="C", player_id=3, color_identity="C", active=True, cedh=False),
-            Deck(id=4, name="Turbo", commander="T", player_id=1, color_identity="C", active=True, cedh=True),
+            Deck(id=1, name="Casual A", commander="A", player_id=1, color_identity="C", active=True),
+            Deck(id=2, name="Casual B", commander="B", player_id=2, color_identity="C", active=True),
+            Deck(id=3, name="Casual C", commander="C", player_id=3, color_identity="C", active=True),
+            # A cEDH deck by its games: it plays only the two cEDH games below.
+            Deck(id=4, name="Turbo", commander="T", player_id=1, color_identity="C", active=True),
         ])
         _db.session.flush()
 

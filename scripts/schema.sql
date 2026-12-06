@@ -131,6 +131,8 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.decks (
     last_rework    DATE NOT NULL DEFAULT current_date,
     last_change    DATE NOT NULL DEFAULT current_date,
     last_patch     DATE NOT NULL DEFAULT current_date,
+    -- Not used any more (decoupling plan 10.1, migration deckbuilder/026): a deck is cEDH by its games. Kept
+    -- until a later migration drops it.
     cedh           BOOLEAN NOT NULL DEFAULT false,
     version        INTEGER NOT NULL DEFAULT 0 CHECK (version >= 0),
     patch          INTEGER NOT NULL DEFAULT 0 CHECK (patch >= 0),
@@ -1083,10 +1085,26 @@ JOIN magic_stats_owner.decks d ON p.deck_id = d.id
 JOIN magic_stats_owner.color_identities ci ON p.color_identity = ci.name
 JOIN magic_stats_owner.color_components cic ON ci.name = cic.color_identity
 JOIN magic_stats_owner.colors c ON cic.color = c.name
-WHERE g.cedh = false AND d.cedh = false
+-- Casual games by the game's own flag; decks.cedh is no longer used (migration deckbuilder/026).
+WHERE g.cedh = false
 GROUP BY c.name;
 
+-- Decks per player and colour: active decks that are not cEDH decks by their games (more than half of the games
+-- cEDH; no games = casual). decks.cedh is no longer used (migration deckbuilder/026).
 CREATE OR REPLACE VIEW magic_stats_owner.v_color_usage_player AS
+WITH deck_mode AS (
+    SELECT p.deck_id,
+           COUNT(*) FILTER (WHERE g.cedh) * 2 > COUNT(*) AS is_cedh
+    FROM magic_stats_owner.participants p
+    JOIN magic_stats_owner.games g ON g.id = p.game_id
+    GROUP BY p.deck_id
+),
+casual_decks AS (
+    SELECT d.*
+    FROM magic_stats_owner.decks d
+    LEFT JOIN deck_mode m ON m.deck_id = d.id
+    WHERE d.active = true AND COALESCE(m.is_cedh, false) = false
+)
 SELECT
     p.name AS "Player",
     COUNT(DISTINCT d.id) AS "Decks",
@@ -1097,12 +1115,12 @@ SELECT
     ROUND(SUM(CASE WHEN cc.color = 'Green' THEN 1 ELSE 0 END)::numeric * 100.0 / NULLIF(COUNT(DISTINCT d.id), 0)::numeric, 2) AS green,
     (SELECT ROUND(AVG(ci_1.amount), 2)
      FROM magic_stats_owner.players p_1
-     JOIN magic_stats_owner.decks d_1 ON p_1.id = d_1.player_id
+     JOIN casual_decks d_1 ON p_1.id = d_1.player_id
      JOIN magic_stats_owner.color_identities ci_1 ON d_1.color_identity = ci_1.name
-     WHERE p_1.name = p.name AND d_1.active = true AND d_1.cedh = false
+     WHERE p_1.name = p.name
      GROUP BY p_1.id) AS avg_number_of_colors
 FROM magic_stats_owner.players p
-JOIN magic_stats_owner.decks d ON d.player_id = p.id AND d.active = true AND d.cedh = false
+JOIN casual_decks d ON d.player_id = p.id
 JOIN magic_stats_owner.color_identities ci ON ci.name = d.color_identity
 LEFT JOIN magic_stats_owner.color_components cc ON cc.color_identity = d.color_identity
 LEFT JOIN magic_stats_owner.colors c ON cc.color = c.name

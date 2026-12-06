@@ -12,9 +12,11 @@ gate — these tests exercise that.
 Validates: Requirements 8.1, 8.2, 8.3, 8.4
 """
 
+from datetime import date
+
 import pytest
 
-from app.models import Player, Deck, ColorIdentity
+from app.models import Player, Deck, ColorIdentity, Game, Participant
 from app.services.stats_service import get_aggregate_elo
 
 
@@ -36,6 +38,8 @@ def seeded(app, db_session):
     Player 4 owns only a below-gate deck (gate-only empty-state check).
     """
     with app.app_context():
+        db_session.query(Participant).delete()
+        db_session.query(Game).delete()
         db_session.query(Deck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
@@ -51,10 +55,16 @@ def seeded(app, db_session):
         def add_deck(did, pid, elo, games=12, active=True, cedh=False):
             deck = Deck(
                 id=did, name=f"Deck{did}", commander=f"Cmd{did}",
-                player_id=pid, active=active, cedh=cedh,
+                player_id=pid, active=active,
                 color_identity="TestColor", elo_rating=elo, elo_games=games,
             )
             db_session.add(deck)
+            if cedh:
+                # A cEDH deck by its games (the deck flag is gone): one cEDH game with this deck.
+                db_session.flush()
+                db_session.add(Game(id=900 + did, date=date(2025, 1, 1), cedh=True, winner_id=pid))
+                db_session.flush()
+                db_session.add(Participant(game_id=900 + did, player_id=pid, deck_id=did))
             # elo_rating has no default now (unrated = NULL), but flushing after
             # construction keeps the explicit None robust across backends.
             if elo is None:

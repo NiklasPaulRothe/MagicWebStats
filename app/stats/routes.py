@@ -440,7 +440,6 @@ def deck_add():
             color_identity = form.color_identity.data,
             partner = partner,
             image_uri = img,
-            cedh = form.cedh.data,
             version = 1,
             patch = 0,
             change = 0,

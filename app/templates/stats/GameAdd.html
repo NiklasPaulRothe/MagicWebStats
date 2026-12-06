@@ -277,10 +277,6 @@
                 <label for="new-deck-ci">{{ _('Color Identity') }}</label>
                 <select id="new-deck-ci"></select>
             </div>
-            <div class="modal-field modal-field--inline">
-                <input type="checkbox" id="new-deck-cedh">
-                <label for="new-deck-cedh">{{ _('cEDH') }}</label>
-            </div>
             <div class="modal-error" id="add-deck-error"></div>
             <div class="modal-actions">
                 <button type="button" id="add-deck-cancel" class="modal-btn modal-btn--cancel">{{ _('Cancel') }}</button>
@@ -427,7 +423,6 @@
             document.getElementById('new-deck-name').value = '';
             document.getElementById('new-deck-commander').value = '';
             document.getElementById('new-deck-partner').value = '';
-            document.getElementById('new-deck-cedh').checked = false;
             deckError.textContent = '';
             deckModal.style.display = 'flex';
             document.getElementById('new-deck-name').focus();
@@ -448,7 +443,6 @@
             const partner = document.getElementById('new-deck-partner').value.trim();
             const player = deckPlayerSel.value;
             const colorIdentity = deckCiSel.value;
-            const cedh = document.getElementById('new-deck-cedh').checked;
 
             if (!name || !commander || !player || !colorIdentity) {
                 deckError.textContent = t('Name, Commander, Player, and Color Identity are required');
@@ -460,7 +454,7 @@
                 const resp = await fetch('/api/quick-add-deck', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
-                    body: JSON.stringify({name, commander, partner, player, color_identity: colorIdentity, cedh})
+                    body: JSON.stringify({name, commander, partner, player, color_identity: colorIdentity})
                 });
                 const respData = await resp.json();
                 if (!resp.ok) {

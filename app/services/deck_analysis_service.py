@@ -391,7 +391,9 @@ def identity_letters(deck) -> Optional[str]:
 
 
 def analyse_deck(deck) -> dict:
-    result = analyse(load_lines(deck), fmt=deck.format, cedh=bool(deck.cedh), budget=deck.budget_eur)
+    # A cEDH deck (bracket 5) is one whose games are mostly cEDH games; the deck flag is gone.
+    from app.services.deck_mode_service import is_cedh_deck
+    result = analyse(load_lines(deck), fmt=deck.format, cedh=is_cedh_deck(deck.id), budget=deck.budget_eur)
     result['categories'] = categories_of(deck)
     result['identity'] = identity_letters(deck)
     return result

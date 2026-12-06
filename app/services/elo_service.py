@@ -379,9 +379,11 @@ def recalculate_all_elo(
     participants, or with fewer than 2 valid decks, are skipped.
 
     cEDH is excluded from the rating system entirely: cEDH games (``game.cedh``)
-    are skipped, and cEDH decks (``deck.cedh``) never participate or count as
-    opponents -- even in a non-cEDH pod. A cEDH deck therefore ends with 0
-    counted games and is returned unrated (persisted as NULL).
+    are skipped, and cEDH decks never participate or count as opponents -- even
+    in a non-cEDH pod. A deck is a cEDH deck when more than half of its games are
+    cEDH games (``deck_mode_service``; the deck flag ``decks.cedh`` is gone). A
+    cEDH deck therefore ends with 0 counted games and is returned unrated
+    (persisted as NULL).
 
     Returns one ``EloResult`` per deck (rating, games_played, confidence
     interval). The caller persists and applies the min-games gate.
@@ -391,7 +393,10 @@ def recalculate_all_elo(
     # valid participants and never count as opponents (even in a non-cEDH pod).
     # Keeping them out of known_ids achieves both via _valid_pod. They still get
     # an EloResult with 0 games -> persisted as NULL (unrated), which is correct.
-    known_ids = {deck.id for deck in decks if not getattr(deck, "cedh", False)}
+    from app.services.deck_mode_service import cedh_deck_ids
+    cedh_ids = cedh_deck_ids(games, participants_by_game)
+    # A deck object may still carry a ``cedh`` attribute (plain test objects); a real Deck no longer has one.
+    known_ids = {deck.id for deck in decks if deck.id not in cedh_ids and not getattr(deck, "cedh", False)}
 
     # Total valid games per deck (used to know whether an unrated opponent could
     # still reach the 5-game gate; the same every pass). Computed once.

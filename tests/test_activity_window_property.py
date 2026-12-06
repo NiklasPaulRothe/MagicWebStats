@@ -145,7 +145,6 @@ def test_activity_window_filtering(app, db_session, data):
                 commander="TestCommander",
                 player_id=player_id_counter,
                 color_identity="TestCI",
-                cedh=False,
             )
             db_session.add(deck)
             db_session.flush()

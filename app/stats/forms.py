@@ -26,7 +26,6 @@ class DeckAddForm(FlaskForm):
     commander = StringField(_l('Commander'), validators=[DataRequired()])
     player = SelectField(_l('Player'), choices=[])
     color_identity = SelectField(_l('Color Identity'), choices=[])
-    cedh = BooleanField(_l('Cedh'), default=False)
     partner = StringField(_l('Partner'))
     submit = SubmitField(_l('Add Deck'))
 

@@ -104,7 +104,7 @@ def _deck_dict(deck: Deck, folder: list[str] | None, lines: list[dict], tag_name
         'visibility': deck.visibility, 'notes': deck.notes, 'primer': deck.primer,
         'budget_eur': _money(deck.budget_eur),
         'image_uri': deck.image_uri, 'decklist': deck.decklist, 'decksite': deck.decksite,
-        'archidekt_id': deck.archidekt_id, 'pinned': bool(deck.pinned), 'cedh': bool(deck.cedh),
+        'archidekt_id': deck.archidekt_id, 'pinned': bool(deck.pinned),
         'active': bool(deck.active), 'version': [deck.version or 0, deck.patch or 0, deck.change or 0],
         'played_version': deck.played_version, 'folder': folder or [],
         'tags': [{'tag': t.tag, 'source': t.source} for t in db.session.scalars(

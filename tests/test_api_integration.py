@@ -93,7 +93,6 @@ def seed_data(db_session):
         partner=None,
         elo_rating=620.0,
         decklist="https://example.com/aesi",
-        cedh=False,
     )
     deck_alice_active2 = Deck(
         id=2,
@@ -105,7 +104,6 @@ def seed_data(db_session):
         partner="Kydele, Chosen of Kruphix",
         elo_rating=580.0,
         decklist=None,
-        cedh=False,
     )
     deck_alice_archive = Deck(
         id=3,
@@ -117,7 +115,6 @@ def seed_data(db_session):
         partner=None,
         elo_rating=500.0,
         decklist="https://example.com/rakdos",
-        cedh=False,
     )
     deck_bob_active = Deck(
         id=4,
@@ -129,7 +126,6 @@ def seed_data(db_session):
         partner=None,
         elo_rating=600.0,
         decklist=None,
-        cedh=False,
     )
     db_session.add_all([deck_alice_active1, deck_alice_active2, deck_alice_archive, deck_bob_active])
 

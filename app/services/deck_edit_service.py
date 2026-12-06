@@ -294,7 +294,7 @@ def clone_deck(deck: Deck, user) -> Deck:
     copy = Deck(
         name=unique_copy_name(deck.player_id, deck.name), commander=deck.commander,
         partner=deck.partner, color_identity=deck.color_identity, player_id=deck.player_id,
-        image_uri=deck.image_uri, cedh=deck.cedh, format=deck.format, status=deck.status,
+        image_uri=deck.image_uri, format=deck.format, status=deck.status,
         visibility=deck.visibility, notes=deck.notes, active=True, folder_id=deck.folder_id,
         version=1, patch=0, change=0,
         last_rework=sa.func.current_date(), last_patch=sa.func.current_date(),

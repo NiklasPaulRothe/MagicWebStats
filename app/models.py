@@ -149,7 +149,9 @@ class Deck(db.Model):
     last_patch: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.Date, default=sa.func.current_date()
     )
-    cedh: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean, default=False)
+    # No cEDH flag on the deck any more (decoupling plan 10.1): a game is casual or cEDH by games.cedh, and a deck is
+    # a cEDH deck when most of its games are (app/services/deck_mode_service.py). The column decks.cedh is left in
+    # the database until a later migration drops it; nothing reads or writes it.
     version: so.Mapped[Optional[int]] = so.mapped_column(
         sa.Integer, default=0
     )

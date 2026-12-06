@@ -484,12 +484,12 @@ def get_player_stats_by_year(session: Session, year: int) -> list[PlayerStatsRes
 def get_color_data(session: Session) -> list[ColorDataResult]:
     """Compute game counts, win counts and winrate per color identity.
 
-    Excludes games where the participant's deck has cedh=True.
+    Excludes cEDH games (the game's flag; the deck flag is gone).
     Excludes color identities with zero qualifying (non-cEDH) games.
     """
 
     # The color identity is the one the deck had at game time (participant
-    # snapshot, spec S5a); the deck's cEDH flag stays live.
+    # snapshot, spec S5a); casual or cEDH is the game's own flag.
 
     # Correlated subquery: count of non-cEDH games for each color identity
     game_count = (
@@ -498,7 +498,7 @@ def get_color_data(session: Session) -> list[ColorDataResult]:
         .join(Game, Game.id == Participant.game_id)
         .join(Deck, Deck.id == Participant.deck_id)
         .where(Participant.color_identity == ColorIdentity.name)
-        .where(Deck.cedh == False)
+        .where(Game.cedh.is_not(True))      # casual games by the game's flag (decks.cedh is gone)
         .correlate(ColorIdentity)
         .scalar_subquery()
     )
@@ -511,7 +511,7 @@ def get_color_data(session: Session) -> list[ColorDataResult]:
         .join(Deck, Deck.id == Participant.deck_id)
         .where(Game.winner_id == Participant.player_id)
         .where(Participant.color_identity == ColorIdentity.name)
-        .where(Deck.cedh == False)
+        .where(Game.cedh.is_not(True))
         .correlate(ColorIdentity)
         .scalar_subquery()
     )

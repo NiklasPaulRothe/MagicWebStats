@@ -13,6 +13,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.models import Deck, Player
+from app.services.deck_mode_service import cedh_deck_clause
 from app.services.pod_balancer import (
     MAX_PLAYERS,
     MIN_PLAYERS,
@@ -38,7 +39,7 @@ def _eligible_decks_stmt():
         sa.select(Deck)
         .where(
             Deck.active.is_(True),
-            sa.or_(Deck.cedh.is_(False), Deck.cedh.is_(None)),
+            sa.not_(cedh_deck_clause(Deck.id)),          # cEDH decks by their games (decks.cedh is gone)
             Deck.elo_rating.is_not(None),
             Deck.elo_games >= MIN_RATED_GAMES,
         )

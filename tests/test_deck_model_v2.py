@@ -29,9 +29,9 @@ def base(app):
         _db.session.flush()
         _db.session.add_all([
             Deck(id=1, name="Shared Name", commander="Old Cmd", partner="Old Partner", player_id=1,
-                 active=True, color_identity="Azorius", cedh=False),
+                 active=True, color_identity="Azorius"),
             Deck(id=2, name="Other", commander="Bob Cmd", player_id=2, active=True,
-                 color_identity="Esper", cedh=False),
+                 color_identity="Esper"),
         ])
         _db.session.commit()
         yield
@@ -79,7 +79,7 @@ def test_changing_the_deck_does_not_change_old_games(app, base):
 def test_changing_a_participants_deck_takes_the_new_decks_values(app, base):
     _game()
     _db.session.add(Deck(id=3, name="Third", commander="Third Cmd", player_id=1, active=True,
-                         color_identity="Esper", cedh=False))
+                         color_identity="Esper"))
     _db.session.commit()
     p = _db.session.get(Participant, (1, 1))
     p.deck_id = 3
@@ -111,7 +111,7 @@ def test_update_game_keeps_snapshot_for_the_same_deck(app, base, monkeypatch):
     _db.session.get(Deck, 2).commander = "Bob New"
     _db.session.commit()
     _db.session.add(Deck(id=3, name="Bob Two", commander="Bob Two Cmd", player_id=2, active=True,
-                         color_identity="Esper", cedh=False))
+                         color_identity="Esper"))
     _db.session.commit()
 
     update_game(game, participants=[ParticipantInput(player_id=1, deck_id=1, seat=1),
