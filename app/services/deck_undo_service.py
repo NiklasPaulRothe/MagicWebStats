@@ -410,6 +410,8 @@ def describe_event(event: DeckEvent) -> str:
     if k == 'board_delete':
         return _('Board %(name)s deleted', name=name)
     if k == 'collection_mark':
+        if d.get('optimize'):
+            return _('Printings optimized (%(count)s cards)', count=d.get('count', 0))
         return _('Collection marking changed')
     if k == 'details':
         return _('Deck details changed: %(fields)s', fields=', '.join(f for f in d if f in DECK_FIELDS))

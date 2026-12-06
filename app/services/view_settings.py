@@ -28,7 +28,7 @@ GROUP_KEYS = ('type', 'category', 'tag', 'color', 'color_identity', 'cmc', 'rari
 SORT_KEYS = ('name', 'cmc', 'type', 'color', 'rarity', 'set', 'price', 'count', 'collection')
 CATEGORY_MODES = ('main', 'all')
 TABLE_COLUMNS = ('count', 'name', 'mana_cost', 'type', 'set', 'finish', 'price', 'collection')
-COLLECTION_STATUSES = ('in_deck_ok', 'in_deck_faulty', 'proxy', 'available',
+COLLECTION_STATUSES = ('in_deck_ok', 'in_deck_faulty', 'proxy', 'paper_proxy', 'available',
                        'owned_no_copy', 'owned_other', 'not_owned')
 COLORS = ('W', 'U', 'B', 'R', 'G', 'C', 'M')
 

@@ -75,9 +75,9 @@ def missing_cards(player_id: int, deck: Deck) -> dict:
         key = _pool_key(line.card_id, line.physical_finish, line.physical_language)
         count = line.count or 1
         card = cards.get(line.card_id)
-        if line.physical_status in ('in_deck', 'proxy'):
+        if line.physical_status in ('in_deck', 'proxy', 'paper_proxy'):
             covered, missing = count, 0
-            state = 'in_deck' if line.physical_status == 'in_deck' else 'proxy'
+            state = 'in_deck' if line.physical_status == 'in_deck' else 'proxy'   # both proxies count as proxy
         else:
             pool_free = free_left.setdefault(key, max(0, owned.get(key, 0) - claimed.get(key, 0)))
             covered = min(count, pool_free)

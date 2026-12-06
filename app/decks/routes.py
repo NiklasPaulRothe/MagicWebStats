@@ -3012,3 +3012,26 @@ def deck_sync_apply(deck_id):
             added=len(diff['added']), removed=len(diff['removed']), changed=len(diff['changed']),
             marks=result['marks_restored']))
     return redirect(url_for('decks.deck_overview', deck_id=deck_id))
+
+
+@bp.route('/<int:deck_id>/optimize-printings', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_optimize_printings(deck_id):
+    """Printing optimizer (owner): every unmarked card gets an owned printing, one undo step."""
+    from app.services.printing_optimizer_service import optimize_printings
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    try:
+        result = optimize_printings(deck, current_user)
+        db.session.commit()
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+        return redirect(url_for('decks.deck_overview', deck_id=deck_id))
+    if result['changed']:
+        flash(_('Printings optimized: %(changed)s cards changed; %(free)s with a free copy, %(no_copy)s without a '
+                'free copy, %(not_owned)s not owned.', **result))
+    else:
+        flash(_('Nothing to optimize: every unmarked card already has the best owned printing.'))
+    return redirect(url_for('decks.deck_overview', deck_id=deck_id))

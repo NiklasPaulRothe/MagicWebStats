@@ -692,6 +692,7 @@ def classify_deck_ownership(player_id: int, card_ids: Iterable[str]) -> dict[str
 DECK_STATUS_IN_DECK_OK = "in_deck_ok"
 DECK_STATUS_IN_DECK_FAULTY = "in_deck_faulty"
 DECK_STATUS_PROXY = "proxy"
+DECK_STATUS_PAPER_PROXY = "paper_proxy"
 DECK_STATUS_AVAILABLE = "available"
 DECK_STATUS_OWNED_NO_COPY = "owned_no_copy"
 DECK_STATUS_OWNED_OTHER = "owned_other"
@@ -704,7 +705,9 @@ COLL_STATUS_OTHER_PRINTING = "owned_different_printing_available"
 COLL_STATUS_NO_COPY = "owned_no_copy_available"
 COLL_STATUS_NOT_OWNED = "not_owned"
 
-VALID_PHYSICAL_STATUSES = ("unset", "in_deck", "proxy")
+VALID_PHYSICAL_STATUSES = ("unset", "in_deck", "proxy", "paper_proxy")
+# Marks that are proxies: they never claim a copy of the collection (migration deckbuilder/030).
+PROXY_STATUSES = ("proxy", "paper_proxy")
 
 
 def _norm(value: str | None) -> str:
@@ -805,21 +808,20 @@ def get_collection_finish_language_options(player_id: int) -> dict[str, list[str
 
 
 def compute_deck_collection_status(player_id: int, deck_id: int) -> dict[int, dict]:
-    """Resolve each in-deck component's collection status for a deck.
+    """Resolve the collection status of every component of a deck, on every board (the sideboard and the
+    maybeboard show markers too).
 
     Returns a mapping deck_component_id -> {
         'status': one of DECK_STATUS_*,
-        'physical_status': 'unset'|'in_deck'|'proxy',
+        'physical_status': 'unset'|'in_deck'|'proxy'|'paper_proxy',
         'finish': str|None, 'language': str|None,
         'owned': int, 'claimed': int,
     }. Mirrors v_deck_card_collection_status.
     """
-    from app.models import Deck, DeckBoard, DeckComponent
+    from app.models import DeckComponent
 
     components = db.session.scalars(
-        sa.select(DeckComponent)
-        .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
-        .where(DeckComponent.deck_id == deck_id, DeckBoard.counts_deck.is_(True))
+        sa.select(DeckComponent).where(DeckComponent.deck_id == deck_id)
     ).all()
     if not components:
         return {}
@@ -873,6 +875,8 @@ def compute_deck_collection_status(player_id: int, deck_id: int) -> dict[int, di
             )
         elif comp.physical_status == "proxy":
             status = DECK_STATUS_PROXY
+        elif comp.physical_status == "paper_proxy":
+            status = DECK_STATUS_PAPER_PROXY
         else:  # unset
             if owned_n > claimed_n:
                 # A free copy of this exact printing+finish+language exists.
@@ -998,6 +1002,7 @@ DECK_STATUS_LABELS = {
     DECK_STATUS_IN_DECK_OK: _l("In deck (physical)"),
     DECK_STATUS_IN_DECK_FAULTY: _l("In deck (copy missing)"),
     DECK_STATUS_PROXY: _l("Proxy"),
+    DECK_STATUS_PAPER_PROXY: _l("Paper proxy"),
     DECK_STATUS_AVAILABLE: _l("Available"),
     DECK_STATUS_OWNED_NO_COPY: _l("No free copy"),
     DECK_STATUS_OWNED_OTHER: _l("Owned (other printing)"),

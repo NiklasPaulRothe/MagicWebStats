@@ -730,13 +730,12 @@
     color: #0d1117;
     white-space: nowrap;
 }
-.cc-deck-status.cc-coll-in_deck_ok     { background: #3fb950; }
-.cc-deck-status.cc-coll-available      { background: #58a6ff; }
-.cc-deck-status.cc-coll-owned_other    { background: #a371f7; color: #fff; }
-.cc-deck-status.cc-coll-owned_no_copy  { background: #d29922; }
-.cc-deck-status.cc-coll-proxy          { background: #8b949e; }
-.cc-deck-status.cc-coll-not_owned      { background: #6e7681; color: #fff; }
-.cc-deck-status.cc-coll-in_deck_faulty { background: #f85149; color: #fff; }
+/* The same three colours as the deck markers: green in the deck, purple proxies, grey the rest. */
+.cc-deck-status                        { background: #9aa0a6; }
+.cc-deck-status.cc-coll-in_deck_ok,
+.cc-deck-status.cc-coll-in_deck_faulty { background: #3fb950; }
+.cc-deck-status.cc-coll-proxy,
+.cc-deck-status.cc-coll-paper_proxy    { background: #b083f0; }
 
 
 /* Card oracle text in the popup (single- or double-faced). */

@@ -78,6 +78,13 @@
         {% endif %}
         {# Check for changes and export are actions on the deck, not boards: they sit on the right. #}
         <div class="dv-boards-right">
+        {% if is_owner %}
+        <form method="post" action="{{ url_for('decks.deck_optimize_printings', deck_id=deck_id) }}" class="dv-inline-form"
+              onsubmit="return confirm({{ _('Set every unmarked card to a printing you own? One undo step reverts it.')|tojson }});">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="dv-seg-btn" title="{{ _('Set every unmarked card to a printing you own, one with a free copy where possible') }}">{{ _('Optimize printings') }}</button>
+        </form>
+        {% endif %}
         {% if is_owner and deck_has_source %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_sync_check', deck_id=deck_id) }}">{{ _('Check for changes') }}</a>{% endif %}
         <details class="dv-export" id="dv-export">
             <summary class="dv-seg-btn">{{ _('Export') }}</summary>
@@ -174,7 +181,7 @@
         {% if has_viewer %}
         <fieldset class="dv-colors">
             <legend>{{ _('Collection status') }}</legend>
-            {% for s in ['in_deck_ok', 'in_deck_faulty', 'proxy', 'available', 'owned_no_copy', 'owned_other', 'not_owned'] %}
+            {% for s in ['in_deck_ok', 'in_deck_faulty', 'proxy', 'paper_proxy', 'available', 'owned_no_copy', 'owned_other', 'not_owned'] %}
             <label class="dv-chip"><input type="checkbox" data-filter-status="{{ s }}"> <span data-status-label="{{ s }}"></span></label>
             {% endfor %}
         </fieldset>
@@ -583,6 +590,7 @@
             <button type="button" class="cc-status-btn" data-value="unset">{{ _('Unset') }}</button>
             <button type="button" class="cc-status-btn" data-value="in_deck">{{ _('In deck') }}</button>
             <button type="button" class="cc-status-btn" data-value="proxy">{{ _('Proxy') }}</button>
+            <button type="button" class="cc-status-btn" data-value="paper_proxy">{{ _('Paper proxy') }}</button>
         </div>
     </div>
     <div class="cc-editor-row">

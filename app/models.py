@@ -939,6 +939,7 @@ class DeckComponent(db.Model):
     #               one collection copy matching this card's printing
     #               (card_id) + physical_finish + physical_language.
     #   'proxy'   — this card is a proxy; it claims no collection copy.
+    #   'paper_proxy' — a paper printout; like 'proxy' it claims no copy (migration deckbuilder/030).
     # Marking a card never changes its printing/finish/language — those are
     # edited separately. The physical_finish / physical_language the claim is
     # matched against are stored here (NULL until the owner sets them).

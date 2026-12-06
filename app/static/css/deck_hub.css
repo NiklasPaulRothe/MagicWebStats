@@ -456,6 +456,8 @@
 .deck-overview #dv-boards .dv-boards-right .dv-seg-btn:hover,
 .deck-overview #dv-boards .dv-boards-right .dv-seg-btn:focus-visible { color: var(--color-accent); }
 .deck-overview #dv-boards .dv-boards-right .dv-export { margin-left: 0; }
+.deck-overview #dv-boards .dv-boards-right .dv-inline-form { margin: 0; display: inline-flex; }
+.deck-overview #dv-boards .dv-boards-right button.dv-seg-btn { border: 0; font: inherit; cursor: pointer; }
 
 /* ── Change history: a tab-like button and its popup ───────────────────────────────────────────── */
 

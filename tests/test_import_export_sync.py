@@ -447,6 +447,23 @@ def test_reload_keeping_marks_without_a_user(app, linked):
     assert event.user_id is None
 
 
+def test_reload_keeps_the_printing_of_cards_already_in_the_deck(app, linked):
+    """Owner decision 7.12.2026: a card already in the deck keeps its printing, finish and language on this
+    site (the source says bolt-2x2); only new cards take the source's printing."""
+    _db.session.add(DeckComponent(deck_id=1, name="Lightning Bolt", count=4, card_id="bolt-m10",
+                                  board_id=_board("main").id, physical_finish="Foil", physical_language="JA"))
+    _db.session.commit()
+    result = sync.check(_deck(), _u(1))
+    assert "printing_changes" not in result
+    sync.reload_keeping_marks(_deck())
+    _db.session.commit()
+    lines = {l.name: l for l in _lines()}
+    bolt = lines["Lightning Bolt"]
+    assert (bolt.card_id, bolt.physical_finish, bolt.physical_language) == ("bolt-m10", "Foil", "JA")
+    assert bolt.primary_category == "Removal"                       # the rest of the line follows the source
+    assert lines["Fire // Ice"].card_id == "fire" and lines["Fire // Ice"].physical_finish == "Foil"
+
+
 def test_nightly_job_uses_the_mark_keeping_reload():
     from pathlib import Path
     source = (Path(__file__).resolve().parent.parent / "scripts" / "fetch_card_data.py").read_text(encoding="utf-8")

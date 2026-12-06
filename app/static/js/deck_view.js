@@ -35,9 +35,10 @@
     var boardSelected = data.board_selected;
 
     var STATUS_ORDER = ['in_deck_ok', 'in_deck_faulty', 'available', 'owned_no_copy',
-                        'owned_other', 'proxy', 'not_owned'];
+                        'owned_other', 'proxy', 'paper_proxy', 'not_owned'];
     var STATUS_GROUP = {
         in_deck_ok: t('In deck'), in_deck_faulty: t('In deck (not enough copies)'), proxy: t('Proxy'),
+        paper_proxy: t('Paper proxy'),
         available: t('Available'), owned_no_copy: t('Owned (no free copy)'),
         owned_other: t('Owned (other printing)'), not_owned: t('Not owned')
     };
@@ -45,6 +46,7 @@
         in_deck_ok: t('In deck — a real copy is allocated'),
         in_deck_faulty: t('In deck — not enough matching copies in your collection'),
         proxy: t('Proxy'),
+        paper_proxy: t('Paper proxy'),
         available: t('Available — you own a free matching copy'),
         owned_no_copy: t('Owned, but every matching copy is used in a deck'),
         owned_other: t('Owned in a different printing'),
@@ -782,6 +784,9 @@
                 if (e.count > 1) { b.appendChild(el('span', 'stack-card-qty', String(e.count))); }
                 li.appendChild(b);
                 if (canDrop) { li.appendChild(stepper(e, 'dv-step-card')); }
+                // The sideboard, the maybeboard and the other boards show the collection marker too.
+                var m = marker(e);
+                if (m) { li.appendChild(m); }
                 ul.appendChild(li);
             });
             if (!visible.length) { ul.appendChild(el('li', 'dv-muted', t('No cards'))); }

@@ -30,7 +30,7 @@ MODES = ('merge', 'replace')
 CHOICES = ('skip', 'override')
 REPLACE_WORD = 'REPLACE'
 BOARD_KINDS = ('main', 'commander', 'companion', 'side', 'maybe', 'custom')
-STATUSES = ('unset', 'in_deck', 'proxy')
+STATUSES = ('unset', 'in_deck', 'proxy', 'paper_proxy')
 MAX_LINES = 5000
 MAX_SNAPSHOTS = 50
 

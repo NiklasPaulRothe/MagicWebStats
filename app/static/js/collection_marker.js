@@ -1,7 +1,7 @@
 /* Owner-only editor for a deck card's collection marker (deck overview).
  *
  * Clicking a card's corner marker opens a small popover to set the physical
- * status (unset / in deck / proxy) and the finish + language the "in deck"
+ * status (unset / in deck / proxy / paper proxy) and the finish + language the "in deck"
  * claim is matched against. Saving posts to the component collection endpoint
  * and updates the marker in place. Printing editing reuses the card modal's
  * existing "change printing" flow, so it isn't duplicated here.

@@ -63,6 +63,7 @@ JS_MESSAGES = [
     N_('In deck — a real copy is allocated'),
     N_('In deck — not enough matching copies in your collection'),
     N_('Proxy'),
+    N_('Paper proxy'),
     N_('Available — you own a free matching copy'),
     N_('Owned, but every matching copy is used in a deck'),
     N_('Owned in a different printing'),

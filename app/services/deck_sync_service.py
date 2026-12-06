@@ -2,8 +2,9 @@
 
 Owner answer Q1: linked decks are a first-class way to use the site; the source stays the editor
 and the site adds collection, history, search and statistics. Since S6c a linked deck is locked
-for card edits, so a sync never meets local card edits; the owner's collection marks (status,
-finish, language) are kept for every line whose printing comes back.
+for card edits, so a sync never meets local card edits. Cards already in the deck keep their printing,
+finish, language and collection mark on this site (owner decision 7.12.2026; the printing optimizer may
+have chosen them); only new cards take the source's printing.
 
 ``check`` fetches the source and builds the difference in memory (nothing is saved). ``apply``
 fetches again and replaces the card list. Both raise ``DeckEditError`` with a message the user
@@ -65,12 +66,18 @@ def check(deck, user) -> dict:
     current = snapshot_lines(deck.id)
     incoming = source_lines(deck, source)
     diff = diff_lines(current, incoming)
-    printings_now = {(l['board_name'], l['name']): l['card_id'] for l in current}
-    printing_changes = sorted({l['name'] for l in incoming
-                               if (l['board_name'], l['name']) in printings_now
-                               and printings_now[(l['board_name'], l['name'])] != l['card_id']})
-    return {'diff': diff, 'printing_changes': printing_changes, 'source_name': source.get('name') or '',
-            'unchanged': not (diff['added'] or diff['removed'] or diff['changed'] or printing_changes)}
+    # Another printing at the source is no change: cards already in the deck keep their printing on this site.
+    return {'diff': diff, 'source_name': source.get('name') or '',
+            'unchanged': not (diff['added'] or diff['removed'] or diff['changed'])}
+
+
+def _oracles(card_ids) -> dict[str, str]:
+    """``{card id: oracle id}`` for the printings."""
+    from app.models import Card
+    ids = [i for i in card_ids if i]
+    if not ids:
+        return {}
+    return dict(db.session.execute(sa.select(Card.id, Card.oracle_id).where(Card.id.in_(ids))).all())
 
 
 @commander_guarded
@@ -93,25 +100,36 @@ def reload_keeping_marks(deck) -> dict:
     from app.third_party_data.deckbuilder import write_source
     source = _fetch(deck)
     before = snapshot_lines(deck.id)
-    # The owner's marks, keyed by printing; re-applied in order after the cards are rewritten.
-    marks: dict[str, deque] = {}
-    for comp in db.session.scalars(sa.select(DeckComponent).where(DeckComponent.deck_id == deck.id)):
-        if comp.card_id and comp.physical_status != 'unset':
-            marks.setdefault(comp.card_id, deque()).append(
-                (comp.physical_status, comp.physical_finish, comp.physical_language))
+    # Cards already in the deck keep what they have on this site: printing, finish, language and the collection
+    # mark (owner decision, 7.12.2026). Only new cards take the source's printing. Lines are matched by the card
+    # (oracle id, so another printing of the same card counts as the same card), in line order.
+    kept: dict[str, deque] = {}
+    old_lines = list(db.session.scalars(sa.select(DeckComponent).where(DeckComponent.deck_id == deck.id)
+                                        .order_by(DeckComponent.id)))
+    old_oracles = _oracles({c.card_id for c in old_lines if c.card_id})
+    for comp in old_lines:
+        oracle = old_oracles.get(comp.card_id)
+        if oracle:
+            kept.setdefault(oracle, deque()).append(
+                (comp.card_id, comp.physical_status, comp.physical_finish, comp.physical_language))
     write_source(deck.id, source)
     restored = 0
-    if marks:
-        for comp in db.session.scalars(sa.select(DeckComponent).where(DeckComponent.deck_id == deck.id)
-                                       .order_by(DeckComponent.id)):
-            bucket = marks.get(comp.card_id)
-            if bucket:
-                status, finish, language = bucket.popleft()
+    if kept:
+        new_lines = list(db.session.scalars(sa.select(DeckComponent).where(DeckComponent.deck_id == deck.id)
+                                            .order_by(DeckComponent.id)))
+        new_oracles = _oracles({c.card_id for c in new_lines if c.card_id})
+        for comp in new_lines:
+            bucket = kept.get(new_oracles.get(comp.card_id))
+            if not bucket:
+                continue
+            card_id, status, finish, language = bucket.popleft()
+            comp.card_id = card_id
+            if finish:
+                comp.physical_finish = finish
+            if language:
+                comp.physical_language = language
+            if status and status != 'unset':
                 comp.physical_status = status
-                if finish:
-                    comp.physical_finish = finish
-                if language:
-                    comp.physical_language = language
                 restored += 1
     diff = diff_lines(before, snapshot_lines(deck.id))
     record_event(deck.id, 'import', {'source': deck.decksite, 'mode': 'sync',

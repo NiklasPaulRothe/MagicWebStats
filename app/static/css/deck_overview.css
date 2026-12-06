@@ -573,28 +573,39 @@ body.modal-open {
     position: relative;
 }
 
-/* Small corner dot showing the card's collection status. Sits top-right over
-   the card art. Colour encodes the status. */
+/* Corner dot showing the card's collection status. Sits top-left over the card art, on a dark ring with a light
+   edge so it reads on light and dark art alike. Three colours only (owner decision): green = in the deck,
+   purple = proxy or paper proxy, grey = everything else (available, other printing, no free copy, not owned).
+   The detailed status stays in the class, the tooltip, the grouping and the filters. */
 .cc-marker {
     position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 18px;
-    height: 18px;
+    top: 5px;
+    left: 5px;
+    width: 22px;
+    height: 22px;
+    box-sizing: border-box;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.55);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    background: rgba(15, 15, 15, 0.88);
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
     z-index: 2;
 }
 
 .cc-marker .cc-dot {
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
     border-radius: 50%;
     background: #9aa0a6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    color: #0d1117;
 }
 
 .cc-marker.cc-editable {
@@ -607,30 +618,14 @@ body.modal-open {
     outline-offset: 1px;
 }
 
-/* Status colours. */
-.cc-in_deck_ok   .cc-dot { background: #3fb950; }  /* green: real copy in deck */
-.cc-available    .cc-dot { background: #58a6ff; }  /* blue: free copy owned */
-.cc-owned_other  .cc-dot { background: #a371f7; }  /* purple: other printing */
-.cc-owned_no_copy .cc-dot { background: #d29922; } /* amber: owned, none free */
-.cc-proxy        .cc-dot { background: #8b949e; }  /* grey: proxy */
-.cc-not_owned    .cc-dot { background: #6e7681; }  /* dim grey: not owned */
+/* Status colours: green, purple, grey (the default above). */
+.cc-in_deck_ok .cc-dot,
+.cc-in_deck_faulty .cc-dot   { background: #3fb950; }  /* green: in the deck */
+.cc-proxy .cc-dot,
+.cc-paper_proxy .cc-dot      { background: #b083f0; }  /* purple: proxy, paper proxy */
 
-/* Faulty: red ring + exclamation feel. The warning the user asked for when
-   more copies are marked in decks than are digitally available. */
-.cc-in_deck_faulty {
-    background: rgba(248, 81, 73, 0.9);
-}
-.cc-in_deck_faulty .cc-dot {
-    background: #fff;
-}
-.cc-in_deck_faulty::after {
-    content: "!";
-    position: absolute;
-    font-size: 11px;
-    font-weight: 700;
-    color: #f85149;
-    line-height: 1;
-}
+/* In the deck, but the collection has fewer matching copies than the decks claim: still green, with a "!". */
+.cc-in_deck_faulty .cc-dot::after { content: "!"; }
 
 /* ── Collection marker editor popover (owner only) ───────────────────────── */
 
@@ -664,7 +659,8 @@ body.modal-open {
 }
 
 .cc-editor-status {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 6px;
 }
 
@@ -1005,13 +1001,12 @@ textarea.edit-deck-input {
     color: #0d1117;
     white-space: nowrap;
 }
-.cc-deck-status.cc-coll-in_deck_ok     { background: #3fb950; }
-.cc-deck-status.cc-coll-available      { background: #58a6ff; }
-.cc-deck-status.cc-coll-owned_other    { background: #a371f7; color: #fff; }
-.cc-deck-status.cc-coll-owned_no_copy  { background: #d29922; }
-.cc-deck-status.cc-coll-proxy          { background: #8b949e; }
-.cc-deck-status.cc-coll-not_owned      { background: #6e7681; color: #fff; }
-.cc-deck-status.cc-coll-in_deck_faulty { background: #f85149; color: #fff; }
+/* The same three colours as the markers: green in the deck, purple proxies, grey the rest. */
+.cc-deck-status                        { background: #9aa0a6; }
+.cc-deck-status.cc-coll-in_deck_ok,
+.cc-deck-status.cc-coll-in_deck_faulty { background: #3fb950; }
+.cc-deck-status.cc-coll-proxy,
+.cc-deck-status.cc-coll-paper_proxy    { background: #b083f0; }
 
 /* ---------------------------------------------------------------------------
    S4a: toolbar, filter, table, compact list, highlight
@@ -1350,8 +1345,10 @@ textarea.edit-deck-input {
 /* Card outside the commander's colors (spec S6c): a warning mark, never a block. */
 .dv-warn { color: #f4c430; margin-left: 6px; cursor: help; }
 .stack-card { position: relative; }
-.stack-card > .dv-warn {
-    position: absolute; top: 4px; left: 4px; margin: 0; padding: 0 4px;
+/* Next to the collection marker, which has the top-left corner. */
+.stack-card > .dv-warn,
+.dv-board-strip-card > .dv-warn {
+    position: absolute; top: 5px; left: 31px; margin: 0; padding: 0 4px;
     background: rgba(20, 20, 20, 0.85); border-radius: 4px; font-size: 14px; line-height: 1.3;
 }
 

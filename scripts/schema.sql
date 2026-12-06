@@ -541,13 +541,15 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_component (
     -- deck_boards is created (section 11d).
     board_id INTEGER NOT NULL,
     -- Owner-managed collection tracking. physical_status marks whether a real
-    -- copy of this card is in the deck ('in_deck'), it's a proxy ('proxy'), or
-    -- unmarked ('unset', default). An 'in_deck' card claims one collection copy
+    -- copy of this card is in the deck ('in_deck'), it's a proxy ('proxy') or a
+    -- paper proxy ('paper_proxy', migration deckbuilder/030), or unmarked
+    -- ('unset', default). Proxies never claim a copy. An 'in_deck' card claims one collection copy
     -- matching this card's printing (card_id) + physical_finish +
     -- physical_language (condition ignored). Marking never edits the card's
     -- printing/finish/language — those are set independently.
     physical_status   TEXT NOT NULL DEFAULT 'unset'
-        CHECK (physical_status IN ('unset', 'in_deck', 'proxy')),
+        CONSTRAINT ck_deck_component_physical_status
+        CHECK (physical_status IN ('unset', 'in_deck', 'proxy', 'paper_proxy')),
     -- Finish/language of the physical copy matched against the collection.
     -- Default to the most common identity ('Normal' / 'EN', matching the
     -- collection's tokens); set from the deck source (Archidekt modifier /
@@ -1250,6 +1252,7 @@ SELECT
         WHEN dc.physical_status = 'in_deck' AND COALESCE(av.over_claimed, TRUE) THEN 'in_deck_faulty'
         WHEN dc.physical_status = 'in_deck' THEN 'in_deck_ok'
         WHEN dc.physical_status = 'proxy' THEN 'proxy'
+        WHEN dc.physical_status = 'paper_proxy' THEN 'paper_proxy'
         WHEN COALESCE(av.owned_count, 0) > COALESCE(av.claimed_count, 0) THEN 'available'
         WHEN COALESCE(av.owned_count, 0) > 0 THEN 'owned_no_copy'
         WHEN COALESCE(oa.owned_count, 0) > COALESCE(oa.claimed_count, 0) THEN 'owned_other'
