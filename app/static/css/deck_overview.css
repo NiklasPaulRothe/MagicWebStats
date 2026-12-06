@@ -600,7 +600,7 @@ body.modal-open {
 .cc-marker .cc-dot {
     position: absolute;
     inset: 0;
-    background: #c9ced4;        /* grey: light enough to show on the black card border */
+    background: #7d848c;        /* grey: not in the deck */
     color: #0d1117;
     font-size: 10px;
     font-weight: 800;
@@ -1384,7 +1384,8 @@ textarea.edit-deck-input {
 .stack-card.is-secondary .stack-card-btn::after {
     content: '';
     position: absolute;
-    z-index: 1;                 /* under the collection corner (z-index 3) */
+    /* No z-index here: the button makes no stacking context, so a z-index would lift this layer over the cards
+       stacked below it in the column. */
     inset: 0;
     /* Leave the collection corner (26px legs, its edge ~18.4px from the card's corner) out of the white layer. */
     -webkit-mask-image: linear-gradient(135deg, transparent 0 19px, #000 19px);
