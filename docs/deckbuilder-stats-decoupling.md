@@ -600,10 +600,17 @@ Choices made in 3b without an explicit owner answer (open for a veto):
 - Deleting a list offers a third choice, "delete it too", only when its statistics deck has no games.
 - The bulk "Archive" on My Decks archives the lists only (there is no place to ask).
 
+Done after 3c:
+
+- **Cleanup, migration 028** (owner: "go on with cleanup"): drops the unused columns of `decks` (`cedh`,
+  `folder_id`, `pinned`, `visibility`, `status`, `format`, `notes`, `primer`, `budget_eur`) and the table
+  `deck_version_cards`. The local copy held nothing there that is not also elsewhere: the 143 decklists have the
+  same values, the statistics-only decks had no notes, primer, budget, folder, pin or private flag, and their
+  status was the archive mark (one deck marked retired but active loses that label). All 266 version card lines
+  were copied by 027.
+- **Games per version of a list** (11.4 rule 4) on the History tab: every game recorded while the list was linked
+  (`participants.decklist_id`), by the list's version at the time (`participants.decklist_version`).
+
 Still open:
 
-- Production: the owner applies 026 and 027 in number order before deploying this branch (README).
-- A later migration drops the unused columns of `decks` (`cedh`, `folder_id`, `pinned`, `visibility`, `status`,
-  `format`, `notes`, `primer`, `budget_eur`) and the table `deck_version_cards`. The data-loss check reports them
-  as LOSS; it needs the owner's approval.
-- The decklist's own "Games per version" from `participants.decklist_version` (11.4 rule 4) is not shown yet.
+- Production: the owner applies 026, 027 and 028 in number order before deploying this branch (README).

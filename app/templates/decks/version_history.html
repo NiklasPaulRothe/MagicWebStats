@@ -113,6 +113,37 @@
                 </li>
                 {% endif %}
             </ol>
+            {# Games per version of this list (decoupling plan 11.4 rule 4): by the list's version each game recorded. #}
+            {% if list_results %}
+            <div class="hp-list-results" id="hp-list-results">
+                <h3 class="hp-h2">{{ _('Games per version of this list') }}</h3>
+                <table class="hp-table">
+                    <thead>
+                        <tr>
+                            <th>{{ _('Version') }}</th>
+                            <th>{{ _('Games') }}</th>
+                            <th>{{ _('Wins') }}</th>
+                            <th>{{ _('Win rate') }}</th>
+                            <th>{{ _('First game') }}</th>
+                            <th>{{ _('Last game') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in list_results %}
+                        <tr>
+                            <td>{% if r.version %}{{ r.version }}{% else %}{{ _('not recorded') }}{% endif %}</td>
+                            <td>{{ r.games }}</td>
+                            <td>{{ r.wins }}</td>
+                            <td>{% if r.winrate is not none %}{{ _('%(rate)s %%', rate=r.winrate) }}{% else %}&ndash;{% endif %}</td>
+                            <td>{% if r.first %}{{ r.first|date_de }}{% else %}&ndash;{% endif %}</td>
+                            <td>{% if r.last %}{{ r.last|date_de }}{% else %}&ndash;{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <p class="hp-muted">{{ _('Every game recorded while this list was linked to a statistics deck, by the version of the list at the time.') }}</p>
+            </div>
+            {% endif %}
         </section>
 
         {# ── Snapshots ────────────────────────────────────────────────────────────────────────────── #}

@@ -192,18 +192,20 @@ def version_choices(deck: Deck, current_value: Optional[str] = None) -> list[tup
 
 # --- results per version ---------------------------------------------------------------------------
 
-def results_per_version(participants, games: dict) -> list[dict]:
+def results_per_version(participants, games: dict, field: str = 'deck_version') -> list[dict]:
     """Games, wins, win rate and first and last date per stored version of the deck's game rows.
 
     Same rules as the deck performance: one row per game, a win when the game's winner is the player
     who piloted the deck. Rows without a version are one group, "not recorded", shown last.
+    ``field``: the statistics deck's version (``deck_version``) or the linked list's (``decklist_version``,
+    decoupling plan 11.4 rule 4).
     """
     groups: dict[Optional[str], list] = {}
     for p in participants:
         game = games.get(p.game_id)
         if game is None:
             continue
-        groups.setdefault(p.deck_version, []).append((p, game))
+        groups.setdefault(getattr(p, field), []).append((p, game))
     rows = []
     for version, items in groups.items():
         wins = sum(1 for p, g in items if g.winner_id == p.player_id)

@@ -660,6 +660,13 @@ def _history_page(deck):
     if owner or is_admin(current_user):
         from app.services.deck_undo_service import change_list
         change_rows = change_list(deck.id)
+    # Games per version of this list (decoupling plan 11.4 rule 4): every game recorded while this list was linked,
+    # by the list's version at that time, also games of a statistics deck the list was linked to before.
+    from app.services.deck_version_service import results_per_version as _per_version
+    list_rows = db.session.scalars(sa.select(models.Participant).where(models.Participant.decklist_id == deck.id)).all()
+    list_games = {g.id: g for g in db.session.scalars(sa.select(models.Game).where(
+        models.Game.id.in_({p.game_id for p in list_rows})))} if list_rows else {}
+    list_results = _per_version(list_rows, list_games, 'decklist_version') if list_rows else []
     user_ids = {e.user_id for e in history if e.user_id} | {r['user_id'] for r in (change_rows or []) if r['user_id']}
     names = {u.id: u.username for u in db.session.scalars(
         sa.select(models.User).where(models.User.id.in_(user_ids)))} if user_ids else {}
@@ -668,7 +675,8 @@ def _history_page(deck):
     return render_template(
         'decks/version_history.html', deck=deck, deck_id=deck.id, rows=rows, start=start, user_names=names,
         current_version=current, played_version=played, played_marked=played_mark(deck) is not None,
-        is_owner=owner, snapshots=snapshots, snapshot_counts=counts, change_rows=change_rows)
+        is_owner=owner, snapshots=snapshots, snapshot_counts=counts, change_rows=change_rows,
+        list_results=list_results)
 
 
 @bp.route('/<int:deck_id>/played-version', methods=['POST'], strict_slashes=False)

@@ -99,3 +99,9 @@
 .hp-status { margin: 8px 0 0; color: var(--color-warn); font-size: var(--fs-xs); }
 .hp-status:empty { display: none; }
 .hp-changes-body { margin-top: var(--space-3); }
+
+/* Games per version of this list (decoupling plan 11.4 rule 4). */
+.hp-list-results { margin-top: 1rem; }
+.hp-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.hp-table th, .hp-table td { padding: .3rem .5rem; text-align: left; border-bottom: 1px solid rgba(127, 127, 127, .25); }
+.hp-table th { font-weight: 600; }
