@@ -112,6 +112,9 @@
                 ) }}
             </div>
             
+            <p style="margin: 0 0 12px;">
+                <label>{{ form.keep_played_version(id="keep_played_version") }} {{ form.keep_played_version.label.text }}</label>
+            </p>
             <div style="display: flex; gap: 12px; flex-wrap: wrap;">
                 {{ form.version_reworked(class="btn") }}
                 {{ form.version_patched(class="btn") }}

@@ -119,28 +119,27 @@ def deck_edit(deck_id):
             # list, so the overview would 404/no longer be the right place.
             return redirect(url_for('main.user', identifier=current_user.player_id))
 
-        elif form.version_changed.data:
-            comment = form.version_comment.data.strip() if form.version_comment.data else None
-            new_version = version_change(deck, comment)
-            write_audit_log('deck_version', 'Deck', deck.id, f'Version change: {deck.name} → {new_version}')
-            db.session.commit()
-            flash(_('Deck version updated to %(version)s.', version=new_version))
-            return _after_edit_redirect()
-
+        bump = None
+        if form.version_changed.data:
+            bump, kind = version_change, 'change'
         elif form.version_patched.data:
-            comment = form.version_comment.data.strip() if form.version_comment.data else None
-            new_version = version_patch(deck, comment)
-            write_audit_log('deck_version', 'Deck', deck.id, f'Version patch: {deck.name} → {new_version}')
-            db.session.commit()
-            flash(_('Deck version updated to %(version)s.', version=new_version))
-            return _after_edit_redirect()
-
+            bump, kind = version_patch, 'patch'
         elif form.version_reworked.data:
+            bump, kind = version_rework, 'rework'
+        if bump is not None:
+            from app.services.deck_version_service import played_after_new_version, played_label
             comment = form.version_comment.data.strip() if form.version_comment.data else None
-            new_version = version_rework(deck, comment)
-            write_audit_log('deck_version', 'Deck', deck.id, f'Version rework: {deck.name} → {new_version}')
+            played_before = played_label(deck)
+            new_version = bump(deck, comment)
+            # The new version is the played one, unless the owner ticked "don't play the new version yet".
+            keep = bool(form.keep_played_version.data)
+            played_after_new_version(deck, played_before, keep=keep)
+            write_audit_log('deck_version', 'Deck', deck.id, f'Version {kind}: {deck.name} → {new_version}')
             db.session.commit()
             flash(_('Deck version updated to %(version)s.', version=new_version))
+            if keep:
+                flash(_('You keep playing version %(version)s. Mark another one on the History tab.',
+                        version=played_before))
             return _after_edit_redirect()
 
     if not form.validate_on_submit():

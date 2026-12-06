@@ -133,6 +133,13 @@ def set_played_version(deck: Deck, user, label: Optional[str]) -> bool:
     return True
 
 
+def played_after_new_version(deck: Deck, played_before: str, *, keep: bool) -> None:
+    """After a new version was made: it becomes the played version (the mark is cleared, so the deck follows its
+    newest version), unless ``keep``: then the version played before stays the played one (it is marked if it was
+    not). Does not commit; the caller checked that the user owns the deck (design pass)."""
+    deck.played_version = played_before if keep else None
+
+
 # --- the version of a game -------------------------------------------------------------------------
 
 def check_game_version(deck: Deck, text: Optional[str]) -> Optional[str]:

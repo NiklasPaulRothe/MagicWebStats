@@ -1430,3 +1430,7 @@ textarea.edit-deck-input {
 .card-modal-cats-add button:hover { background: rgba(244, 196, 48, 0.22); }
 .card-modal-cats-msg { margin: 6px 0 0; font-size: 0.8rem; color: #ff8a8a; }
 .card-modal-cats-msg[hidden] { display: none; }
+
+/* "Don't play the new version yet" in the version forms (design pass). */
+.edit-deck-check { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; font-size: 0.85rem; color: #c9ccd1; cursor: pointer; }
+.edit-deck-check input { margin-top: 2px; accent-color: #f4c430; }

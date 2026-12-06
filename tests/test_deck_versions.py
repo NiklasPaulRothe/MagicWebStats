@@ -147,12 +147,52 @@ def test_only_the_owner_marks_a_version(app, base):
         vs.set_played_version(_deck(), _bob(), '0.1.0')
 
 
-def test_the_mark_stays_when_a_newer_version_is_made(app, base):
+def test_the_service_alone_keeps_the_mark_when_a_newer_version_is_made(app, base):
+    """version_change itself does not touch the mark; the create-version form decides (see below)."""
     vs.set_played_version(_deck(), _alice(), '0.1.0')
     _db.session.commit()
     version_change(_deck(), 'later')
     _db.session.commit()
     assert vs.played_label(_deck()) == '0.1.0' and vs.current_label(_deck()) == '1.0.1'
+
+
+# --- a new version becomes the played version unless the box is ticked (design pass) ----------------
+
+def _owner_client(app):
+    from flask_login import FlaskLoginClient
+    app.test_client_class = FlaskLoginClient
+    return app.test_client(user=_alice())
+
+
+@pytest.mark.parametrize('button', ['version_changed', 'version_patched', 'version_reworked'])
+def test_a_new_version_becomes_the_played_version(app, base, button):
+    vs.set_played_version(_deck(), _alice(), '0.1.0')
+    _db.session.commit()
+    r = _owner_client(app).post('/decks/1/edit', data={button: '1', 'next': 'overview'})
+    assert r.status_code == 302
+    deck = _deck()
+    assert deck.played_version is None and vs.played_label(deck) == vs.current_label(deck) != '1.0.0'
+
+
+def test_ticking_the_box_keeps_the_marked_version(app, base):
+    vs.set_played_version(_deck(), _alice(), '0.1.0')
+    _db.session.commit()
+    _owner_client(app).post('/decks/1/edit', data={'version_changed': '1', 'keep_played_version': 'y'})
+    deck = _deck()
+    assert vs.current_label(deck) == '1.0.1' and vs.played_label(deck) == '0.1.0'
+
+
+def test_ticking_the_box_pins_the_version_played_before(app, base):
+    assert _deck().played_version is None                     # it followed the newest version (1.0.0)
+    _owner_client(app).post('/decks/1/edit', data={'version_patched': '1', 'keep_played_version': 'y'})
+    deck = _deck()
+    assert vs.current_label(deck) == '1.1.0' and deck.played_version == '1.0.0'
+
+
+def test_the_version_forms_have_the_box(app, base):
+    page = _owner_client(app).get('/decks/overview/1').get_data(as_text=True)
+    assert page.count('name="keep_played_version"') == 2 and "play the new version yet" in page
+    assert 'name="keep_played_version" type="checkbox" value="y" checked' not in page       # unticked by default
 
 
 # --- the version of a game -------------------------------------------------------------------------

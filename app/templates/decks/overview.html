@@ -358,6 +358,7 @@
                 <input type="hidden" name="next" value="overview">
                 {{ edit_form.version_comment(class="edit-deck-input", rows="2",
                     placeholder="{{ _('What changed in this version? (optional)') }}") }}
+                <label class="edit-deck-check">{{ edit_form.keep_played_version(id="ed-keep-played") }} {{ edit_form.keep_played_version.label.text }}</label>
                 <div class="edit-deck-actions edit-deck-version-actions">
                     {{ edit_form.version_reworked(class="btn") }}
                     {{ edit_form.version_patched(class="btn") }}
@@ -397,6 +398,8 @@
             <input type="hidden" name="next" value="overview">
             {{ edit_form.version_comment(id="vm-comment", class="edit-deck-input", rows="2",
                 placeholder=_('What changed in this version? (optional)')) }}
+            {# Unticked (the default): the new version becomes the played version. #}
+            <label class="edit-deck-check">{{ edit_form.keep_played_version(id="vm-keep-played") }} {{ edit_form.keep_played_version.label.text }}</label>
             <div class="edit-deck-actions edit-deck-version-actions">
                 {{ edit_form.version_reworked(id="vm-reworked", class="btn") }}
                 {{ edit_form.version_patched(id="vm-patched", class="btn") }}

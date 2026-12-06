@@ -33,6 +33,8 @@ class DeckEditForm(FlaskForm):
     version_changed = SubmitField(_l('Deck Changed'))
     version_patched = SubmitField(_l('Deck Patched'))
     version_reworked = SubmitField(_l('Deck Reworked'))
+    # A new version becomes the played version unless this is ticked (design pass).
+    keep_played_version = BooleanField(_l("Don't play the new version yet (keep the version I play now)"))
 
     visibility = SelectField(
         _l('Visibility'),
