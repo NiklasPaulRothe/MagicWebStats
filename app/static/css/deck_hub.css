@@ -447,7 +447,7 @@
     margin-left: auto;
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: stretch;
     gap: 6px;
     padding-left: var(--space-3);
     border-left: 1px solid var(--accent-border);
@@ -456,12 +456,25 @@
 .deck-overview #dv-boards .dv-boards-right .dv-seg-btn:hover,
 .deck-overview #dv-boards .dv-boards-right .dv-seg-btn:focus-visible { color: var(--color-accent); }
 .deck-overview #dv-boards .dv-boards-right .dv-export { margin-left: 0; }
-/* "Optimize printings" is a form button; it looks and sizes like the "Check for changes" link next to it, so
-   the board bar keeps its height (a button would take the 40px minimum of .dv-seg-btn). */
+/* The three actions (a form button, a link, the Export summary) are different elements; they get one box so
+   they share the text size, the height and the line of the board tabs. */
 .deck-overview #dv-boards .dv-boards-right .dv-inline-form { margin: 0; display: contents; }
-.deck-overview #dv-boards .dv-boards-right button.dv-seg-btn {
-    min-height: 0; border: 0; padding: 5px 11px; font: inherit; line-height: inherit; cursor: pointer;
+.deck-overview #dv-boards .dv-boards-right .dv-seg-btn {
+    display: inline-flex;
+    align-items: flex-start;   /* text at the same height as in the board tabs (5px from the top) */
+    box-sizing: border-box;
+    min-height: 0;
+    margin: 0;
+    padding: 5px 11px;
+    border: 0;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: inherit;
+    line-height: 1.3;
+    cursor: pointer;
+    list-style: none;          /* the Export summary: no disclosure triangle */
 }
+.deck-overview #dv-boards .dv-boards-right summary.dv-seg-btn::-webkit-details-marker { display: none; }
 
 /* ── Change history: a tab-like button and its popup ───────────────────────────────────────────── */
 
