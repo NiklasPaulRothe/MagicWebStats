@@ -600,7 +600,7 @@ body.modal-open {
 .cc-marker .cc-dot {
     position: absolute;
     inset: 0;
-    background: #9aa0a6;
+    background: #c9ced4;        /* grey: light enough to show on the black card border */
     color: #0d1117;
     font-size: 10px;
     font-weight: 800;
@@ -619,10 +619,11 @@ body.modal-open {
 .cc-marker.cc-editable:focus-visible .cc-dot { filter: brightness(1.25); }
 
 /* Status colours: green, purple, grey (the default above). */
+/* Saturated and bright so they stand out on dark card borders and light art alike. */
 .cc-in_deck_ok .cc-dot,
-.cc-in_deck_faulty .cc-dot   { background: #3fb950; }  /* green: in the deck */
+.cc-in_deck_faulty .cc-dot   { background: #22e05f; }  /* green: in the deck */
 .cc-proxy .cc-dot,
-.cc-paper_proxy .cc-dot      { background: #b083f0; }  /* purple: proxy, paper proxy */
+.cc-paper_proxy .cc-dot      { background: #b65cff; }  /* purple: proxy, paper proxy */
 
 /* In the deck, but the collection has fewer matching copies than the decks claim: still green, with a "!" in
    the corner. */
