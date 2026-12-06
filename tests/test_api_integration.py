@@ -30,8 +30,8 @@ from app.models import (
     Color,
     ColorComponent,
     ColorIdentity,
-    Deck,
-    DeckTag,
+    StatsDeck,
+    StatsDeckTag,
     Game,
     Participant,
     Player,
@@ -83,7 +83,7 @@ def seed_data(db_session):
     db_session.add_all([alice, bob, precons])
 
     # Decks
-    deck_alice_active1 = Deck(
+    deck_alice_active1 = StatsDeck(
         id=1,
         name="Aesi Swamp",
         active=True,
@@ -94,7 +94,7 @@ def seed_data(db_session):
         elo_rating=620.0,
         decklist="https://example.com/aesi",
     )
-    deck_alice_active2 = Deck(
+    deck_alice_active2 = StatsDeck(
         id=2,
         name="Zaxara Hydras",
         active=True,
@@ -105,7 +105,7 @@ def seed_data(db_session):
         elo_rating=580.0,
         decklist=None,
     )
-    deck_alice_archive = Deck(
+    deck_alice_archive = StatsDeck(
         id=3,
         name="Old Rakdos",
         active=False,
@@ -116,7 +116,7 @@ def seed_data(db_session):
         elo_rating=500.0,
         decklist="https://example.com/rakdos",
     )
-    deck_bob_active = Deck(
+    deck_bob_active = StatsDeck(
         id=4,
         name="Bob Colorless",
         active=True,
@@ -131,8 +131,8 @@ def seed_data(db_session):
 
     # Tags
     db_session.add_all([
-        DeckTag(id=1, deck_id=1, tag="ramp"),
-        DeckTag(id=2, deck_id=1, tag="draw"),
+        StatsDeckTag(id=1, deck_id=1, tag="ramp"),
+        StatsDeckTag(id=2, deck_id=1, tag="draw"),
     ])
 
     # Games - use dynamic dates relative to today for activity filter

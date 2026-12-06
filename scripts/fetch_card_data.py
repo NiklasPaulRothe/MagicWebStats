@@ -180,12 +180,12 @@ def calculate_elo_ratings(conn=None):
     import sqlalchemy as sa
 
     from app import create_app, db as _db
-    from app.models import Deck, Game, Participant
+    from app.models import Game, Participant, StatsDeck
     from app.services.elo_service import recalculate_all_elo
 
     app = create_app()
     with app.app_context():
-        decks = _db.session.scalars(sa.select(Deck)).all()
+        decks = _db.session.scalars(sa.select(StatsDeck)).all()
         games = _db.session.scalars(
             sa.select(Game).order_by(Game.date, Game.id)
         ).all()
@@ -197,7 +197,7 @@ def calculate_elo_ratings(conn=None):
 
         updated = 0
         for result in results:
-            deck = _db.session.get(Deck, result.deck_id)
+            deck = _db.session.get(StatsDeck, result.deck_id)
             deck.elo_games = result.games_played
             if result.games_played >= 5:
                 deck.elo_rating = round(result.new_rating)
@@ -353,9 +353,10 @@ def run_decktags_phase(conn) -> None:
     print('Fetching deck tags from Archidekt...')
     try:
         cur = conn.cursor()
+        # The decklist owns its tags (decoupling plan 11.3, migration 027); the linked statistics deck gets a copy.
         cur.execute("""
-            SELECT id, name, archidekt_id 
-            FROM magic_stats_owner.decks 
+            SELECT id, name, archidekt_id
+            FROM magic_stats_owner.decklists
             WHERE archidekt_id IS NOT NULL AND archidekt_id != ''
         """)
         decks_with_archidekt = cur.fetchall()
@@ -371,7 +372,7 @@ def run_decktags_phase(conn) -> None:
                 # Replace only the imported tags; tags the owner added on the
                 # site (source 'user') stay (S4b, migration deckbuilder/003).
                 # A user tag with the same text wins: ON CONFLICT keeps it.
-                cur.execute("DELETE FROM magic_stats_owner.deck_tags "
+                cur.execute("DELETE FROM magic_stats_owner.decklist_tags "
                             "WHERE deck_id = %s AND source = 'import'", (deck_id,))
 
                 if deck_tags:
@@ -379,13 +380,28 @@ def run_decktags_phase(conn) -> None:
                         tag_name = tag['name'].strip()
                         if tag_name:
                             cur.execute("""
-                                INSERT INTO magic_stats_owner.deck_tags (deck_id, tag, source)
+                                INSERT INTO magic_stats_owner.decklist_tags (deck_id, tag, source)
                                 VALUES (%s, %s, 'import')
                                 ON CONFLICT (deck_id, tag) DO NOTHING
                             """, (deck_id, tag_name))
                     print(f'  Saved {len(deck_tags)} tags')
                 else:
                     print(f'  No tags found')
+
+                # The linked statistics deck's copy follows the list (plan 11.3).
+                cur.execute("""
+                    DELETE FROM magic_stats_owner.deck_tags t
+                    USING magic_stats_owner.decks s
+                    WHERE s.decklist_id = %s AND t.deck_id = s.id
+                """, (deck_id,))
+                cur.execute("""
+                    INSERT INTO magic_stats_owner.deck_tags (deck_id, tag, source)
+                    SELECT s.id, l.tag, l.source
+                    FROM magic_stats_owner.decklist_tags l
+                    JOIN magic_stats_owner.decks s ON s.decklist_id = l.deck_id
+                    WHERE l.deck_id = %s
+                    ON CONFLICT (deck_id, tag) DO NOTHING
+                """, (deck_id,))
 
                 conn.commit()
                 time.sleep(1)

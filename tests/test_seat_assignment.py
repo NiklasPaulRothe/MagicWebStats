@@ -16,7 +16,7 @@ import pytest
 import sqlalchemy as sa
 
 from app import db as _db
-from app.models import Deck, Game, Participant, Player, ColorIdentity, User
+from app.models import StatsDeck, Game, Participant, Player, ColorIdentity, User
 from app.services.game_service import ParticipantInput, create_game
 
 
@@ -73,7 +73,7 @@ class TestCreateGameWithSeats:
         db.session.rollback()
         db.session.query(Participant).delete()
         db.session.query(Game).delete()
-        db.session.query(Deck).delete()
+        db.session.query(StatsDeck).delete()
         db.session.query(Player).delete()
         db.session.query(ColorIdentity).delete()
         db.session.query(User).filter(User.id == 99).delete()
@@ -91,13 +91,13 @@ class TestCreateGameWithSeats:
         db.session.add_all(players)
 
         decks = [
-            Deck(id=901, name="Seat Deck A", commander="Commander A", player_id=901,
+            StatsDeck(id=901, name="Seat Deck A", commander="Commander A", player_id=901,
                  color_identity="SeatTestCI", active=True),
-            Deck(id=902, name="Seat Deck B", commander="Commander B", player_id=902,
+            StatsDeck(id=902, name="Seat Deck B", commander="Commander B", player_id=902,
                  color_identity="SeatTestCI", active=True),
-            Deck(id=903, name="Seat Deck C", commander="Commander C", player_id=903,
+            StatsDeck(id=903, name="Seat Deck C", commander="Commander C", player_id=903,
                  color_identity="SeatTestCI", active=True),
-            Deck(id=904, name="Seat Deck D", commander="Commander D", player_id=904,
+            StatsDeck(id=904, name="Seat Deck D", commander="Commander D", player_id=904,
                  color_identity="SeatTestCI", active=True),
         ]
         db.session.add_all(decks)
@@ -116,7 +116,7 @@ class TestCreateGameWithSeats:
         db.session.rollback()
         db.session.query(Participant).delete()
         db.session.query(Game).delete()
-        db.session.query(Deck).filter(Deck.id >= 901).delete()
+        db.session.query(StatsDeck).filter(StatsDeck.id >= 901).delete()
         db.session.query(Player).filter(Player.id >= 901).delete()
         db.session.query(ColorIdentity).filter(ColorIdentity.name == "SeatTestCI").delete()
         db.session.query(User).filter(User.id == 99).delete()

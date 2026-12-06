@@ -38,6 +38,9 @@ from app.models import (
     DeckVersionHistory,
     DeckTag,
     AuditLog,
+    StatsDeck,
+    StatsDeckTag,
+    StatsDeckVersion,
 )
 from app.viewmodels import (
     ColorUsage,
@@ -66,6 +69,9 @@ ALL_MODELS = [
     DeckVersionHistory,
     DeckTag,
     AuditLog,
+    StatsDeck,
+    StatsDeckTag,
+    StatsDeckVersion,
     ColorUsage,
     ColorUsagePlayer,
 ]
@@ -75,7 +81,9 @@ EXPECTED_TABLE_NAMES = {
     User: "users",
     ColorIdentity: "color_identities",
     Color: "colors",
-    Deck: "decks",
+    # Decoupling plan 12, migration 027: the statistics deck keeps "decks", the decklist moved to "decklists".
+    StatsDeck: "decks",
+    Deck: "decklists",
     Game: "games",
     Participant: "participants",
     Player: "players",
@@ -89,8 +97,10 @@ EXPECTED_TABLE_NAMES = {
     OracleTag: "oracle_tags",
     DeckComponent: "deck_component",
     Achievement: "achievements",
-    DeckVersionHistory: "deck_version_history",
-    DeckTag: "deck_tags",
+    StatsDeckVersion: "deck_version_history",
+    StatsDeckTag: "deck_tags",
+    DeckVersionHistory: "decklist_versions",
+    DeckTag: "decklist_tags",
     AuditLog: "audit_log",
     ColorUsage: "v_color_usage",
     ColorUsagePlayer: "v_color_usage_player",

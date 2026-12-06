@@ -13,7 +13,7 @@ from datetime import date
 from hypothesis import given, settings, HealthCheck
 from hypothesis import strategies as st
 
-from app.models import Player, Deck, Game, Participant, ColorIdentity
+from app.models import Player, StatsDeck, Game, Participant, ColorIdentity
 from app.api.queries import get_user_decks
 
 
@@ -192,7 +192,7 @@ def test_user_deck_stats_correctness(app, db_session, data):
         # Clean existing data
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -211,7 +211,7 @@ def test_user_deck_stats_correctness(app, db_session, data):
 
         # Insert decks
         for d in data["decks"]:
-            deck = Deck(
+            deck = StatsDeck(
                 id=d["id"],
                 name=d["name"],
                 commander=d["commander"],

@@ -258,7 +258,8 @@ def _purge_deck_rows(deck_id: int) -> None:
     snapshots = sa.select(DeckSnapshot.id).where(DeckSnapshot.deck_id == deck_id)
     db.session.execute(sa.delete(DeckSnapshotLine).where(DeckSnapshotLine.snapshot_id.in_(snapshots)))
     db.session.execute(sa.delete(DeckSnapshotBoard).where(DeckSnapshotBoard.snapshot_id.in_(snapshots)))
-    for model in (DeckSnapshot, DeckBoard, DeckTag, Achievement, CardTag, DeckViewSettings, SearchPreset,
+    # Achievements belong to the statistics deck: delete_deck removes an unplayed one with its achievements.
+    for model in (DeckSnapshot, DeckBoard, DeckTag, CardTag, DeckViewSettings, SearchPreset,
                   AcquireItem, DeckEvent):
         db.session.execute(sa.delete(model).where(model.deck_id == deck_id))
     db.session.flush()
@@ -356,7 +357,6 @@ def _tag_ids(names, deck_tags, global_tags) -> list[int]:
 
 def _details(deck: Deck, backup: dict, keep_identity: bool) -> None:
     from app.services.deck_edit_service import NOTES_MAX_LENGTH, parse_budget
-    from app.services.deck_version_service import is_label
     if not keep_identity:
         deck.commander = _str(backup.get('commander')).strip() or deck.commander
         deck.partner = _str(backup.get('partner')).strip() or None
@@ -382,8 +382,16 @@ def _details(deck: Deck, backup: dict, keep_identity: bool) -> None:
     deck.pinned = bool(backup.get('pinned'))
     # 'cedh' in older backups is ignored: a deck is cEDH by its games (the deck flag is gone).
     deck.active = bool(backup.get('active', True))
-    played = _str(backup.get('played_version'))
-    deck.played_version = played if is_label(played) else None
+
+
+def _played_version(deck: Deck, backup: dict) -> None:
+    """The played mark belongs to the linked statistics deck (decoupling plan 11.4); without one it is skipped."""
+    from app.services.deck_link_service import stats_deck_of
+    from app.services.deck_version_service import is_label
+    stats = stats_deck_of(deck)
+    if stats is not None:
+        played = _str(backup.get('played_version'))
+        stats.played_version = played if is_label(played) else None
 
 
 def _boards_payload(deck: Deck, backup: dict) -> list[dict]:
@@ -441,19 +449,31 @@ def _deck_tag_rows(deck: Deck, backup: dict) -> None:
             source = _str(t.get('source'))
             db.session.add(DeckTag(deck_id=deck.id, tag=_str(t.get('tag'), 255),
                                    source=source if source in ('import', 'user') else TAG_SOURCE_USER))
+    from app.services.deck_link_service import copy_tags
+    copy_tags(deck.id)
 
 
 def _achievements(deck: Deck, backup: dict) -> None:
-    have = {a.title for a in db.session.scalars(sa.select(Achievement).where(Achievement.deck_id == deck.id))}
+    """Achievements belong to the linked statistics deck; without one they are skipped."""
+    from app.services.deck_link_service import stats_deck_of
+    stats = stats_deck_of(deck)
+    if stats is None:
+        return
+    have = {a.title for a in db.session.scalars(sa.select(Achievement).where(Achievement.deck_id == stats.id))}
     for a in _list(backup.get('achievements')):
         if isinstance(a, dict) and _str(a.get('title')) not in have:
             have.add(_str(a.get('title')))
-            db.session.add(Achievement(deck_id=deck.id, title=_str(a.get('title')) or None,
+            db.session.add(Achievement(deck_id=stats.id, title=_str(a.get('title')) or None,
                                        description=_str(a.get('description')) or None,
                                        amount=_int(a.get('amount'), 1, 0), achieved=_int(a.get('achieved'), 0, 0)))
 
 
 def _versions(user, deck: Deck, backup: dict) -> None:
+    from app.models import StatsDeckVersion
+    from app.services.deck_link_service import stats_deck_of
+    stats = stats_deck_of(deck)
+    stats_had_history = stats is not None and db.session.scalar(
+        sa.select(StatsDeckVersion.id).where(StatsDeckVersion.deck_id == stats.id).limit(1)) is not None
     for v in _list(backup.get('versions')):
         if not isinstance(v, dict):
             continue
@@ -469,6 +489,14 @@ def _versions(user, deck: Deck, backup: dict) -> None:
                                      language=_str(c.get('language')) or None)
                      for c in _list(v.get('cards')) if isinstance(c, dict)]
         db.session.add(row)
+        # A statistics deck made for the restored list starts with the same history (plan 11.4, rule 5), so its
+        # games can be given any of these versions. One that already has history keeps its own.
+        if stats is not None and not stats_had_history:
+            db.session.add(StatsDeckVersion(
+                deck_id=stats.id, change_type=row.change_type, comment=row.comment,
+                previous_version=row.previous_version, previous_patch=row.previous_patch,
+                previous_change=row.previous_change, new_version=row.new_version, new_patch=row.new_patch,
+                new_change=row.new_change, timestamp=row.timestamp, user_id=user.id))
 
 
 def _snapshots(user, deck: Deck, backup: dict, report: dict, deck_tags: dict, global_tags: dict) -> None:
@@ -507,6 +535,10 @@ def _new_deck(user, backup: dict, folder_id) -> Deck:
     _details(deck, backup, keep_identity=False)
     db.session.add(deck)
     db.session.flush()
+    # Step 3a (decoupling plan 12.8): a restored deck can be played, as before the split. An unlinked statistics
+    # deck of the same name and commander (its old games) is linked instead of making a new one.
+    from app.services.deck_link_service import create_stats_deck
+    create_stats_deck(deck)
     return deck
 
 
@@ -536,6 +568,7 @@ def _restore_decks(user, data: dict, mode: str, choices: dict, finder: CardFinde
             before = snapshot_lines(deck.id)
             create_snapshot(deck, user, _t('Before restore %(date)s', date=format_date(date.today())))
             _details(deck, backup, keep_identity=row['games'] > 0)
+            _played_version(deck, backup)
             if folder_id:
                 deck.folder_id = folder_id
             deck_tags = _write_cards(user, deck, backup, finder, global_tags, report)
@@ -546,6 +579,7 @@ def _restore_decks(user, data: dict, mode: str, choices: dict, finder: CardFinde
         else:
             before = []
             deck = _new_deck(user, backup, folder_id)
+            _played_version(deck, backup)
             deck_tags = _write_cards(user, deck, backup, finder, global_tags, report)
             _deck_tag_rows(deck, backup)
             _achievements(deck, backup)

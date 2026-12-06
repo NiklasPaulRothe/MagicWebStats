@@ -10,7 +10,7 @@ from datetime import date
 
 import pytest
 
-from app.models import Player, Deck, Game, Participant, ColorIdentity
+from app.models import Player, StatsDeck, Game, Participant, ColorIdentity
 from app.services.stats_service import get_deck_highlights
 
 
@@ -30,7 +30,7 @@ def seeded(app, db_session):
     with app.app_context():
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -43,7 +43,7 @@ def seeded(app, db_session):
         db_session.flush()
 
         for did, pid in [(1, 1), (2, 1), (3, 1), (4, 1), (99, 2)]:
-            db_session.add(Deck(
+            db_session.add(StatsDeck(
                 id=did, name=f"Deck{did}", commander=f"Cmd{did}",
                 player_id=pid, active=True, color_identity="TestColor",
             ))

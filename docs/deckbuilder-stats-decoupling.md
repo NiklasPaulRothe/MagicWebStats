@@ -552,3 +552,23 @@ those boards as LOSS; nothing was on them. **Owner: accepted** (also the decklis
   - the analysis bracket (`is_cedh`);
   - a new version from the settings page, with the "Don't play the new version yet" box (`new_version`);
   - the Elo shown on the Statistics page (`rated_elo`).
+
+### 12.8 Decisions, round 7 (behaviour once the two are separate rows)
+
+| Case | Decision |
+|------|----------|
+| A deck is created in the deckbuilder (new-deck page, clone, import, restore) | The page **asks** the user whether to create a linked statistics deck as well. |
+| A decklist is renamed or gets a new picture | The linked statistics deck follows automatically. |
+| A decklist changes its commander (or partner, so its colour identity) | The statistics deck is **never** changed to another commander. The change breaks the link and the user is told so. A decklist can only be linked to a statistics deck with the same commander. A new commander means a new statistics deck. |
+| "Create a new deck with another commander" page | Removed, with its button (no longer needed: the decklist's commander can change). |
+| A decklist is deleted | Allowed, also when its statistics deck has games. The page asks whether the statistics deck stays as it is or is archived. Games are never deleted. |
+| A decklist is archived or restored | The page asks whether its linked statistics deck is archived (restored) too. Archiving a statistics deck alone leaves the list alone. |
+| Format, status, visibility, notes, primer, budget, folder, pinned | Decklist only. The statistics deck page reads visibility from the linked list; a statistics deck without a list counts as visible to every logged-in user. |
+
+Order inside step 3:
+
+- **3a, the split without new behaviour.** Models, migration 027, the link module on real links, the tag copy and the
+  rename/picture sync. Until 3b, creating a deck still creates its linked statistics deck (as today), archiving
+  archives both, and the commander lock and the delete protection stay.
+- **3b, the new behaviour above.** The questions on create, delete and archive; the commander change breaking the
+  link (and "a new commander spawns a new statistics deck"); removing the new-commander page; the QOL actions.

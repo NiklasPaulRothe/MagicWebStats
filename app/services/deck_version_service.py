@@ -15,7 +15,7 @@ from typing import Optional
 import sqlalchemy as sa
 
 from app import db
-from app.models import Card, Deck, DeckVersionCard, DeckVersionHistory, Player
+from app.models import Card, Deck, DeckVersionCard, DeckVersionHistory, Player, StatsDeck, StatsDeckVersion
 from app.services.deck_edit_service import (
     DeckEditError, can_edit, can_view_cards, visible_deck_ids_clause)
 from app.services.deck_history import snapshot_lines, version_cards_as_lines
@@ -54,9 +54,28 @@ def current_label(deck: Deck) -> str:
     return label_of(deck.version, deck.patch, deck.change)
 
 
-def played_label(deck: Deck) -> str:
-    """The version a new game of this deck records: the marked one, else the current one."""
+def played_label(deck) -> Optional[str]:
+    """The version a new game of this deck records: the marked one, else the current one.
+
+    For a decklist it is the played version of its linked statistics deck (None without a link): the played mark
+    belongs to the statistics deck (decoupling plan 11.4)."""
+    if not isinstance(deck, StatsDeck):
+        from app.services.deck_link_service import stats_deck_of
+        stats = stats_deck_of(deck)
+        return played_label(stats) if stats is not None else None
     return deck.played_version or current_label(deck)
+
+
+def played_mark(deck) -> Optional[str]:
+    """The explicitly marked played version (None = it follows the current one), of the linked deck for a list."""
+    if not isinstance(deck, StatsDeck):
+        from app.services.deck_link_service import stats_deck_of
+        deck = stats_deck_of(deck)
+    return deck.played_version if deck is not None else None
+
+
+def _history_model(deck):
+    return StatsDeckVersion if isinstance(deck, StatsDeck) else DeckVersionHistory
 
 
 def is_label(text) -> bool:
@@ -79,14 +98,17 @@ class VersionInfo:
     is_played: bool
 
 
-def list_versions(deck: Deck) -> list[VersionInfo]:
-    """Every version of the deck, newest first, ending with the start version."""
+def list_versions(deck) -> list[VersionInfo]:
+    """Every version of the deck, newest first, ending with the start version.
+
+    A decklist lists its own versions (with card lists); a statistics deck its own (without card lists)."""
+    model = _history_model(deck)
     rows = db.session.scalars(
-        sa.select(DeckVersionHistory).where(DeckVersionHistory.deck_id == deck.id)
-        .order_by(DeckVersionHistory.id.desc())).all()
+        sa.select(model).where(model.deck_id == deck.id).order_by(model.id.desc())).all()
     with_cards = set(db.session.scalars(
         sa.select(DeckVersionCard.version_history_id).where(
-            DeckVersionCard.version_history_id.in_([r.id for r in rows])).distinct())) if rows else set()
+            DeckVersionCard.version_history_id.in_([r.id for r in rows])).distinct())) \
+        if rows and model is DeckVersionHistory else set()
     current, played = current_label(deck), played_label(deck)
     out, seen = [], set()
     for row in rows:
@@ -117,13 +139,19 @@ def version_lines(deck_id: int, label: str) -> Optional[list[dict]]:
 
 # --- the "currently played" mark -------------------------------------------------------------------
 
-def set_played_version(deck: Deck, user, label: Optional[str]) -> bool:
+def set_played_version(deck, user, label: Optional[str]) -> bool:
     """Mark a version as currently played, or clear the mark (``None`` or ``''``). Returns True on a change.
 
-    Only the owner may do this and only an existing version can be marked. Does not commit.
+    Only the owner may do this and only an existing version can be marked. For a decklist the mark is set on its
+    linked statistics deck (decoupling plan 11.4). Does not commit.
     """
     if not can_edit(deck, user):
         raise DeckEditError(_t('You are not allowed to edit this deck.'))
+    if not isinstance(deck, StatsDeck):
+        from app.services.deck_link_service import stats_deck_of
+        deck = stats_deck_of(deck)
+        if deck is None:
+            raise DeckEditError(_t('This deck has no statistics deck, so no version is played.'))
     label = (label or '').strip() or None
     if label is not None and label not in {v.label for v in list_versions(deck)}:
         raise DeckEditError(_t('This version does not exist.'))

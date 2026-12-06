@@ -186,6 +186,64 @@ CREATE INDEX IF NOT EXISTS idx_decks_active    ON magic_stats_owner.decks (activ
 CREATE INDEX IF NOT EXISTS idx_decks_folder_id ON magic_stats_owner.decks (folder_id);
 
 -- ---------------------------------------------------------------------------
+-- 4b. decklists (decoupling plan, docs/deckbuilder-stats-decoupling.md 11-12; migration deckbuilder/027)
+-- ---------------------------------------------------------------------------
+-- decks is the STATISTICS deck (games, Elo, played version, achievements, its tag copy and version history).
+-- decklists is the deckbuilder's list. New decklists take their id from the decks sequence, so a decklist id is
+-- never the id of an unrelated statistics deck. The FK of folder_id is added after deck_folders (ALTER below).
+-- The deckbuilder columns of decks (folder_id, pinned, visibility, status, format, notes, primer, budget_eur) are
+-- no longer read; a later migration drops them.
+CREATE TABLE IF NOT EXISTS magic_stats_owner.decklists (
+    id             INTEGER PRIMARY KEY DEFAULT nextval('magic_stats_owner.decks_id_seq'),
+    name           TEXT NOT NULL,
+    active         BOOLEAN NOT NULL DEFAULT true,
+    commander      TEXT NOT NULL,
+    partner        TEXT,
+    player_id      INTEGER NOT NULL REFERENCES magic_stats_owner.players(id) ON DELETE RESTRICT,
+    color_identity TEXT NOT NULL REFERENCES magic_stats_owner.color_identities(name) ON DELETE RESTRICT,
+    folder_id      INTEGER,
+    decklist       TEXT,
+    decksite       TEXT,
+    archidekt_id   TEXT,
+    image_uri      TEXT,
+    last_rework    DATE NOT NULL DEFAULT current_date,
+    last_change    DATE NOT NULL DEFAULT current_date,
+    last_patch     DATE NOT NULL DEFAULT current_date,
+    version        INTEGER NOT NULL DEFAULT 0 CHECK (version >= 0),
+    patch          INTEGER NOT NULL DEFAULT 0 CHECK (patch >= 0),
+    change         INTEGER NOT NULL DEFAULT 0 CHECK (change >= 0),
+    pinned         BOOLEAN NOT NULL DEFAULT false,
+    visibility     TEXT NOT NULL DEFAULT 'site'
+        CONSTRAINT ck_decklists_visibility CHECK (visibility IN ('private', 'site')),
+    status         TEXT NOT NULL DEFAULT 'building',
+    format         TEXT NOT NULL DEFAULT 'Commander'
+        CONSTRAINT ck_decklists_format
+        CHECK (format IN ('Commander', 'EDH Lingen', 'Brawl', 'Pauper', 'Modern', 'Standard',
+                          'Value Vintage', 'Canadian Highlander', 'Other')),
+    notes          TEXT,
+    primer         TEXT,
+    budget_eur     NUMERIC(10, 2) CONSTRAINT ck_decklists_budget_eur CHECK (budget_eur IS NULL OR budget_eur >= 0),
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_decklists_player_name UNIQUE (player_id, name)
+);
+CREATE INDEX IF NOT EXISTS idx_decklists_player_id ON magic_stats_owner.decklists (player_id);
+CREATE INDEX IF NOT EXISTS idx_decklists_folder_id ON magic_stats_owner.decklists (folder_id);
+
+-- The linked decklist: at most one statistics deck per decklist at a time.
+ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS decklist_id INTEGER;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_decks_decklist_id') THEN
+        ALTER TABLE magic_stats_owner.decks ADD CONSTRAINT fk_decks_decklist_id
+            FOREIGN KEY (decklist_id) REFERENCES magic_stats_owner.decklists(id) ON DELETE SET NULL;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_decks_decklist_id') THEN
+        ALTER TABLE magic_stats_owner.decks ADD CONSTRAINT uq_decks_decklist_id UNIQUE (decklist_id);
+    END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
 -- 5. games
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.games (
@@ -247,6 +305,12 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.participants (
     PRIMARY KEY (game_id, player_id),
     CONSTRAINT chk_participant_seat_min CHECK (seat IS NULL OR seat >= 1)
 );
+
+-- For information (decoupling plan 11.2, 11.4 rule 4; migration deckbuilder/027): the decklist linked to the deck
+-- when the row was written, and that list's version then.
+ALTER TABLE magic_stats_owner.participants ADD COLUMN IF NOT EXISTS decklist_id INTEGER
+    REFERENCES magic_stats_owner.decklists(id) ON DELETE SET NULL;
+ALTER TABLE magic_stats_owner.participants ADD COLUMN IF NOT EXISTS decklist_version TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_participants_player_id ON magic_stats_owner.participants (player_id);
 CREATE INDEX IF NOT EXISTS idx_participants_deck_id ON magic_stats_owner.participants (deck_id);
@@ -500,7 +564,7 @@ CREATE INDEX IF NOT EXISTS idx_card_rulings_oracle_id ON magic_stats_owner.card_
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_component (
     id      SERIAL PRIMARY KEY,
-    deck_id INTEGER REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    deck_id INTEGER REFERENCES magic_stats_owner.decklists(id) ON DELETE CASCADE,
     card_id TEXT REFERENCES magic_stats_owner.cards(id) ON DELETE SET NULL,
     count   INTEGER,
     name    TEXT,
@@ -639,6 +703,14 @@ BEGIN
             REFERENCES magic_stats_owner.deck_folders(id) ON DELETE SET NULL;
     END IF;
 END $$;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_decklists_folder_id') THEN
+        ALTER TABLE magic_stats_owner.decklists
+            ADD CONSTRAINT fk_decklists_folder_id
+            FOREIGN KEY (folder_id) REFERENCES magic_stats_owner.deck_folders(id) ON DELETE SET NULL;
+    END IF;
+END $$;
 
 -- ---------------------------------------------------------------------------
 -- 11c. deck_view_settings (spec S4a; migration deckbuilder/002)
@@ -648,7 +720,7 @@ END $$;
 CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_view_settings (
     id         SERIAL PRIMARY KEY,
     user_id    INTEGER NOT NULL REFERENCES magic_stats_owner.users(id) ON DELETE CASCADE,
-    deck_id    INTEGER REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    deck_id    INTEGER REFERENCES magic_stats_owner.decklists(id) ON DELETE CASCADE,
     settings   JSONB NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -666,7 +738,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_deck_view_settings_user_deck
 -- false). The app creates the default boards when a deck is inserted.
 CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_boards (
     id           SERIAL PRIMARY KEY,
-    deck_id      INTEGER NOT NULL REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    deck_id      INTEGER NOT NULL REFERENCES magic_stats_owner.decklists(id) ON DELETE CASCADE,
     name         TEXT NOT NULL,
     kind         TEXT NOT NULL
         CONSTRAINT ck_deck_boards_kind
@@ -713,7 +785,7 @@ END $$;
 -- deck_version_history.user_id: who made the version.
 CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_events (
     id          SERIAL PRIMARY KEY,
-    deck_id     INTEGER NOT NULL REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    deck_id     INTEGER NOT NULL REFERENCES magic_stats_owner.decklists(id) ON DELETE CASCADE,
     user_id     INTEGER REFERENCES magic_stats_owner.users(id) ON DELETE SET NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     kind        VARCHAR(40) NOT NULL,
@@ -741,6 +813,47 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_version_cards (
 CREATE INDEX IF NOT EXISTS ix_deck_version_cards_version
     ON magic_stats_owner.deck_version_cards (version_history_id);
 
+-- The decklist's own tags and versions (migration deckbuilder/027). The statistics deck keeps deck_tags (a copy that
+-- follows the linked list) and deck_version_history (no card lists; deck_version_cards is no longer read).
+CREATE TABLE IF NOT EXISTS magic_stats_owner.decklist_tags (
+    id         SERIAL PRIMARY KEY,
+    deck_id    INTEGER NOT NULL REFERENCES magic_stats_owner.decklists(id) ON DELETE CASCADE,
+    tag        VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    source     TEXT NOT NULL DEFAULT 'import'
+        CONSTRAINT ck_decklist_tags_source CHECK (source IN ('import', 'user')),
+    CONSTRAINT uq_decklist_tags_deck_tag UNIQUE (deck_id, tag)
+);
+CREATE TABLE IF NOT EXISTS magic_stats_owner.decklist_versions (
+    id               SERIAL PRIMARY KEY,
+    deck_id          INTEGER NOT NULL REFERENCES magic_stats_owner.decklists(id) ON DELETE CASCADE,
+    change_type      VARCHAR(20) NOT NULL CHECK (change_type IN ('change', 'patch', 'rework')),
+    previous_version INTEGER NOT NULL,
+    previous_patch   INTEGER NOT NULL,
+    previous_change  INTEGER NOT NULL,
+    new_version      INTEGER NOT NULL,
+    new_patch        INTEGER NOT NULL,
+    new_change       INTEGER NOT NULL,
+    comment          TEXT,
+    timestamp        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    user_id          INTEGER REFERENCES magic_stats_owner.users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_decklist_versions_deck_id ON magic_stats_owner.decklist_versions (deck_id);
+CREATE TABLE IF NOT EXISTS magic_stats_owner.decklist_version_cards (
+    id                 SERIAL PRIMARY KEY,
+    version_history_id INTEGER NOT NULL
+                       REFERENCES magic_stats_owner.decklist_versions(id) ON DELETE CASCADE,
+    board_kind         VARCHAR NOT NULL,
+    board_name         VARCHAR NOT NULL,
+    card_id            VARCHAR,
+    name               VARCHAR NOT NULL,
+    count              INTEGER NOT NULL DEFAULT 1,
+    finish             VARCHAR,
+    language           VARCHAR
+);
+CREATE INDEX IF NOT EXISTS ix_decklist_version_cards_version
+    ON magic_stats_owner.decklist_version_cards (version_history_id);
+
 -- ---------------------------------------------------------------------------
 -- 11f. deck snapshots and the undo chain (spec S6d; migration deckbuilder/011)
 -- ---------------------------------------------------------------------------
@@ -749,7 +862,7 @@ CREATE INDEX IF NOT EXISTS ix_deck_version_cards_version
 -- (For an already-built database, 011 adds deck_events.reverted_by and the three tables.)
 CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_snapshots (
     id          SERIAL PRIMARY KEY,
-    deck_id     INTEGER NOT NULL REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    deck_id     INTEGER NOT NULL REFERENCES magic_stats_owner.decklists(id) ON DELETE CASCADE,
     user_id     INTEGER REFERENCES magic_stats_owner.users(id) ON DELETE SET NULL,
     name        VARCHAR(100) NOT NULL,
     note        TEXT,
@@ -815,7 +928,7 @@ CREATE INDEX IF NOT EXISTS ix_deck_boards_template ON magic_stats_owner.deck_boa
 CREATE TABLE IF NOT EXISTS magic_stats_owner.card_tags (
     id          SERIAL PRIMARY KEY,
     user_id     INTEGER NOT NULL REFERENCES magic_stats_owner.users(id) ON DELETE CASCADE,
-    deck_id     INTEGER REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    deck_id     INTEGER REFERENCES magic_stats_owner.decklists(id) ON DELETE CASCADE,
     name        VARCHAR(40) NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -840,7 +953,7 @@ ALTER TABLE magic_stats_owner.deck_snapshot_lines ADD COLUMN IF NOT EXISTS tags 
 CREATE TABLE IF NOT EXISTS magic_stats_owner.search_presets (
     id          SERIAL PRIMARY KEY,
     user_id     INTEGER NOT NULL REFERENCES magic_stats_owner.users(id) ON DELETE CASCADE,
-    deck_id     INTEGER REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    deck_id     INTEGER REFERENCES magic_stats_owner.decklists(id) ON DELETE CASCADE,
     name        VARCHAR(60) NOT NULL,
     filters     JSONB NOT NULL DEFAULT '{}'::jsonb,
     is_default  BOOLEAN NOT NULL DEFAULT false,
@@ -887,7 +1000,7 @@ CREATE INDEX IF NOT EXISTS ix_collection_views_user ON magic_stats_owner.collect
 CREATE TABLE IF NOT EXISTS magic_stats_owner.acquire_items (
     id         SERIAL PRIMARY KEY,
     player_id  INTEGER NOT NULL REFERENCES magic_stats_owner.players(id) ON DELETE CASCADE,
-    deck_id    INTEGER REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    deck_id    INTEGER REFERENCES magic_stats_owner.decklists(id) ON DELETE CASCADE,
     card_id    TEXT NOT NULL REFERENCES magic_stats_owner.cards(id) ON DELETE CASCADE,
     finish     TEXT NOT NULL DEFAULT 'Normal',
     language   TEXT NOT NULL DEFAULT 'EN',
@@ -905,7 +1018,7 @@ CREATE INDEX IF NOT EXISTS ix_acquire_items_deck ON magic_stats_owner.acquire_it
 -- user_id NULL = deleted user; parent_id = the comment answered; deleted_at = deleted but kept for its replies.
 CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_comments (
     id         SERIAL PRIMARY KEY,
-    deck_id    INTEGER NOT NULL REFERENCES magic_stats_owner.decks(id) ON DELETE CASCADE,
+    deck_id    INTEGER NOT NULL REFERENCES magic_stats_owner.decklists(id) ON DELETE CASCADE,
     user_id    INTEGER REFERENCES magic_stats_owner.users(id) ON DELETE SET NULL,
     parent_id  INTEGER REFERENCES magic_stats_owner.deck_comments(id) ON DELETE CASCADE,
     body       TEXT NOT NULL DEFAULT '',
@@ -1152,7 +1265,7 @@ claimed AS (
         LOWER(COALESCE(dc.physical_language, '')) AS language_key,
         SUM(COALESCE(dc.count, 1))                AS claimed_count
     FROM magic_stats_owner.deck_component dc
-    JOIN magic_stats_owner.decks d ON d.id = dc.deck_id
+    JOIN magic_stats_owner.decklists d ON d.id = dc.deck_id
     WHERE dc.physical_status = 'in_deck'
       AND dc.card_id IS NOT NULL
       -- Only active decks allocate physical copies; a shelved/inactive deck no
@@ -1214,7 +1327,7 @@ SELECT
         ELSE 'not_owned'
     END AS status
 FROM magic_stats_owner.deck_component dc
-JOIN magic_stats_owner.decks d ON d.id = dc.deck_id
+JOIN magic_stats_owner.decklists d ON d.id = dc.deck_id
 LEFT JOIN magic_stats_owner.cards dcard ON dcard.id = dc.card_id
 LEFT JOIN magic_stats_owner.v_player_printing_availability av
        ON av.player_id = d.player_id

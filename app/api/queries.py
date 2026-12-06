@@ -17,7 +17,7 @@ from app.models import (
     Game,
     Participant,
     StatsDeck,
-    DeckTag,
+    StatsDeckTag,
     Color,
     ColorComponent,
     ColorIdentity,
@@ -95,9 +95,9 @@ def _get_tags_for_deck(session: Session, deck_id: int) -> list[str]:
     Returns an empty list if no tags exist.
     """
     stmt = (
-        select(DeckTag.tag)
-        .where(DeckTag.deck_id == deck_id)
-        .order_by(DeckTag.tag)
+        select(StatsDeckTag.tag)
+        .where(StatsDeckTag.deck_id == deck_id)
+        .order_by(StatsDeckTag.tag)
     )
     rows = session.execute(stmt).scalars().all()
     return list(rows)

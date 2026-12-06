@@ -13,7 +13,7 @@ from datetime import date
 from hypothesis import given, settings, HealthCheck
 from hypothesis import strategies as st
 
-from app.models import Player, Deck, Game, Participant, ColorIdentity
+from app.models import Player, StatsDeck, Game, Participant, ColorIdentity
 from app.api.queries import get_color_data
 
 
@@ -180,7 +180,7 @@ def test_color_identity_stats_aggregation(app, db_session, data):
         # Clean existing data
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -199,7 +199,7 @@ def test_color_identity_stats_aggregation(app, db_session, data):
 
         # Insert decks
         for d in data["decks"]:
-            deck = Deck(
+            deck = StatsDeck(
                 id=d["id"],
                 name=f"Deck_{d['id']}",
                 commander=f"Commander_{d['id']}",

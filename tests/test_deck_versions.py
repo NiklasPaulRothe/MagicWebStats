@@ -9,15 +9,17 @@ from flask_login import FlaskLoginClient
 from app import db as _db
 from app.models import (AuditLog, Card, CardColorIdentity, CardFace, ColorIdentity, Deck, DeckBoard, DeckComponent,
                         DeckComponentCategory, DeckEvent, DeckVersionCard, DeckVersionHistory, Game, Participant,
-                        Player, User)
+                        Player, StatsDeck, StatsDeckTag, StatsDeckVersion, User)
 from app.services import deck_card_service as svc
+from app.services import deck_link_service as link
 from app.services import deck_version_service as vs
 from app.services.deck_edit_service import DeckEditError
-from app.services.deck_service import version_change, version_patch, version_rework
+from app.services.deck_service import version_change
 from app.services.game_service import ParticipantInput, create_game, played_version_of, update_game
 
-MODELS = (AuditLog, DeckEvent, DeckComponentCategory, DeckComponent, Participant, Game, DeckVersionCard,
-          DeckVersionHistory, DeckBoard, Deck, CardColorIdentity, CardFace, Card, User, Player, ColorIdentity)
+MODELS = (AuditLog, DeckEvent, DeckComponentCategory, DeckComponent, Participant, Game, StatsDeckVersion,
+          StatsDeckTag, StatsDeck, DeckVersionCard, DeckVersionHistory, DeckBoard, Deck, CardColorIdentity, CardFace,
+          Card, User, Player, ColorIdentity)
 
 
 def _card(id, name, type_line, price=None):
@@ -56,15 +58,18 @@ def base(app):
             Deck(id=3, name='Secret', commander='Leader', player_id=1, active=True, color_identity='G',
                  visibility='private')])
         _db.session.commit()
+        for deck_id in (1, 2, 3):                    # each list has its statistics deck (same id), as after 027
+            link.create_stats_deck(_db.session.get(Deck, deck_id))
+        _db.session.commit()
         deck, user = _db.session.get(Deck, 1), _db.session.get(User, 1)
         svc.add_card(deck, user, 'Forest', quantity=2)
-        version_change(deck, 'first')
+        link.new_version(deck, 'change', 'first', keep_played=False)
         _db.session.commit()
         svc.add_card(deck, user, 'Bolt')
-        version_patch(deck, 'second')
+        link.new_version(deck, 'patch', 'second', keep_played=False)
         _db.session.commit()
         svc.add_card(deck, user, 'Leader', board=_board(1, 'commander'))
-        version_rework(deck, 'third')
+        link.new_version(deck, 'rework', 'third', keep_played=False)
         _db.session.commit()
         svc.add_card(deck, user, 'Dear Rock')
         _db.session.commit()
@@ -88,6 +93,11 @@ def _client(app, user_id=None):
 
 def _deck(id=1):
     return _db.session.get(Deck, id)
+
+
+def _stats(id=1):
+    """The statistics deck of list ``id``: it holds the played mark (decoupling plan 11.4)."""
+    return _db.session.get(StatsDeck, id)
 
 
 def _alice():
@@ -130,7 +140,7 @@ def test_the_played_version_is_the_current_one_until_marked(app, base):
     assert vs.set_played_version(_deck(), _alice(), '0.1.0') is False
     assert vs.set_played_version(_deck(), _alice(), '') is True
     _db.session.commit()
-    assert _deck().played_version is None
+    assert _stats().played_version is None
 
 
 def test_the_start_version_can_be_marked(app, base):
@@ -171,7 +181,8 @@ def test_a_new_version_becomes_the_played_version(app, base, button):
     r = _owner_client(app).post('/decks/1/edit', data={button: '1', 'next': 'overview'})
     assert r.status_code == 302
     deck = _deck()
-    assert deck.played_version is None and vs.played_label(deck) == vs.current_label(deck) != '1.0.0'
+    assert _stats().played_version is None and vs.played_label(deck) == vs.current_label(deck) != '1.0.0'
+    assert vs.current_label(_stats()) == vs.current_label(deck)        # the statistics deck got the version too
 
 
 def test_ticking_the_box_keeps_the_marked_version(app, base):
@@ -183,10 +194,10 @@ def test_ticking_the_box_keeps_the_marked_version(app, base):
 
 
 def test_ticking_the_box_pins_the_version_played_before(app, base):
-    assert _deck().played_version is None                     # it followed the newest version (1.0.0)
+    assert _stats().played_version is None                    # it followed the newest version (1.0.0)
     _owner_client(app).post('/decks/1/edit', data={'version_patched': '1', 'keep_played_version': 'y'})
     deck = _deck()
-    assert vs.current_label(deck) == '1.1.0' and deck.played_version == '1.0.0'
+    assert vs.current_label(deck) == '1.1.0' and _stats().played_version == '1.0.0'
 
 
 def test_the_version_forms_have_the_box(app, base):
@@ -238,8 +249,8 @@ def test_editing_a_game_keeps_the_stored_version_of_an_unchanged_deck(app, base)
 
 def test_editing_a_game_with_another_deck_takes_that_decks_version(app, base):
     game = _game((1, 1), (2, 2))
-    _db.session.add(Deck(id=4, name='Other', commander='Leader', player_id=1, active=True, color_identity='G',
-                         version=2, patch=1, change=0))
+    _db.session.add(StatsDeck(id=4, name='Other', commander='Leader', player_id=1, active=True,
+                              color_identity='G', version=2, patch=1, change=0))
     _db.session.commit()
     update_game(_db.session.get(Game, game.id), participants=[
         ParticipantInput(player_id=1, deck_id=4), ParticipantInput(player_id=2, deck_id=2)])
@@ -264,7 +275,7 @@ def test_old_games_without_a_version_stay_without_one(app, base):
 
 
 def test_a_chosen_game_version_must_exist_for_the_deck(app, base):
-    deck = _deck()
+    deck = _stats()                    # a game row records the statistics deck's version
     assert vs.check_game_version(deck, '') is None and vs.check_game_version(deck, None) is None
     assert vs.check_game_version(deck, '0.1.0') == '0.1.0'
     with pytest.raises(vs.GameVersionError):
@@ -272,9 +283,21 @@ def test_a_chosen_game_version_must_exist_for_the_deck(app, base):
 
 
 def test_the_version_choices_start_with_not_recorded(app, base):
-    choices = vs.version_choices(_deck(), '0.1.0')
+    choices = vs.version_choices(_stats(), '0.1.0')
     assert choices[0][0] == '' and [c[0] for c in choices[1:]] == ['1.0.0', '0.1.0', '0.0.1', '0.0.0']
-    assert vs.version_choices(_deck(), '5.0.0')[1][0] == '5.0.0'       # a stored value is kept
+    assert vs.version_choices(_stats(), '5.0.0')[1][0] == '5.0.0'       # a stored value is kept
+
+
+def test_both_sides_list_the_same_versions_after_new_versions(app, base):
+    """Rule 11.4.1: a new decklist version raises the linked statistics deck by the same type."""
+    assert [v.label for v in vs.list_versions(_stats())] == [v.label for v in vs.list_versions(_deck())]
+    assert [v.has_cards for v in vs.list_versions(_stats())] == [False, False, False, False]
+
+
+def test_a_game_records_the_linked_list_and_its_version(app, base):
+    game = _game((1, 1), (2, 2))
+    row = _db.session.scalar(sa.select(Participant).where(Participant.game_id == game.id, Participant.player_id == 1))
+    assert (row.decklist_id, row.decklist_version) == (1, '1.0.0')
 
 
 # --- results per version ---------------------------------------------------------------------------
@@ -415,26 +438,26 @@ def test_the_compare_page_ignores_a_bad_deck_id(app, base):
 def test_the_owner_marks_and_clears_the_version_on_the_page(app, base):
     client = _client(app, 1)
     assert client.post('/decks/1/played-version', data={'version': '0.1.0'}).status_code in (301, 302)
-    assert _deck().played_version == '0.1.0'
+    assert _stats().played_version == '0.1.0'
     html = client.get('/decks/1/versions').get_data(as_text=True)
     assert 'vh-played' in html and 'currently played' in html
     client.post('/decks/1/played-version', data={'version': ''})
-    assert _deck().played_version is None
+    assert _stats().played_version is None
 
 
 def test_a_wrong_version_is_not_marked(app, base):
     _client(app, 1).post('/decks/1/played-version', data={'version': '8.8.8'})
-    assert _deck().played_version is None
+    assert _stats().played_version is None
 
 
 def test_another_user_cannot_mark_a_version(app, base):
     assert _client(app, 2).post('/decks/1/played-version', data={'version': '0.1.0'}).status_code == 403
-    assert _deck().played_version is None
+    assert _stats().played_version is None
 
 
 def test_marking_needs_a_login(app, base):
     r = _client(app).post('/decks/1/played-version', data={'version': '0.1.0'})
-    assert r.status_code in (301, 302, 401) and _deck().played_version is None
+    assert r.status_code in (301, 302, 401) and _stats().played_version is None
 
 
 def test_the_versions_page_offers_marks_to_the_owner_only(app, base):

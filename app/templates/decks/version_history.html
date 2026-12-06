@@ -31,7 +31,8 @@
         <div>
             <h1 class="hp-h1">{{ _('History of %(name)s', name=deck.name) }}</h1>
             <p class="hp-sub" id="vh-played">
-                {{ _('Current %(version)s', version=current_version) }} &middot;
+                {{ _('Current %(version)s', version=current_version) }}
+                {% if played_version %}&middot;
                 <span class="hp-ok">{{ _('played %(version)s', version=played_version) }}</span>
                 {% if played_marked %}
                     {% if played_version != current_version %}<span class="hp-warn">{{ _('New games record version %(played)s, not the current version %(current)s.', played=played_version, current=current_version) }}</span>{% endif %}
@@ -44,6 +45,7 @@
                     {% endif %}
                 {% else %}
                     <span class="hp-muted">{{ _('(no version is marked, so the current version is used)') }}</span>
+                {% endif %}
                 {% endif %}
             </p>
         </div>
@@ -84,7 +86,7 @@
                             {% else %}<span class="hp-plus">+{{ r.diff.added|length }}</span> <span class="hp-minus">&minus;{{ r.diff.removed|length }}</span>{% if r.diff.changed %} <span class="hp-gold">~{{ r.diff.changed|length }}</span>{% endif %}{% endif %}
                         </span>
                         <span class="hp-v-actions">
-                            {% if not r.is_played and is_owner %}{{ played_form(r.label) }}{% endif %}
+                            {% if not r.is_played and is_owner and played_version %}{{ played_form(r.label) }}{% endif %}
                             {% if r.diff is not none %}
                             {% if r.older_label %}<a class="hp-pill" href="{{ url_for('decks.deck_compare', a_deck=deck_id, a_version=r.older_label, b_deck=deck_id, b_version=r.label) }}">{{ _('vs %(version)s', version=r.older_label) }}</a>{% endif %}
                             <a class="hp-pill" href="{{ url_for('decks.deck_compare', a_deck=deck_id, a_version=r.label, b_deck=deck_id) }}">{{ _('vs now') }}</a>
@@ -106,7 +108,7 @@
                 {% if start %}
                 <li class="hp-version is-start">
                     <div class="hp-v-top"><span class="hp-v-label">0.0.0</span> <span class="hp-muted">{{ _('Start version') }} &middot; {{ _('No card list recorded') }}</span>
-                        {% if played_version == '0.0.0' %}<span class="hp-tag is-ok">{{ _('currently played') }}</span>{% elif is_owner %}<span class="hp-v-actions">{{ played_form('0.0.0') }}</span>{% endif %}
+                        {% if played_version == '0.0.0' %}<span class="hp-tag is-ok">{{ _('currently played') }}</span>{% elif is_owner and played_version %}<span class="hp-v-actions">{{ played_form('0.0.0') }}</span>{% endif %}
                     </div>
                 </li>
                 {% endif %}

@@ -101,7 +101,10 @@ def test_tags_are_matched_ignoring_case_and_the_bracket_is_estimated(app, base):
 def test_cedh_decks_are_bracket_five(app, base):
     """A cEDH deck by its games (the deck flag is gone): most of its games are cEDH games."""
     from app.models import Game, Participant
+    from tests.split_helpers import clear_stats_decks, link_stats_decks
     deck = _db.session.get(Deck, 1)
+    assert analyse_deck(deck)['bracket']['value'] != '5'     # no statistics deck yet: no games
+    link_stats_decks(1)                                       # the games belong to the linked statistics deck
     assert analyse_deck(deck)['bracket']['value'] != '5'
     _db.session.add(Game(id=1, date=date(2026, 1, 1), winner_id=1, cedh=True))
     _db.session.flush()
@@ -112,6 +115,7 @@ def test_cedh_decks_are_bracket_five(app, base):
     finally:
         _db.session.query(Participant).delete()
         _db.session.query(Game).delete()
+        clear_stats_decks()
         _db.session.commit()
 
 

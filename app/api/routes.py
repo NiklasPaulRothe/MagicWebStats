@@ -186,14 +186,14 @@ def quick_add_deck():
 @login_required
 def deck_participant_averages_by_name(deckname):
     """Old name URL (spec S3): redirect to the id route."""
-    return redirect_to('api.deck_participant_averages', deck_id=deck_id_for_name(deckname))
+    return redirect_to('api.deck_participant_averages', deck_id=deck_id_for_name(deckname, stats=True))
 
 
 @bp.route('/deck-performance/<deckname>')
 @login_required
 def deck_performance_by_name(deckname):
     """Old name URL (spec S3): redirect to the id route."""
-    return redirect_to('api.deck_performance', deck_id=deck_id_for_name(deckname))
+    return redirect_to('api.deck_performance', deck_id=deck_id_for_name(deckname, stats=True))
 
 
 @bp.route('/decks/<int:deck_id>/participant-averages')

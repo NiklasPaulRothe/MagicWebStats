@@ -13,6 +13,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.models import Deck, DeckFolder, DeckTag, TAG_SOURCE_IMPORT, TAG_SOURCE_USER
+from app.services.deck_link_service import copy_tags
 from app.services.deck_service import archive_deck
 
 NAME_MAX = 255
@@ -68,6 +69,7 @@ def add_user_tag(deck: Deck, raw) -> bool:
         return False
     db.session.add(DeckTag(deck_id=deck.id, tag=tag, source=TAG_SOURCE_USER))
     db.session.flush()
+    copy_tags(deck.id)
     return True
 
 
@@ -82,6 +84,7 @@ def remove_tag(deck: Deck, raw) -> None:
         raise OrganizeError('imported tag of a linked deck')
     db.session.delete(row)
     db.session.flush()
+    copy_tags(deck.id)
 
 
 # --- folders (Requirement 11) ----------------------------------------------

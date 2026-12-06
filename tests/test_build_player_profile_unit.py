@@ -15,7 +15,7 @@ from datetime import date
 
 import pytest
 
-from app.models import Player, Deck, Game, Participant, ColorIdentity
+from app.models import Player, StatsDeck, Game, Participant, ColorIdentity
 import app.services.stats_service as stats_service
 from app.services.stats_service import build_player_profile
 
@@ -46,7 +46,7 @@ def seeded(app, db_session):
     with app.app_context():
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -59,18 +59,18 @@ def seeded(app, db_session):
         db_session.flush()
 
         # Subject's two decks (rated) + one deck per opponent.
-        db_session.add(Deck(
+        db_session.add(StatsDeck(
             id=1, name="Deck_1a", commander="Cmd_1a",
             player_id=1, active=True, color_identity="TestColor",
             elo_rating=500, elo_games=12,
         ))
-        db_session.add(Deck(
+        db_session.add(StatsDeck(
             id=2, name="Deck_1b", commander="Cmd_1b",
             player_id=1, active=True, color_identity="TestColor",
             elo_rating=700, elo_games=12,
         ))
         for did, pid in [(3, 2), (4, 3), (5, 4)]:
-            db_session.add(Deck(
+            db_session.add(StatsDeck(
                 id=did, name=f"Deck_{did}", commander=f"Cmd_{did}",
                 player_id=pid, active=True, color_identity="TestColor",
             ))

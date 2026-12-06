@@ -12,14 +12,14 @@ import pytest
 from flask_login import FlaskLoginClient
 
 from app import db as _db
-from app.models import Player, Deck, Game, Participant, User, ColorIdentity
+from app.models import Player, StatsDeck, Game, Participant, User, ColorIdentity
 from app.services.game_service import resolve_deck_id
 
 
 @pytest.fixture()
 def game_setup(app):
     with app.app_context():
-        for model in (Participant, Game, Deck, User, Player, ColorIdentity):
+        for model in (Participant, Game, StatsDeck, User, Player, ColorIdentity):
             _db.session.query(model).delete()
         _db.session.commit()
 
@@ -31,14 +31,14 @@ def game_setup(app):
         u.set_password("pw")
         _db.session.add(u)
         _db.session.add_all([
-            Deck(id=10, name="Old Marx", commander="Someone", player_id=1, color_identity="C", active=True),
-            Deck(id=11, name="Odric", commander="Odric, Lunarch Marshal", player_id=1, color_identity="C", active=True),
+            StatsDeck(id=10, name="Old Marx", commander="Someone", player_id=1, color_identity="C", active=True),
+            StatsDeck(id=11, name="Odric", commander="Odric, Lunarch Marshal", player_id=1, color_identity="C", active=True),
             # Name containing another deck's name: must not be picked by accident.
-            Deck(id=12, name="Odric Voltron", commander="Odric, Master Tactician", player_id=1,
+            StatsDeck(id=12, name="Odric Voltron", commander="Odric, Master Tactician", player_id=1,
                  color_identity="C", active=True),
-            Deck(id=20, name="Old Chakka", commander="Someone Else", player_id=2, color_identity="C", active=True),
-            Deck(id=21, name="Scriv", commander="Scriv, the Obligator", player_id=2, color_identity="C", active=True),
-            Deck(id=30, name="Host Deck", commander="Host Cmdr", player_id=3, color_identity="C", active=True),
+            StatsDeck(id=20, name="Old Chakka", commander="Someone Else", player_id=2, color_identity="C", active=True),
+            StatsDeck(id=21, name="Scriv", commander="Scriv, the Obligator", player_id=2, color_identity="C", active=True),
+            StatsDeck(id=30, name="Host Deck", commander="Host Cmdr", player_id=3, color_identity="C", active=True),
         ])
         _db.session.flush()
         _db.session.add(Game(id=1885, date=dt.date(2026, 10, 1), winner_id=1, turns=9,
@@ -52,7 +52,7 @@ def game_setup(app):
         _db.session.commit()
         yield
 
-        for model in (Participant, Game, Deck, User, Player, ColorIdentity):
+        for model in (Participant, Game, StatsDeck, User, Player, ColorIdentity):
             _db.session.query(model).delete()
         _db.session.commit()
 
@@ -166,7 +166,7 @@ def test_a_version_that_does_not_exist_saves_nothing(app, game_setup):
 
 def test_changing_the_deck_takes_the_version_of_the_new_deck(app, game_setup):
     with app.app_context():
-        deck = _db.session.get(Deck, 11)
+        deck = _db.session.get(StatsDeck, 11)
         deck.version, deck.patch, deck.change = 2, 1, 0
         _db.session.commit()
     decks = [(1, "Odric (Odric, Lunarch Marshal)"), (2, "Old Chakka (Someone Else)"), (3, "Host Deck (Host Cmdr)")]

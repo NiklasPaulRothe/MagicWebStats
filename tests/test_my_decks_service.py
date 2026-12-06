@@ -8,13 +8,13 @@ from sqlalchemy import event
 
 from app import db as _db
 from app.models import (Card, CardFace, CardTokenLink, Color, ColorComponent, ColorIdentity, Deck,
-                        DeckComponent, DeckFolder, DeckTag, DeckViewSettings, Game, Participant,
-                        Player, User, TAG_SOURCE_USER)
+                        DeckBoard, DeckComponent, DeckFolder, DeckTag, DeckViewSettings, Game, Participant,
+                        Player, StatsDeck, User, TAG_SOURCE_USER)
 from app.services import view_settings as vs
 from app.services.my_decks_service import deck_prices, folder_summary, load_my_decks
 
 MODELS = (DeckViewSettings, Participant, Game, DeckTag, DeckComponent, CardTokenLink, CardFace, Card,
-          Deck, DeckFolder, ColorComponent, Color, ColorIdentity, User, Player)
+          StatsDeck, DeckBoard, Deck, DeckFolder, ColorComponent, Color, ColorIdentity, User, Player)
 
 
 @pytest.fixture()
@@ -45,10 +45,18 @@ def base(app):
         _db.session.commit()
 
 
+STATS_FIELDS = ("elo_rating", "elo_rd", "elo_games")
+
+
 def _deck(i, folder_id=None, active=True, identity="Mono-Green", player_id=1, **kw):
+    """A decklist with its linked statistics deck (same id, as after migration 027); Elo goes to the latter."""
+    stats_kw = {k: kw.pop(k) for k in STATS_FIELDS if k in kw}
     d = Deck(id=i, name=f"Deck {i:02d}", commander=f"Cmd {i}", player_id=player_id, active=active,
              color_identity=identity, folder_id=folder_id, **kw)
     _db.session.add(d)
+    _db.session.flush()
+    _db.session.add(StatsDeck(id=i, name=d.name, commander=d.commander, player_id=player_id, active=active,
+                              color_identity=identity, decklist_id=i, **stats_kw))
     return d
 
 
@@ -100,7 +108,7 @@ def _statements(n):
 
 def test_query_count_does_not_grow(app, base):
     small = _statements(3)
-    for m in (Participant, Game, DeckTag, DeckComponent, Deck, DeckFolder, Card):
+    for m in (Participant, Game, DeckTag, DeckComponent, StatsDeck, DeckBoard, Deck, DeckFolder, Card):
         _db.session.query(m).delete()
     _db.session.commit()
     assert _statements(12) == small

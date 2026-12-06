@@ -98,6 +98,11 @@ def _deck_dict(deck: Deck, folder: list[str] | None, lines: list[dict], tag_name
                                   .order_by(DeckVersionHistory.id)).all()
     snapshots = db.session.scalars(sa.select(DeckSnapshot).where(DeckSnapshot.deck_id == deck.id)
                                    .order_by(DeckSnapshot.id)).all()
+    # The played mark and the achievements belong to the linked statistics deck (decoupling plan 11.4, 12.5).
+    from app.services.deck_link_service import stats_deck_of
+    stats = stats_deck_of(deck)
+    achievements = db.session.scalars(sa.select(Achievement).where(Achievement.deck_id == stats.id)
+                                      .order_by(Achievement.id)).all() if stats is not None else []
     return {
         'name': deck.name, 'commander': deck.commander, 'partner': deck.partner,
         'color_identity': deck.color_identity, 'format': deck.format, 'status': deck.status,
@@ -106,7 +111,7 @@ def _deck_dict(deck: Deck, folder: list[str] | None, lines: list[dict], tag_name
         'image_uri': deck.image_uri, 'decklist': deck.decklist, 'decksite': deck.decksite,
         'archidekt_id': deck.archidekt_id, 'pinned': bool(deck.pinned),
         'active': bool(deck.active), 'version': [deck.version or 0, deck.patch or 0, deck.change or 0],
-        'played_version': deck.played_version, 'folder': folder or [],
+        'played_version': stats.played_version if stats is not None else None, 'folder': folder or [],
         'tags': [{'tag': t.tag, 'source': t.source} for t in db.session.scalars(
             sa.select(DeckTag).where(DeckTag.deck_id == deck.id).order_by(DeckTag.tag))],
         'card_tags': sorted(db.session.scalars(sa.select(CardTag.name).where(CardTag.deck_id == deck.id)),
@@ -115,8 +120,7 @@ def _deck_dict(deck: Deck, folder: list[str] | None, lines: list[dict], tag_name
                     'counts_deck': bool(b.counts_deck), 'counts_price': bool(b.counts_price)} for b in boards],
         'lines': lines,
         'achievements': [{'title': a.title, 'description': a.description, 'amount': a.amount,
-                          'achieved': a.achieved} for a in db.session.scalars(
-            sa.select(Achievement).where(Achievement.deck_id == deck.id).order_by(Achievement.id))],
+                          'achieved': a.achieved} for a in achievements],
         'versions': [{
             'change_type': v.change_type, 'comment': v.comment, 'timestamp': _iso(v.timestamp),
             'previous': [v.previous_version, v.previous_patch, v.previous_change],

@@ -122,6 +122,7 @@ def load_my_decks(player_id: int) -> dict:
                 .where(DeckTag.deck_id.in_(ids)).order_by(DeckTag.tag)):
             tags.setdefault(deck_id, []).append({'tag': tag, 'user': source == TAG_SOURCE_USER})
         games = link.game_counts(ids)
+    elos = link.elos_of(ids)
     prices = deck_prices(ids)
     colors = _color_lookup()
     paths = _paths(folders)
@@ -148,7 +149,7 @@ def load_my_decks(player_id: int) -> dict:
             'updated': d.updated_at.isoformat() if d.updated_at else None,
             'updated_label': format_date(d.updated_at) if d.updated_at else None,
             'games': int(games.get(d.id, 0)),
-            'elo': link.elo_of(d),
+            'elo': elos.get(d.id),
             'price': price['total'],
             'price_missing': price['missing'],
         })

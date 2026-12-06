@@ -16,7 +16,7 @@ from datetime import date
 
 import pytest
 
-from app.models import Player, Deck, ColorIdentity, Game, Participant
+from app.models import Player, StatsDeck, ColorIdentity, Game, Participant
 from app.services.stats_service import get_aggregate_elo
 
 
@@ -40,7 +40,7 @@ def seeded(app, db_session):
     with app.app_context():
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -53,7 +53,7 @@ def seeded(app, db_session):
         db_session.flush()
 
         def add_deck(did, pid, elo, games=12, active=True, cedh=False):
-            deck = Deck(
+            deck = StatsDeck(
                 id=did, name=f"Deck{did}", commander=f"Cmd{did}",
                 player_id=pid, active=active,
                 color_identity="TestColor", elo_rating=elo, elo_games=games,

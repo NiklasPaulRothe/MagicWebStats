@@ -13,10 +13,11 @@ from app.services.deck_edit_service import (DeckEditError, DeckHasGames, can_edi
                                             clone_deck, create_deck, delete_deck, detach_deck,
                                             update_details)
 from app.services.stats_service import get_card_usage_counts
+from tests.split_helpers import STATS_MODELS, link_stats_decks
 
 MODELS = (AuditLog, DeckVersionCard, DeckVersionHistory, DeckEvent, DeckTag, DeckComponentCategory,
-          DeckComponent, DeckBoard, Participant, Game, Deck, CardColorIdentity, CardFace, Card, User, Player,
-          ColorComponent, Color, ColorIdentity)
+          DeckComponent, DeckBoard, Participant, Game, *STATS_MODELS, Deck, CardColorIdentity, CardFace, Card, User,
+          Player, ColorComponent, Color, ColorIdentity)
 
 
 def _user(id, name, player_id, role):
@@ -43,6 +44,7 @@ def base(app):
         _db.session.add(Deck(id=1, name="Elves", commander="Elf Lord", player_id=1, active=True,
                              color_identity="G"))
         _db.session.commit()
+        link_stats_decks(1)
         yield
         _db.session.rollback()
         for m in MODELS:
@@ -64,6 +66,7 @@ def _add_game(deck_id=1):
     _db.session.add(Deck(id=2, name="Bobs", commander="Elf Lord", player_id=2, active=True,
                          color_identity="G"))
     _db.session.flush()
+    link_stats_decks(2, commit=False)
     _db.session.add_all([Participant(game_id=1, player_id=1, deck_id=deck_id),
                          Participant(game_id=1, player_id=2, deck_id=2)])
     _db.session.commit()

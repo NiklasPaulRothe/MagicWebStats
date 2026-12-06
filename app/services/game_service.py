@@ -49,6 +49,12 @@ class ParticipantInput:
     deck_version_set: bool = False
 
 
+def game_row_link(deck_id: int) -> tuple[int | None, str | None]:
+    """The linked decklist and its version for a new game row (decoupling plan 11.4 rule 4), for information."""
+    from app.services.deck_link_service import game_row_link as link
+    return link(deck_id)
+
+
 def played_version_of(deck_id: int) -> str | None:
     """The version a new game row of this deck records: the marked version, else the current one."""
     from app.services.deck_version_service import played_label
@@ -179,6 +185,8 @@ def create_game(
                 player_id=p.player_id,
                 deck_id=p.deck_id,
                 deck_version=(p.deck_version or None) if p.deck_version_set else played_version_of(p.deck_id),
+                decklist_id=game_row_link(p.deck_id)[0],
+                decklist_version=game_row_link(p.deck_id)[1],
                 seat=p.seat,
                 early_sol_ring=p.early_sol_ring,
                 mulligans=p.mulligans,
@@ -239,7 +247,8 @@ def update_game(game: Game, **kwargs) -> None:
                 row.player_id: row
                 for row in db.session.execute(
                     sa.select(Participant.player_id, Participant.deck_id, Participant.commander,
-                              Participant.partner, Participant.color_identity, Participant.deck_version)
+                              Participant.partner, Participant.color_identity, Participant.deck_version,
+                              Participant.decklist_id, Participant.decklist_version)
                     .where(Participant.game_id == game.id)
                 ).all()
             }
@@ -262,6 +271,8 @@ def update_game(game: Game, **kwargs) -> None:
                     color_identity=old.color_identity if keep else None,
                     deck_version=((p.deck_version or None) if p.deck_version_set
                                   else old.deck_version if keep else played_version_of(p.deck_id)),
+                    decklist_id=old.decklist_id if keep else game_row_link(p.deck_id)[0],
+                    decklist_version=old.decklist_version if keep else game_row_link(p.deck_id)[1],
                     seat=p.seat,
                     early_sol_ring=p.early_sol_ring,
                     mulligans=p.mulligans,

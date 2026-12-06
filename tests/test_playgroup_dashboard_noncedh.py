@@ -13,7 +13,7 @@ import types
 import pytest
 
 from app import db as _db
-from app.models import Player, Deck, Game, Participant, ColorIdentity
+from app.models import Player, StatsDeck, Game, Participant, ColorIdentity
 from app.services.stats_service import compute_playgroup_dashboard
 
 
@@ -24,7 +24,7 @@ def seeded(app, monkeypatch):
         query=types.SimpleNamespace(all=lambda: [])))
 
     with app.app_context():
-        for model in (Participant, Game, Deck, Player, ColorIdentity):
+        for model in (Participant, Game, StatsDeck, Player, ColorIdentity):
             _db.session.query(model).delete()
         _db.session.commit()
 
@@ -32,11 +32,11 @@ def seeded(app, monkeypatch):
         _db.session.add_all([Player(id=i, name=f"P{i}") for i in (1, 2, 3)])
         _db.session.flush()
         _db.session.add_all([
-            Deck(id=1, name="Casual A", commander="A", player_id=1, color_identity="C", active=True),
-            Deck(id=2, name="Casual B", commander="B", player_id=2, color_identity="C", active=True),
-            Deck(id=3, name="Casual C", commander="C", player_id=3, color_identity="C", active=True),
+            StatsDeck(id=1, name="Casual A", commander="A", player_id=1, color_identity="C", active=True),
+            StatsDeck(id=2, name="Casual B", commander="B", player_id=2, color_identity="C", active=True),
+            StatsDeck(id=3, name="Casual C", commander="C", player_id=3, color_identity="C", active=True),
             # A cEDH deck by its games: it plays only the two cEDH games below.
-            Deck(id=4, name="Turbo", commander="T", player_id=1, color_identity="C", active=True),
+            StatsDeck(id=4, name="Turbo", commander="T", player_id=1, color_identity="C", active=True),
         ])
         _db.session.flush()
 
@@ -64,7 +64,7 @@ def seeded(app, monkeypatch):
         _db.session.commit()
         yield
 
-        for model in (Participant, Game, Deck, Player, ColorIdentity):
+        for model in (Participant, Game, StatsDeck, Player, ColorIdentity):
             _db.session.query(model).delete()
         _db.session.commit()
 

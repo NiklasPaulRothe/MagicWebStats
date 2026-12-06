@@ -16,7 +16,7 @@ from app.models import Deck, Player, User, Game, Participant, DeckFolder, StatsD
 from app.services.audit import write_audit_log
 from app.services.deck_edit_service import (
     DeckEditError, can_edit, can_view_cards, clone_deck, create_deck, delete_deck, detach_deck,
-    game_count, set_budget, update_details,
+    game_count, set_budget, update_details, visibility_of,
 )
 from app.services.deck_history import record_event, version_changes
 from app.services.deck_link_service import rated_elo
@@ -64,13 +64,13 @@ def deck_edit_by_name(deckname):
 @bp.route('/choose_image/<deckname>', methods=['GET'], strict_slashes=False)
 @login_required
 def choose_image_by_name(deckname):
-    return redirect_to('decks.choose_commander_image', deck_id=deck_id_for_name(deckname))
+    return redirect_to('decks.choose_commander_image', deck_id=deck_id_for_name(deckname, stats=True))
 
 
 @bp.route('/set_commander_image/<deckname>', methods=['POST'])
 @login_required
 def set_image_by_name(deckname):
-    return redirect_to('decks.set_commander_image', deck_id=deck_id_for_name(deckname))
+    return redirect_to('decks.set_commander_image', deck_id=deck_id_for_name(deckname, stats=True))
 
 
 @bp.route('/version-history/<deckname>', methods=['GET'], strict_slashes=False)
@@ -82,7 +82,7 @@ def version_history_by_name(deckname):
 @bp.route('/show/<deckname>', methods=['GET'], strict_slashes=False)
 @login_required
 def deck_show_by_name(deckname):
-    return redirect_to('decks.deck_show', deck_id=deck_id_for_name(deckname))
+    return redirect_to('decks.deck_show', deck_id=deck_id_for_name(deckname, stats=True))
 
 
 @bp.route('/<int:deck_id>/edit', methods=['GET', 'POST'])
@@ -418,8 +418,9 @@ def _cover_card_names(deck):
     names = {deck.commander}
     if deck.partner:
         names.add(deck.partner)
-    names.update(n for (n,) in db.session.execute(
-        sa.select(models.DeckComponent.name).where(models.DeckComponent.deck_id == deck.id)) if n)
+    if isinstance(deck, models.Deck):          # a statistics deck without a list has only its commanders
+        names.update(n for (n,) in db.session.execute(
+            sa.select(models.DeckComponent.name).where(models.DeckComponent.deck_id == deck.id)) if n)
     return names
 
 
@@ -433,10 +434,30 @@ def _card_images(name):
     return images
 
 
+def _image_target(deck_id):
+    """The deck whose cover is changed: the decklist with this id, else the statistics deck with this id (its
+    linked decklist when it has one; the statistics deck itself for a deck without a list). 404 when neither."""
+    deck = db.session.get(models.Deck, deck_id)
+    if deck is None:
+        stats = db.get_or_404(models.StatsDeck, deck_id)
+        deck = db.session.get(models.Deck, stats.decklist_id) if stats.decklist_id else None
+        deck = deck or stats
+    return deck
+
+
+def _stats_page_after_image(deck):
+    """Back to the Statistics page of the deck whose cover changed (the cards page for a list without one)."""
+    from app.services.deck_link_service import stats_deck_of
+    stats = deck if isinstance(deck, models.StatsDeck) else stats_deck_of(deck)
+    if stats is None:
+        return redirect(url_for('decks.deck_overview', deck_id=deck.id))
+    return redirect(url_for('decks.deck_show', deck_id=stats.id))
+
+
 @bp.route('/<int:deck_id>/image', methods=['GET'], strict_slashes=False)
 @login_required
 def choose_commander_image(deck_id):
-    deck = db.get_or_404(models.Deck, deck_id)
+    deck = _image_target(deck_id)
     if not can_edit(deck, current_user):
         abort(403)
 
@@ -453,7 +474,7 @@ def choose_commander_image(deck_id):
 @login_required
 def set_commander_image(deck_id):
     image_uri = request.form.get('image_uri')
-    deck = db.get_or_404(models.Deck, deck_id)
+    deck = _image_target(deck_id)
     if not can_edit(deck, current_user):
         abort(403)
 
@@ -461,15 +482,16 @@ def set_commander_image(deck_id):
     allowed = {uri for name in _cover_card_names(deck) for uri in _card_images(name)}
     if not image_uri or image_uri not in allowed:
         flash(_("Could not update the image."), "error")
-        return redirect(url_for('decks.deck_show', deck_id=deck.id))
+        return _stats_page_after_image(deck)
     before_image = deck.image_uri
-    deck.image_uri = image_uri
-    record_event(deck.id, 'cover_image', {'image_uri': image_uri, 'before_image_uri': before_image})
+    deck.image_uri = image_uri          # a decklist's picture reaches its statistics deck (deck_link_service)
+    if isinstance(deck, models.Deck):
+        record_event(deck.id, 'cover_image', {'image_uri': image_uri, 'before_image_uri': before_image})
     write_audit_log('deck_cover_image', 'Deck', deck.id, f'Changed the cover image of {deck.name}')
     db.session.commit()
 
     flash(_("Commander image updated."), "success")
-    return redirect(url_for('decks.deck_show', deck_id=deck.id))
+    return _stats_page_after_image(deck)
 
 @bp.route('/<int:deck_id>/versions', methods=['GET'], strict_slashes=False)
 @login_required
@@ -484,7 +506,7 @@ def _history_page(deck):
     """Render the History tab. Everyone who may see the cards sees the versions; the owner also sees the snapshots
     and the recent changes with Undo and Redo; an admin sees the recent changes without the buttons."""
     from app.auth import is_admin
-    from app.services.deck_version_service import current_label, list_versions, played_label
+    from app.services.deck_version_service import current_label, list_versions, played_label, played_mark
     owner = can_edit(deck, current_user)
     history = db.session.scalars(
         sa.select(models.DeckVersionHistory)
@@ -519,7 +541,7 @@ def _history_page(deck):
         row['user'] = names.get(row['user_id'], '')
     return render_template(
         'decks/version_history.html', deck=deck, deck_id=deck.id, rows=rows, start=start, user_names=names,
-        current_version=current, played_version=played, played_marked=deck.played_version is not None,
+        current_version=current, played_version=played, played_marked=played_mark(deck) is not None,
         is_owner=owner, snapshots=snapshots, snapshot_counts=counts, change_rows=change_rows)
 
 
@@ -813,11 +835,11 @@ def deck_show(deck_id):
             key=lambda x: (-x["games"], x["name"]),
         )
 
-    # All deck tags, alphabetical (shown in full under "Last played").
+    # All deck tags, alphabetical (shown in full under "Last played"): the statistics deck's copy (plan 11.3).
     deck_tags = db.session.scalars(
-        sa.select(models.DeckTag.tag)
-        .where(models.DeckTag.deck_id == deck.id)
-        .order_by(models.DeckTag.tag)
+        sa.select(models.StatsDeckTag.tag)
+        .where(models.StatsDeckTag.deck_id == deck.id)
+        .order_by(models.StatsDeckTag.tag)
     ).all()
 
     return render_template(
@@ -826,7 +848,7 @@ def deck_show(deck_id):
         deckname=deck.name,
         deck_tags=list(deck_tags) if cards_visible else [],
         cards_visible=cards_visible,
-        private_badge=(deck.visibility == models.VISIBILITY_PRIVATE and cards_visible and not is_owner),
+        private_badge=(visibility_of(deck) == models.VISIBILITY_PRIVATE and cards_visible and not is_owner),
         deck_version=f"{deck.version}.{deck.patch}.{deck.change}",
         played_version=deck.played_version,
         version_results=results_per_version(participants, games) if participants else [],
@@ -933,7 +955,7 @@ def add_achievement():
         except (TypeError, ValueError):
             return jsonify({"ok": False, "message": _("Deck not found.")}), 404
     else:
-        deck_id = deck_id_for_name(deckname)
+        deck_id = deck_id_for_name(deckname, stats=True)
     deck = db.session.get(models.StatsDeck, deck_id)
     if deck is None:
         return jsonify({"ok": False, "message": _("Deck not found.")}), 404
@@ -982,13 +1004,18 @@ def deck_archive(player_name):
 @bp.route('/dearchive/<int:deck_id>', methods=['POST'])
 @login_required
 def dearchive(deck_id):
-    deck = db.get_or_404(Deck, deck_id)
+    """Reactivate a statistics deck (My Deck Stats, the archive list). Its linked decklist comes back too (3a)."""
+    from app.services.deck_link_service import decklist_of
+    deck = db.get_or_404(StatsDeck, deck_id)
     player_name = request.form.get('player_name')
     # The deck owner may always dearchive their own deck; maintainers+ may
     # dearchive anyone's.
     if deck.player_id != current_user.player_id and not is_maintainer(current_user):
         abort(403)
-    dearchive_deck(deck)
+    deck.active = True
+    decklist = decklist_of(deck)
+    if decklist is not None:
+        dearchive_deck(decklist)
     db.session.commit()
     # Reactivating from My Deck Stats returns there (archived view), so the
     # user sees the remaining archived decks. Fixed whitelist value — never a
@@ -2513,10 +2540,11 @@ def _deck_revision_for_templates():
     from app.services.deck_history import deck_revision
     from app.services.deck_hub_service import hub
 
-    def deck_hub(deck_id):
-        """The header and tab data of ``decks/_hub.html``; None when the lookup fails, so no page breaks."""
+    def deck_hub(deck_id, stats=False):
+        """The header and tab data of ``decks/_hub.html``; None when the lookup fails, so no page breaks.
+        ``stats``: ``deck_id`` is a statistics deck's id (the Statistics page), else a decklist's."""
         try:
-            return hub(deck_id, current_user)
+            return hub(deck_id, current_user, stats=stats)
         except Exception:                                   # a header must never take a page down
             logger.exception('Deck hub failed for deck %s', deck_id)
             db.session.rollback()

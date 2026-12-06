@@ -6,7 +6,10 @@ from app import db as _db
 from app.models import (AuditLog, ColorIdentity, Deck, DeckBoard, DeckComponent, DeckEvent, DeckFolder, Player, User)
 from app.services import deck_hub_service as svc
 
-MODELS = (AuditLog, DeckEvent, DeckComponent, DeckBoard, Deck, DeckFolder, User, Player, ColorIdentity)
+from tests.split_helpers import STATS_MODELS, link_stats_decks
+
+MODELS = (AuditLog, DeckEvent, DeckComponent, *STATS_MODELS, DeckBoard, Deck, DeckFolder, User, Player,
+          ColorIdentity)
 
 PAGES = ('/decks/overview/{id}', '/decks/{id}', '/decks/{id}/versions',
          '/decks/{id}/history', '/decks/{id}/edit', '/decks/{id}/cards/edit')
@@ -29,6 +32,7 @@ def base(app):
             Deck(id=2, name='Secret', commander='Hidden Leader', player_id=1, active=True, color_identity='G',
                  visibility='private')])
         _db.session.commit()
+        link_stats_decks(1, 2)
         yield
         _db.session.rollback()
         for m in MODELS:

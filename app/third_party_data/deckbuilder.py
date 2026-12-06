@@ -241,6 +241,9 @@ def replace_import_tags(deck_id, names) -> int:
         seen.add(name)
         db.session.add(DeckTag(deck_id=deck_id, tag=name, source=TAG_SOURCE_IMPORT))
     db.session.flush()
+    # The linked statistics deck keeps a copy of the list's tags (decoupling plan 11.3).
+    from app.services.deck_link_service import copy_tags
+    copy_tags(deck_id)
     return len(seen)
 
 

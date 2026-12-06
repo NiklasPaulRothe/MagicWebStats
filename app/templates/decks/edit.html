@@ -22,7 +22,7 @@
         <h1 class="ds-h1">{{ _('Settings of %(name)s', name=deck.name) }}</h1>
         <p class="ds-sub">
             <span class="ds-pill is-gold">{{ _('Version %(version)s', version=current_version) }}</span>
-            {% if played_version != current_version %}<span class="ds-pill">{{ _('played %(version)s', version=played_version) }}</span>{% endif %}
+            {% if played_version and played_version != current_version %}<span class="ds-pill">{{ _('played %(version)s', version=played_version) }}</span>{% endif %}
             <span class="ds-pill">{{ deck.format }}</span>
         </p>
     </header>

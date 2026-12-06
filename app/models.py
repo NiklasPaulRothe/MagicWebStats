@@ -89,17 +89,21 @@ COMMANDER_RULE_FORMATS = (DECK_FORMAT_COMMANDER, DECK_FORMAT_EDH_LINGEN)
 
 
 class Deck(db.Model):
-    __tablename__ = 'decks'
+    """The deckbuilder's decklist (decoupling plan, docs/deckbuilder-stats-decoupling.md 11-12; migration 027).
+
+    Boards, cards, tags, versions with card lists, snapshots, comments and the list's settings. It has no games: a
+    decklist may be linked to one statistics deck (``StatsDeck.decklist_id``), and everything it shows about games
+    comes through ``app/services/deck_link_service.py``. A new decklist takes its id from the ``decks`` sequence
+    (PostgreSQL), so its id is never the id of an unrelated statistics deck.
+    """
+    __tablename__ = 'decklists'
     __table_args__ = (
-        sa.CheckConstraint('elo_rating >= 0 AND elo_rating <= 1000', name='ck_deck_elo_rating'),
-        sa.CheckConstraint('elo_rd >= 0', name='ck_deck_elo_rd'),
-        sa.CheckConstraint('elo_games >= 0', name='ck_deck_elo_games'),
-        sa.CheckConstraint('version >= 0', name='ck_deck_version'),
-        sa.CheckConstraint('patch >= 0', name='ck_deck_patch'),
-        sa.CheckConstraint('change >= 0', name='ck_deck_change'),
+        sa.CheckConstraint('version >= 0', name='ck_decklist_version'),
+        sa.CheckConstraint('patch >= 0', name='ck_decklist_patch'),
+        sa.CheckConstraint('change >= 0', name='ck_decklist_change'),
         # Deck names are unique per player, not site-wide (S5a, migration 005).
-        sa.UniqueConstraint('player_id', 'name', name='uq_decks_player_name'),
-        sa.CheckConstraint("visibility IN ('private', 'site')", name='ck_decks_visibility'),
+        sa.UniqueConstraint('player_id', 'name', name='uq_decklists_player_name'),
+        sa.CheckConstraint("visibility IN ('private', 'site')", name='ck_decklists_visibility'),
         {'schema': DB_SCHEMA}
     )
 
@@ -125,17 +129,7 @@ class Deck(db.Model):
         sa.ForeignKey(f'{DB_SCHEMA}.deck_folders.id', ondelete='SET NULL'),
     )
     partner: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
-    # Deck strength rating on a fixed 0-1000 scale (centre 500). This is the
-    # deck's mean strength estimate; NULL means "unrated" (fewer than 5 counted
-    # games -- see elo_games). On this scale 0 is a legal rating, so NULL, not
-    # 0, is the unrated sentinel. Computed by app/services/elo_service.py.
-    elo_rating: so.Mapped[Optional[float]] = so.mapped_column(sa.Float, default=None)
-    # Rating deviation: the confidence / internal range of elo_rating. A new
-    # deck starts wide (heavy swings) and narrows as it plays. NULL when unrated.
-    elo_rd: so.Mapped[Optional[float]] = so.mapped_column(sa.Float, default=None)
-    # Number of valid games counted toward the rating. Drives the leaderboard
-    # gate (>= 5) and replaces the old elo_rating == 0 sentinel.
-    elo_games: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer, default=0)
+    # The import source on Archidekt, Moxfield or ManaBox (a "linked deck"); NULL for a list built here.
     decklist: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
     decksite: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
     archidekt_id: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
@@ -149,9 +143,6 @@ class Deck(db.Model):
     last_patch: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.Date, default=sa.func.current_date()
     )
-    # No cEDH flag on the deck any more (decoupling plan 10.1): a game is casual or cEDH by games.cedh, and a deck is
-    # a cEDH deck when most of its games are (app/services/deck_mode_service.py). The column decks.cedh is left in
-    # the database until a later migration drops it; nothing reads or writes it.
     version: so.Mapped[Optional[int]] = so.mapped_column(
         sa.Integer, default=0
     )
@@ -170,8 +161,6 @@ class Deck(db.Model):
     format: so.Mapped[str] = so.mapped_column(
         sa.String, nullable=False, default=DECK_FORMAT_COMMANDER, server_default=DECK_FORMAT_COMMANDER)
     notes: so.Mapped[Optional[str]] = so.mapped_column(sa.Text)
-    # The version (text V.P.C) marked as "currently played" (S11b, migration 019); NULL = the current version.
-    played_version: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
     # The deck's primer in a Markdown subset, shown to everyone who may see the cards (S12b, migration 021).
     primer: so.Mapped[Optional[str]] = so.mapped_column(sa.Text)
     # Optional budget in EUR (S11a, migration 018); NULL = none. A warning only, never a block.
@@ -184,19 +173,86 @@ class Deck(db.Model):
     )
 
     # Relationships
-    player_rel: so.Mapped['Player'] = so.relationship(back_populates='decks')
-    participations: so.Mapped[list['Participant']] = so.relationship(back_populates='deck')
+    player_rel: so.Mapped['Player'] = so.relationship(back_populates='decklists')
     version_history: so.Mapped[list['DeckVersionHistory']] = so.relationship(back_populates='deck_rel')
-    achievements: so.Mapped[list['Achievement']] = so.relationship(back_populates='deck_rel')
     tags: so.Mapped[list['DeckTag']] = so.relationship(back_populates='deck_rel')
     components: so.Mapped[list['DeckComponent']] = so.relationship(back_populates='deck_rel')
     folder: so.Mapped[Optional['DeckFolder']] = so.relationship(back_populates='decks')
 
 
-# The statistics deck (decoupling plan, docs/deckbuilder-stats-decoupling.md 12). For now it is the same class as
-# Deck: the statistics code already uses this name, so the later split (decks = statistics decks, decklists = the
-# deckbuilder's Deck) only has to change the models, not every statistics query.
-StatsDeck = Deck
+class StatsDeck(db.Model):
+    """The statistics deck: what games are recorded with (decoupling plan 11-12, migration 027).
+
+    Games (``participants.deck_id``, RESTRICT), Elo, the version numbers and dates with the played mark, the version
+    history (``deck_version_history``, without card lists), achievements, and a read-only copy of the linked
+    decklist's tags (``deck_tags``). ``decklist_id`` links at most one decklist (unique). The table ``decks`` still
+    holds the old deckbuilder columns (folder, visibility, format, ...) until a later migration drops them; this
+    class does not map them and nothing reads them.
+    """
+    __tablename__ = 'decks'
+    __table_args__ = (
+        sa.CheckConstraint('elo_rating >= 0 AND elo_rating <= 1000', name='ck_deck_elo_rating'),
+        sa.CheckConstraint('elo_rd >= 0', name='ck_deck_elo_rd'),
+        sa.CheckConstraint('elo_games >= 0', name='ck_deck_elo_games'),
+        sa.CheckConstraint('version >= 0', name='ck_deck_version'),
+        sa.CheckConstraint('patch >= 0', name='ck_deck_patch'),
+        sa.CheckConstraint('change >= 0', name='ck_deck_change'),
+        # Deck names are unique per player, not site-wide (S5a, migration 005).
+        sa.UniqueConstraint('player_id', 'name', name='uq_decks_player_name'),
+        {'schema': DB_SCHEMA}
+    )
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    name: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    active: so.Mapped[bool] = so.mapped_column(sa.Boolean, nullable=False, default=True)
+    commander: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
+    player_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.players.id', ondelete='RESTRICT'), nullable=False)
+    color_identity: so.Mapped[str] = so.mapped_column(
+        sa.String, sa.ForeignKey(f'{DB_SCHEMA}.color_identities.name', ondelete='RESTRICT'), nullable=False)
+    partner: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    # Deck strength rating on a fixed 0-1000 scale (centre 500). This is the
+    # deck's mean strength estimate; NULL means "unrated" (fewer than 5 counted
+    # games -- see elo_games). On this scale 0 is a legal rating, so NULL, not
+    # 0, is the unrated sentinel. Computed by app/services/elo_service.py.
+    elo_rating: so.Mapped[Optional[float]] = so.mapped_column(sa.Float, default=None)
+    # Rating deviation: the confidence / internal range of elo_rating. A new
+    # deck starts wide (heavy swings) and narrows as it plays. NULL when unrated.
+    elo_rd: so.Mapped[Optional[float]] = so.mapped_column(sa.Float, default=None)
+    # Number of valid games counted toward the rating. Drives the leaderboard
+    # gate (>= 5) and replaces the old elo_rating == 0 sentinel.
+    elo_games: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer, default=0)
+    # "The list that was played" (owner answer 11.1.2): a link to Archidekt, Moxfield, ManaBox or this site.
+    decklist: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    decksite: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    archidekt_id: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    image_uri: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    last_rework: so.Mapped[Optional[datetime]] = so.mapped_column(sa.Date, default=sa.func.current_date())
+    last_change: so.Mapped[Optional[datetime]] = so.mapped_column(sa.Date, default=sa.func.current_date())
+    last_patch: so.Mapped[Optional[datetime]] = so.mapped_column(sa.Date, default=sa.func.current_date())
+    # No cEDH flag on the deck any more (decoupling plan 10.1): a game is casual or cEDH by games.cedh, and a deck is
+    # a cEDH deck when most of its games are (app/services/deck_mode_service.py). The column decks.cedh is left in
+    # the database until a later migration drops it; nothing reads or writes it.
+    version: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer, default=0)
+    patch: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer, default=0)
+    change: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer, default=0)
+    # The version (text V.P.C) marked as "currently played" (S11b, migration 019); NULL = the current version.
+    played_version: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    # The linked decklist (migration 027): at most one statistics deck per decklist at a time.
+    decklist_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='SET NULL'), unique=True)
+    created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now())
+    updated_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.func.now(), onupdate=sa.func.now())
+
+    # Relationships
+    player_rel: so.Mapped['Player'] = so.relationship(back_populates='decks')
+    participations: so.Mapped[list['Participant']] = so.relationship(back_populates='deck')
+    version_history: so.Mapped[list['StatsDeckVersion']] = so.relationship(back_populates='deck_rel')
+    achievements: so.Mapped[list['Achievement']] = so.relationship(back_populates='deck_rel')
+    tags: so.Mapped[list['StatsDeckTag']] = so.relationship(back_populates='deck_rel')
+    decklist_rel: so.Mapped[Optional['Deck']] = so.relationship(foreign_keys=[decklist_id])
 
 class Game(db.Model):
     __tablename__ = 'games'
@@ -283,6 +339,11 @@ class Participant(db.Model):
     color_identity: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
     # The version (text V.P.C) of the deck that was played (S11b, migration 019); NULL = not recorded.
     deck_version: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    # For information (decoupling plan 11.2, 11.4 rule 4; migration 027): the decklist linked to the deck when the
+    # row was written, and that list's version then. Nothing depends on them.
+    decklist_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='SET NULL'))
+    decklist_version: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()
     )
@@ -293,11 +354,11 @@ class Participant(db.Model):
     # Relationships
     game: so.Mapped['Game'] = so.relationship(back_populates='participants')
     player_rel: so.Mapped['Player'] = so.relationship(back_populates='participations')
-    deck: so.Mapped['Deck'] = so.relationship(back_populates='participations')
+    deck: so.Mapped['StatsDeck'] = so.relationship(back_populates='participations')
 
 def _fill_participant_snapshot(connection, participant) -> None:
-    """Copy commander, partner and color identity from the participant's deck."""
-    decks = Deck.__table__
+    """Copy commander, partner and color identity from the participant's (statistics) deck."""
+    decks = StatsDeck.__table__
     row = connection.execute(
         sa.select(decks.c.commander, decks.c.partner, decks.c.color_identity)
         .where(decks.c.id == participant.deck_id)
@@ -338,7 +399,8 @@ class Player(db.Model):
     )
 
     # Relationships (forward references to not-yet-migrated models)
-    decks: so.Mapped[list['Deck']] = so.relationship(back_populates='player_rel')
+    decks: so.Mapped[list['StatsDeck']] = so.relationship(back_populates='player_rel')
+    decklists: so.Mapped[list['Deck']] = so.relationship(back_populates='player_rel')
     participations: so.Mapped[list['Participant']] = so.relationship(back_populates='player_rel')
 
 class ColorComponent(db.Model):
@@ -674,7 +736,7 @@ class DeckBoard(db.Model):
 
     id: so.Mapped[int] = so.mapped_column(primary_key=True)
     deck_id: so.Mapped[int] = so.mapped_column(
-        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'), nullable=False)
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='CASCADE'), nullable=False)
     name: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
     kind: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
     position: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False, default=0)
@@ -717,7 +779,7 @@ class CardTag(db.Model):
     user_id: so.Mapped[int] = so.mapped_column(
         sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='CASCADE'), nullable=False)
     deck_id: so.Mapped[Optional[int]] = so.mapped_column(
-        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'))
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='CASCADE'))
     name: so.Mapped[str] = so.mapped_column(sa.String(40), nullable=False)
     created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now())
@@ -739,7 +801,7 @@ class AcquireItem(db.Model):
     player_id: so.Mapped[int] = so.mapped_column(
         sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.players.id', ondelete='CASCADE'), nullable=False)
     deck_id: so.Mapped[Optional[int]] = so.mapped_column(
-        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'))
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='CASCADE'))
     card_id: so.Mapped[str] = so.mapped_column(
         sa.String, sa.ForeignKey(f'{DB_SCHEMA}.cards.id', ondelete='CASCADE'), nullable=False)
     finish: so.Mapped[str] = so.mapped_column(sa.String, nullable=False, default='Normal')
@@ -828,7 +890,7 @@ class SearchPreset(db.Model):
     user_id: so.Mapped[int] = so.mapped_column(
         sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='CASCADE'), nullable=False)
     deck_id: so.Mapped[Optional[int]] = so.mapped_column(
-        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'))
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='CASCADE'))
     name: so.Mapped[str] = so.mapped_column(sa.String(60), nullable=False)
     filters: so.Mapped[dict] = so.mapped_column(sa.JSON().with_variant(JSONB(), 'postgresql'),
                                                 nullable=False, default=dict)
@@ -854,7 +916,7 @@ class DeckComponent(db.Model):
     id: so.Mapped[int] = so.mapped_column(primary_key=True)
     deck_id: so.Mapped[Optional[int]] = so.mapped_column(
         sa.Integer,
-        sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE')
+        sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='CASCADE')
     )
     card_id: so.Mapped[Optional[str]] = so.mapped_column(
         sa.String,
@@ -991,16 +1053,18 @@ class Achievement(db.Model):
     achieved: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer)
 
     # Relationship
-    deck_rel: so.Mapped['Deck'] = so.relationship(back_populates='achievements')
+    deck_rel: so.Mapped['StatsDeck'] = so.relationship(back_populates='achievements')
 
 class DeckVersionHistory(db.Model):
-    __tablename__ = 'deck_version_history'
+    """A version of a decklist, with its card list (``cards``). Migration 027 copied today's history here; the
+    statistics deck keeps its own rows in ``deck_version_history`` (``StatsDeckVersion``)."""
+    __tablename__ = 'decklist_versions'
     __table_args__ = {'schema': DB_SCHEMA}
 
     id: so.Mapped[int] = so.mapped_column(primary_key=True)
     deck_id: so.Mapped[int] = so.mapped_column(
         sa.Integer,
-        sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'),
+        sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='CASCADE'),
         nullable=False
     )
     change_type: so.Mapped[str] = so.mapped_column(sa.String(20), nullable=False)
@@ -1025,15 +1089,41 @@ class DeckVersionHistory(db.Model):
         back_populates='version', cascade='all, delete-orphan', passive_deletes=True)
 
 
-class DeckVersionCard(db.Model):
-    """One card line stored with a version (S5c, migration 009)."""
+class StatsDeckVersion(db.Model):
+    """A version of a statistics deck (decoupling plan 11.4): type, numbers, comment, time, author. No card list:
+    the card lists belong to the decklist (``DeckVersionHistory``). The old card lists of these rows stay in the
+    table ``deck_version_cards``, which no code reads any more (migration 027 copied them to the decklists)."""
+    __tablename__ = 'deck_version_history'
+    __table_args__ = {'schema': DB_SCHEMA}
 
-    __tablename__ = 'deck_version_cards'
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    deck_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'), nullable=False)
+    change_type: so.Mapped[str] = so.mapped_column(sa.String(20), nullable=False)
+    previous_version: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False)
+    previous_patch: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False)
+    previous_change: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False)
+    new_version: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False)
+    new_patch: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False)
+    new_change: so.Mapped[int] = so.mapped_column(sa.Integer, nullable=False)
+    comment: so.Mapped[Optional[str]] = so.mapped_column(sa.String)
+    timestamp: so.Mapped[datetime] = so.mapped_column(
+        sa.DateTime, nullable=False, default=sa.func.current_timestamp())
+    user_id: so.Mapped[Optional[int]] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='SET NULL'))
+
+    deck_rel: so.Mapped['StatsDeck'] = so.relationship(back_populates='version_history')
+
+
+class DeckVersionCard(db.Model):
+    """One card line stored with a decklist version (S5c, migration 009; table renamed by the copy of 027)."""
+
+    __tablename__ = 'decklist_version_cards'
     __table_args__ = {'schema': DB_SCHEMA}
 
     id: so.Mapped[int] = so.mapped_column(primary_key=True)
     version_history_id: so.Mapped[int] = so.mapped_column(
-        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.deck_version_history.id', ondelete='CASCADE'),
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decklist_versions.id', ondelete='CASCADE'),
         nullable=False, index=True)
     board_kind: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
     board_name: so.Mapped[str] = so.mapped_column(sa.String, nullable=False)
@@ -1057,7 +1147,7 @@ class DeckEvent(db.Model):
 
     id: so.Mapped[int] = so.mapped_column(primary_key=True)
     deck_id: so.Mapped[int] = so.mapped_column(
-        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'), nullable=False)
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='CASCADE'), nullable=False)
     user_id: so.Mapped[Optional[int]] = so.mapped_column(
         sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='SET NULL'))
     created_at: so.Mapped[datetime] = so.mapped_column(
@@ -1078,7 +1168,7 @@ class DeckSnapshot(db.Model):
 
     id: so.Mapped[int] = so.mapped_column(primary_key=True)
     deck_id: so.Mapped[int] = so.mapped_column(
-        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'), nullable=False)
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='CASCADE'), nullable=False)
     user_id: so.Mapped[Optional[int]] = so.mapped_column(
         sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='SET NULL'))
     name: so.Mapped[str] = so.mapped_column(sa.String(100), nullable=False)
@@ -1132,7 +1222,9 @@ TAG_SOURCE_IMPORT = 'import'
 TAG_SOURCE_USER = 'user'
 
 
-class DeckTag(db.Model):
+class StatsDeckTag(db.Model):
+    """A tag of a statistics deck (decoupling plan 11.3): a read-only copy of the linked decklist's tags, replaced
+    whenever those change (``deck_link_service.copy_tags``); kept as it is when the link moves or goes."""
     __tablename__ = 'deck_tags'
     __table_args__ = (
         sa.UniqueConstraint('deck_id', 'tag', name='unique_deck_tag'),
@@ -1141,8 +1233,28 @@ class DeckTag(db.Model):
 
     id: so.Mapped[int] = so.mapped_column(primary_key=True)
     deck_id: so.Mapped[int] = so.mapped_column(
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'), nullable=False)
+    tag: so.Mapped[str] = so.mapped_column(sa.String(255), nullable=False)
+    created_at: so.Mapped[Optional[datetime]] = so.mapped_column(
+        sa.DateTime, default=sa.func.current_timestamp())
+    source: so.Mapped[str] = so.mapped_column(
+        sa.String, nullable=False, default=TAG_SOURCE_IMPORT, server_default=TAG_SOURCE_IMPORT)
+
+    deck_rel: so.Mapped['StatsDeck'] = so.relationship(back_populates='tags')
+
+
+class DeckTag(db.Model):
+    """A tag of a decklist (migration 027). The decklist owns its tags; the linked statistics deck keeps a copy."""
+    __tablename__ = 'decklist_tags'
+    __table_args__ = (
+        sa.UniqueConstraint('deck_id', 'tag', name='uq_decklist_tags_deck_tag'),
+        {'schema': DB_SCHEMA}
+    )
+
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    deck_id: so.Mapped[int] = so.mapped_column(
         sa.Integer,
-        sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'),
+        sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='CASCADE'),
         nullable=False
     )
     tag: so.Mapped[str] = so.mapped_column(sa.String(255), nullable=False)
@@ -1173,7 +1285,7 @@ class DeckComment(db.Model):
 
     id: so.Mapped[int] = so.mapped_column(primary_key=True)
     deck_id: so.Mapped[int] = so.mapped_column(
-        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'), nullable=False)
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='CASCADE'), nullable=False)
     user_id: so.Mapped[Optional[int]] = so.mapped_column(
         sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='SET NULL'))
     parent_id: so.Mapped[Optional[int]] = so.mapped_column(
@@ -1288,7 +1400,7 @@ class DeckViewSettings(db.Model):
     user_id: so.Mapped[int] = so.mapped_column(
         sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.users.id', ondelete='CASCADE'), nullable=False)
     deck_id: so.Mapped[Optional[int]] = so.mapped_column(
-        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decks.id', ondelete='CASCADE'))
+        sa.Integer, sa.ForeignKey(f'{DB_SCHEMA}.decklists.id', ondelete='CASCADE'))
     settings: so.Mapped[dict] = so.mapped_column(
         sa.JSON().with_variant(JSONB(), 'postgresql'), nullable=False)
     updated_at: so.Mapped[Optional[datetime]] = so.mapped_column(

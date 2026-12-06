@@ -14,8 +14,8 @@ from flask_login import current_user
 from app import db
 from app.auth import is_admin
 from app.models import (
-    DECK_FORMATS, DECK_STATUSES, VISIBILITIES, VISIBILITY_PRIVATE, Card, ColorIdentity, Deck,
-    CardFace, DeckBoard, DeckComponent, DeckComponentCategory, DeckTag, Participant, TAG_SOURCE_USER,
+    DECK_FORMATS, DECK_STATUSES, VISIBILITIES, VISIBILITY_PRIVATE, VISIBILITY_SITE, Card, ColorIdentity, Deck,
+    CardFace, DeckBoard, DeckComponent, DeckComponentCategory, DeckTag, TAG_SOURCE_USER,
     User,
 )
 from app.services.deck_history import record_event
@@ -47,9 +47,20 @@ def can_edit(deck: Deck, user) -> bool:
     return is_owner(deck, user)
 
 
-def can_view_cards(deck: Deck, user) -> bool:
+def visibility_of(deck) -> str:
+    """A decklist's visibility; a statistics deck has the visibility of its linked list, else site-wide (12.8)."""
+    from app.models import StatsDeck
+    if isinstance(deck, StatsDeck):
+        from app.services.deck_link_service import decklist_of
+        deck = decklist_of(deck)
+        if deck is None:
+            return VISIBILITY_SITE
+    return deck.visibility
+
+
+def can_view_cards(deck, user) -> bool:
     """Privacy rule: a private deck hides its card list from everyone but owner and admins."""
-    if deck.visibility != VISIBILITY_PRIVATE:
+    if visibility_of(deck) != VISIBILITY_PRIVATE:
         return True
     return is_owner(deck, user) or is_admin(user)
 
@@ -77,11 +88,19 @@ def _clean_name(name) -> str:
 
 def _check_name_free(player_id: int, name: str, ignore_deck_id: int | None = None) -> None:
     from app.i18n import _
+    from app.services.deck_link_service import stats_name_taken
     query = sa.select(Deck.id).where(Deck.player_id == player_id, Deck.name == name)
     if ignore_deck_id is not None:
         query = query.where(Deck.id != ignore_deck_id)
-    if db.session.scalar(query) is not None:
+    # A statistics deck of another list (or of none) with the name counts too: the linked one follows the name.
+    if db.session.scalar(query) is not None or stats_name_taken(player_id, name, ignore_deck_id or -1):
         raise DeckEditError(_('You already have a deck with this name.'))
+
+
+def _name_taken(player_id: int, name: str) -> bool:
+    from app.services.deck_link_service import stats_name_taken
+    return db.session.scalar(sa.select(Deck.id).where(
+        Deck.player_id == player_id, Deck.name == name)) is not None or stats_name_taken(player_id, name)
 
 
 def unique_copy_name(player_id: int, name: str) -> str:
@@ -89,8 +108,7 @@ def unique_copy_name(player_id: int, name: str) -> str:
     from app.i18n import _
     base = _('%(name)s copy', name=name)[:NAME_MAX_LENGTH - 6]
     candidate, number = base, 1
-    while db.session.scalar(sa.select(Deck.id).where(
-            Deck.player_id == player_id, Deck.name == candidate)) is not None:
+    while _name_taken(player_id, candidate):
         number += 1
         candidate = f'{base} {number}'
     return candidate
@@ -185,6 +203,10 @@ def create_deck(user, *, name, commander, color_identity=None, partner=None,
                     CardFace.card_id == line.card_id, CardFace.face_index == 0))
                 deck.image_uri = face or db.session.scalar(sa.select(CardFace.image_uri).where(
                     CardFace.card_id == line.card_id, CardFace.image_uri.is_not(None)).limit(1))
+    # Step 3a (decoupling plan 12.8): a new deck can be played at once, as before the split.
+    from app.services.deck_link_service import create_stats_deck
+    db.session.flush()
+    create_stats_deck(deck)
     return deck
 
 
@@ -279,6 +301,8 @@ def delete_deck(deck: Deck, user) -> str:
     if game_count(deck.id) > 0:
         raise DeckHasGames(_('This deck has recorded games and cannot be deleted. Archive it instead.'))
     name = deck.name
+    from app.services.deck_link_service import delete_unplayed_stats_deck
+    delete_unplayed_stats_deck(deck)
     db.session.delete(deck)
     return name
 
@@ -337,6 +361,9 @@ def clone_deck(deck: Deck, user) -> Deck:
     from app.services.card_tag_service import copy_line_tags
     copy_line_tags({old.id: new.id for old, new in line_pairs}, deck.id, copy.id, getattr(user, 'id', None))
     record_event(copy.id, 'clone', {'from_deck_id': deck.id})
+    # Step 3a (decoupling plan 12.8): the copy can be played at once, as before the split.
+    from app.services.deck_link_service import create_stats_deck
+    create_stats_deck(copy)
     return copy
 
 

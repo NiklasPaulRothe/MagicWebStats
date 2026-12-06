@@ -12,7 +12,7 @@ from datetime import date
 from flask_login import FlaskLoginClient
 
 from app import db as _db
-from app.models import Player, Deck, Game, Participant, ColorIdentity, User
+from app.models import Player, StatsDeck, Game, Participant, ColorIdentity, User
 from app.services.stats_service import get_color_identity_detail
 
 
@@ -33,7 +33,7 @@ def seeded_detail(app):
       - g3: Alice(d3 cEDH) vs Bob(d4); winner Alice  -> counts for Dimir only
     """
     with app.app_context():
-        for model in (Participant, Game, Deck, Player, ColorIdentity, User):
+        for model in (Participant, Game, StatsDeck, Player, ColorIdentity, User):
             _db.session.query(model).delete()
         _db.session.commit()
 
@@ -49,11 +49,11 @@ def seeded_detail(app):
         _db.session.flush()
 
         _db.session.add_all([
-            Deck(id=1, name="AzoActive", commander="Cmd1", player_id=1, active=True, color_identity="Azorius"),
-            Deck(id=2, name="AzoArchived", commander="Cmd2", player_id=2, active=False, color_identity="Azorius"),
+            StatsDeck(id=1, name="AzoActive", commander="Cmd1", player_id=1, active=True, color_identity="Azorius"),
+            StatsDeck(id=2, name="AzoArchived", commander="Cmd2", player_id=2, active=False, color_identity="Azorius"),
             # A cEDH deck by its games (the deck flag is gone): it plays the cEDH game 3.
-            Deck(id=3, name="AzoCedh", commander="Cmd3", player_id=1, active=True, color_identity="Azorius"),
-            Deck(id=4, name="DimirActive", commander="Cmd4", player_id=2, active=True, color_identity="Dimir"),
+            StatsDeck(id=3, name="AzoCedh", commander="Cmd3", player_id=1, active=True, color_identity="Azorius"),
+            StatsDeck(id=4, name="DimirActive", commander="Cmd4", player_id=2, active=True, color_identity="Dimir"),
         ])
         _db.session.add_all([
             Game(id=1, date=date(2024, 6, 1), winner_id=1, cedh=False),
@@ -73,7 +73,7 @@ def seeded_detail(app):
         _db.session.commit()
         yield _db.session
 
-        for model in (Participant, Game, Deck, Player, ColorIdentity, User):
+        for model in (Participant, Game, StatsDeck, Player, ColorIdentity, User):
             _db.session.query(model).delete()
         _db.session.commit()
 

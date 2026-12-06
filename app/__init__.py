@@ -75,6 +75,9 @@ def create_app(config_class=Config):
     from app.trade import bp as trade_bp
     app.register_blueprint(trade_bp)
 
+    # The decklist -> statistics deck sync listens on every session (decoupling plan 12.8, step 3a).
+    from app.services import deck_link_service  # noqa: F401
+
     # Expose role-capability helpers to all templates so the sidebar can gate
     # the MANAGE (maintainer+) and ADMIN (admin-only) groups without each view
     # passing flags in. See app/auth for the role hierarchy.

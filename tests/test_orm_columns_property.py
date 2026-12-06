@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from sqlalchemy import inspect as sa_inspect
 
 from app.models import (
-    Deck,
+    StatsDeck,
     Game,
     Participant,
     Player,
@@ -32,7 +32,7 @@ from app.models import (
 
 # Models that previously had name= overrides. After the cutover, Python attribute
 # names map directly to DB column names — there are no name= overrides left.
-MODELS_WITH_REMOVED_OVERRIDES = [Player, User, ColorIdentity, Color, Deck, Game, Achievement]
+MODELS_WITH_REMOVED_OVERRIDES = [Player, User, ColorIdentity, Color, StatsDeck, Game, Achievement]
 
 
 def _get_model_column_entries(models):
@@ -76,12 +76,12 @@ def test_no_column_name_overrides_remain(entry):
 
 # Columns with >= 0 CHECK constraints: (model_class, constraint_name, column_expression)
 CHECK_GTE_ZERO_CONSTRAINTS = [
-    (Deck, "ck_deck_elo_rating", "elo_rating >= 0"),
-    (Deck, "ck_deck_elo_rd", "elo_rd >= 0"),
-    (Deck, "ck_deck_elo_games", "elo_games >= 0"),
-    (Deck, "ck_deck_version", "version >= 0"),
-    (Deck, "ck_deck_patch", "patch >= 0"),
-    (Deck, "ck_deck_change", "change >= 0"),
+    (StatsDeck, "ck_deck_elo_rating", "elo_rating >= 0"),
+    (StatsDeck, "ck_deck_elo_rd", "elo_rd >= 0"),
+    (StatsDeck, "ck_deck_elo_games", "elo_games >= 0"),
+    (StatsDeck, "ck_deck_version", "version >= 0"),
+    (StatsDeck, "ck_deck_patch", "patch >= 0"),
+    (StatsDeck, "ck_deck_change", "change >= 0"),
     (Participant, "ck_participant_mulligans", "mulligans >= 0"),
     (Game, "ck_game_turns", "turns >= 0"),
 ]

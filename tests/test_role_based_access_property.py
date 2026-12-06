@@ -18,7 +18,7 @@ from hypothesis import given, settings, HealthCheck
 from hypothesis import strategies as st
 
 from app import create_app, db as _db
-from app.models import User, Player, Deck, ColorIdentity
+from app.models import User, Player, StatsDeck, ColorIdentity
 
 
 class RoleAccessTestConfig:
@@ -78,8 +78,8 @@ def _create_user(app, username, role, user_id):
             _db.session.add(Player(id=1, name="TestPlayer"))
         if not ColorIdentity.query.filter_by(name="Mono-Red").first():
             _db.session.add(ColorIdentity(name="Mono-Red", amount=1))
-        if not Deck.query.filter_by(name="TestDeck").first():
-            _db.session.add(Deck(
+        if not StatsDeck.query.filter_by(name="TestDeck").first():
+            _db.session.add(StatsDeck(
                 id=1,
                 name="TestDeck",
                 active=True,

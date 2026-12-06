@@ -18,9 +18,10 @@ from app.models import (
 from app.services import backup_service, restore_service
 from app.services import deck_card_service as svc
 from app.services.deck_service import version_change
+from tests.split_helpers import STATS_MODELS, link_stats_decks
 
 MODELS = (AuditLog, DeckEvent, DeckComponentTag, DeckComponentCategory, DeckComponent, Participant, Game,
-          DeckSnapshotLine, DeckSnapshotBoard, DeckSnapshot, DeckVersionCard, DeckVersionHistory, Achievement,
+          DeckSnapshotLine, DeckSnapshotBoard, DeckSnapshot, DeckVersionCard, DeckVersionHistory, *STATS_MODELS,
           DeckTag, AcquireItem, DeckViewSettings, SearchPreset, CardTag, DeckBoard, Deck, DeckFolder,
           CollectionEntryTag, CollectionTag, PlayerCollectionCard, CollectionView, BoardTemplate,
           CardColorIdentity, CardFace, Card, User, Player, ColorIdentity)
@@ -63,6 +64,7 @@ def base(app):
                              decksite='archidekt', archidekt_id='1'))
         _db.session.add(Deck(id=2, name='Old', commander='Leader', player_id=1, active=False, color_identity='G'))
         _db.session.commit()
+        link_stats_decks(1, 2)             # as after migration 027: the statistics decks hold games and achievements
         deck, user = _db.session.get(Deck, 1), _db.session.get(User, 1)
         deck.decklist, deck.decksite, deck.archidekt_id = None, None, None     # unlinked while editing
         _db.session.commit()

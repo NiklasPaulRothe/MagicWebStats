@@ -7,16 +7,19 @@ from flask_login import FlaskLoginClient
 from hypothesis import HealthCheck, given, settings, strategies as st
 
 from app import db as _db
-from app.models import Achievement, ColorIdentity, Deck, Player, User
+from app.models import Achievement, ColorIdentity, Deck, DeckBoard, DeckEvent, Player, User
+from tests.split_helpers import STATS_MODELS, link_stats_decks
 
 ROOT = Path(__file__).resolve().parent.parent
+MODELS = (*STATS_MODELS, DeckEvent, DeckBoard, Deck, User, Player, ColorIdentity)
 
 
 @pytest.fixture()
 def setup(app):
-    """Alice (player 1, maintainer) owns decks 1 and 2; Bob (player 2, user) owns deck 3."""
+    """Alice (player 1, maintainer) owns decks 1 and 2; Bob (player 2, user) owns deck 3. Each decklist has its
+    linked statistics deck with the same id (decoupling plan 12)."""
     with app.app_context():
-        for model in (Achievement, Deck, User, Player, ColorIdentity):
+        for model in MODELS:
             _db.session.query(model).delete()
         _db.session.commit()
         alice = User(id=1, username="alice", email="a@e.com", player_id=1, active=True, role="maintainer")
@@ -34,8 +37,10 @@ def setup(app):
                  version=1, patch=0, change=0),
         ])
         _db.session.commit()
+        link_stats_decks(1, 2, 3)
         yield _db.session
-        for model in (Achievement, Deck, User, Player, ColorIdentity):
+        _db.session.rollback()
+        for model in MODELS:
             _db.session.query(model).delete()
         _db.session.commit()
 
@@ -154,6 +159,7 @@ def test_legacy_ambiguous_name_is_404(app, setup):
     _db.session.add(Deck(id=4, name="Bob Deck", commander="Other", player_id=1, active=True,
                          color_identity="C", version=1, patch=0, change=0))
     _db.session.commit()
+    link_stats_decks(4)
     assert _client(app, 1).get("/decks/show/Bob%20Deck").status_code == 404
 
 

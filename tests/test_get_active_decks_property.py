@@ -9,7 +9,7 @@ that queries each deck's player individually.
 from hypothesis import given, settings, HealthCheck
 from hypothesis import strategies as st
 
-from app.models import Player, Deck, ColorIdentity
+from app.models import Player, StatsDeck, ColorIdentity
 from app.services.stats_service import get_active_decks
 
 
@@ -73,7 +73,7 @@ def reference_get_decks():
     This reproduces the exact behavior of the original code for equivalence testing.
     """
     deck_list = []
-    decks = Deck.query.order_by(Deck.commander).all()
+    decks = StatsDeck.query.order_by(StatsDeck.commander).all()
     for deck in decks:
         player = Player.query.filter_by(id=deck.player_id).first()
         if deck.active:
@@ -92,7 +92,7 @@ def test_get_active_decks_equivalence(app, db_session, data):
     """
     with app.app_context():
         # Clear existing data (order matters for FK constraints)
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -110,7 +110,7 @@ def test_get_active_decks_equivalence(app, db_session, data):
 
         # Insert decks
         for deck_data in data['decks']:
-            deck = Deck(
+            deck = StatsDeck(
                 id=deck_data['id'],
                 name=deck_data['name'],
                 commander=deck_data['commander'],

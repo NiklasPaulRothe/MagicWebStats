@@ -15,7 +15,9 @@ from app.services.deck_commander_service import new_deck_with_commander
 from app.services.deck_edit_service import DeckCommanderLocked, DeckEditError
 from scripts.format_lists import parse_points_page, plausible, run_formats_phase
 
-MODELS = (AuditLog, DeckEvent, DeckComponentCategory, DeckComponent, Participant, Game, DeckBoard, Deck,
+from tests.split_helpers import STATS_MODELS
+
+MODELS = (AuditLog, DeckEvent, DeckComponentCategory, DeckComponent, Participant, Game, *STATS_MODELS, DeckBoard, Deck,
           CardColorIdentity, CardFace, Card, User, Player, ColorIdentity)
 
 
@@ -69,6 +71,9 @@ def _alice():
 
 
 def _add_game():
+    """A game of decks 1 and 2: it is recorded with their linked statistics decks (decoupling plan 12)."""
+    from tests.split_helpers import link_stats_decks
+    link_stats_decks(1, 2, commit=False)
     _db.session.add(Game(id=1, date=date(2026, 1, 1), winner_id=1, cedh=False))
     _db.session.flush()
     _db.session.add_all([Participant(game_id=1, player_id=1, deck_id=1),

@@ -12,14 +12,17 @@ import sqlalchemy as sa
 from flask import abort, redirect, request, url_for
 
 from app import db
-from app.models import Deck
+from app.models import Deck, StatsDeck
 
 
-def deck_id_for_name(name: str | None) -> int:
-    """The id of the only deck with this exact name; 404 for none or several."""
+def deck_id_for_name(name: str | None, stats: bool = False) -> int:
+    """The id of the only deck with this exact name; 404 for none or several.
+
+    ``stats``: look among the statistics decks (for statistics pages), else among the decklists."""
     if not name:
         abort(404)
-    ids = db.session.scalars(sa.select(Deck.id).where(Deck.name == name).limit(2)).all()
+    model = StatsDeck if stats else Deck
+    ids = db.session.scalars(sa.select(model.id).where(model.name == name).limit(2)).all()
     if len(ids) != 1:
         abort(404)
     return ids[0]
