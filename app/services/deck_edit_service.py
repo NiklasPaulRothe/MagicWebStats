@@ -28,10 +28,6 @@ class DeckEditError(Exception):
     """A rule was broken. ``str(error)`` is a translated message fit for the user."""
 
 
-class DeckHasGames(DeckEditError):
-    """The deck has recorded games and can only be archived."""
-
-
 def _player_id(user) -> int | None:
     return getattr(user, 'player_id', None)
 
@@ -86,14 +82,23 @@ def _clean_name(name) -> str:
     return name
 
 
-def _check_name_free(player_id: int, name: str, ignore_deck_id: int | None = None) -> None:
+def _check_name_free(player_id: int, name: str, ignore_deck_id: int | None = None,
+                     stats_deck_id: int | None = None) -> None:
+    """No other decklist and no other statistics deck of the player has the name (the linked statistics deck
+    follows the list's name). ``stats_deck_id``: a statistics deck whose name does not count."""
     from app.i18n import _
-    from app.services.deck_link_service import stats_name_taken
+    from app.models import StatsDeck
     query = sa.select(Deck.id).where(Deck.player_id == player_id, Deck.name == name)
     if ignore_deck_id is not None:
         query = query.where(Deck.id != ignore_deck_id)
-    # A statistics deck of another list (or of none) with the name counts too: the linked one follows the name.
-    if db.session.scalar(query) is not None or stats_name_taken(player_id, name, ignore_deck_id or -1):
+    stats = sa.select(StatsDeck.id).where(StatsDeck.player_id == player_id, StatsDeck.name == name)
+    if ignore_deck_id is not None:
+        stats = stats.where(sa.or_(StatsDeck.decklist_id.is_(None), StatsDeck.decklist_id != ignore_deck_id))
+    if stats_deck_id is not None:
+        stats = stats.where(StatsDeck.id != stats_deck_id)
+    with db.session.no_autoflush:
+        taken = db.session.scalar(query) is not None or db.session.scalar(stats.limit(1)) is not None
+    if taken:
         raise DeckEditError(_('You already have a deck with this name.'))
 
 
@@ -156,10 +161,12 @@ def identity_of(*card_names) -> dict:
 
 
 def create_deck(user, *, name, commander, color_identity=None, partner=None,
-                format='Commander', visibility='site') -> Deck:
+                format='Commander', visibility='site', stats_deck=True, name_of_stats_deck=None) -> Deck:
     """Create an empty deck for the user's player. Does not commit.
 
-    Without ``color_identity`` it is the sum of the commander's and the partner's (``identity_of``)."""
+    Without ``color_identity`` it is the sum of the commander's and the partner's (``identity_of``).
+    ``stats_deck``: also create a linked statistics deck (the page asks, decoupling plan 12.8).
+    ``name_of_stats_deck``: the id of the statistics deck the list is made for, whose name it may share."""
     from app.i18n import _
     player_id = _player_id(user)
     if player_id is None:
@@ -179,7 +186,7 @@ def create_deck(user, *, name, commander, color_identity=None, partner=None,
         raise DeckEditError(_('Color identity does not exist.'))
     _check_choice(format, DECK_FORMATS, _('Unknown format.'))
     _check_choice(visibility, VISIBILITIES, _('Unknown visibility.'))
-    _check_name_free(player_id, name)
+    _check_name_free(player_id, name, stats_deck_id=name_of_stats_deck)
 
     deck = Deck(name=name, commander=commander, partner=partner, color_identity=color_identity,
                 player_id=player_id, format=format, visibility=visibility, active=True,
@@ -203,10 +210,10 @@ def create_deck(user, *, name, commander, color_identity=None, partner=None,
                     CardFace.card_id == line.card_id, CardFace.face_index == 0))
                 deck.image_uri = face or db.session.scalar(sa.select(CardFace.image_uri).where(
                     CardFace.card_id == line.card_id, CardFace.image_uri.is_not(None)).limit(1))
-    # Step 3a (decoupling plan 12.8): a new deck can be played at once, as before the split.
-    from app.services.deck_link_service import create_stats_deck
     db.session.flush()
-    create_stats_deck(deck)
+    if stats_deck:
+        from app.services.deck_link_service import create_stats_deck
+        create_stats_deck(deck)
     return deck
 
 
@@ -289,29 +296,34 @@ def game_count(deck_id: int) -> int:
     return linked_game_count(deck_id)
 
 
-def delete_deck(deck: Deck, user) -> str:
-    """Delete a deck that has no recorded game. Returns the deck's name. Does not commit.
+STATS_ACTIONS = ('keep', 'archive', 'delete')
 
-    History protection: a deck with at least one game is never deleted (it can be
-    archived). The database refuses it too (participants.deck_id is RESTRICT).
+
+def delete_deck(deck: Deck, user, stats_action: str = 'keep') -> str:
+    """Delete a decklist. Returns its name. Does not commit.
+
+    A decklist has no games (decoupling plan 12.8), so it can always be deleted. Its linked statistics deck and
+    its games stay; ``stats_action`` says what happens to that deck: ``'keep'`` (as it is), ``'archive'``, or
+    ``'delete'``, which only deletes a statistics deck without games (one with games is kept).
     """
     from app.i18n import _
     if not can_edit(deck, user):
         raise DeckEditError(_('You are not allowed to edit this deck.'))
-    if game_count(deck.id) > 0:
-        raise DeckHasGames(_('This deck has recorded games and cannot be deleted. Archive it instead.'))
+    if stats_action not in STATS_ACTIONS:
+        raise DeckEditError(_('Unknown choice for the statistics deck.'))
     name = deck.name
-    from app.services.deck_link_service import delete_unplayed_stats_deck
-    delete_unplayed_stats_deck(deck)
+    from app.services.deck_link_service import release_stats_deck
+    release_stats_deck(deck, stats_action)
     db.session.delete(deck)
     return name
 
 
-def clone_deck(deck: Deck, user) -> Deck:
+def clone_deck(deck: Deck, user, stats_deck: bool = False) -> Deck:
     """Copy one of the user's own decks: boards, cards, printings, categories and tags.
 
     Not copied: games, versions, events, the link to a source, collection marks.
-    The copy is local, so imported tags become the owner's own tags. Does not commit.
+    The copy is local, so imported tags become the owner's own tags. ``stats_deck``: the copy also gets a
+    linked statistics deck (the page asks, decoupling plan 12.8). Does not commit.
     """
     from app.i18n import _
     if not can_edit(deck, user):
@@ -361,9 +373,9 @@ def clone_deck(deck: Deck, user) -> Deck:
     from app.services.card_tag_service import copy_line_tags
     copy_line_tags({old.id: new.id for old, new in line_pairs}, deck.id, copy.id, getattr(user, 'id', None))
     record_event(copy.id, 'clone', {'from_deck_id': deck.id})
-    # Step 3a (decoupling plan 12.8): the copy can be played at once, as before the split.
-    from app.services.deck_link_service import create_stats_deck
-    create_stats_deck(copy)
+    if stats_deck:
+        from app.services.deck_link_service import create_stats_deck
+        create_stats_deck(copy)
     return copy
 
 
@@ -380,20 +392,61 @@ def detach_deck(deck: Deck, user) -> None:
     deck.archidekt_id = None
 
 
-# --- Commander lock (spec S9, Requirement 7.3) -----------------------------------------------------
-# A Commander deck with at least one recorded game keeps its commander: games and statistics belong
-# to that commander. A change creates a new deck (deck_commander_service.new_deck_with_commander).
-# The deck's commander and partner names never change in place; what could change is the commander
-# board. An edit that changes the commander board is refused unless the board still agrees with the
-# deck's names.
+# --- The commander follows the commander board (decoupling plan 12.9) ------------------------------
+# A decklist has no games, so nothing locks its commander any more. Every edit that can change the
+# Commander board updates the deck's commander, partner and colour identity from it: the first card is
+# the commander (the current commander stays first while it is on the board), a second card the partner,
+# the colour identity is the sum of the two. An empty board leaves the names alone. A changed commander
+# breaks the link to the statistics deck and spawns a new one (deck_link_service.commander_changed).
 
-class DeckCommanderLocked(DeckEditError):
-    """The commander of a deck with games cannot be changed in place."""
+def commander_board_names(deck_id: int) -> list[str]:
+    """The card names on the Commander board, in the order they were added, without repeats."""
+    names = db.session.scalars(
+        sa.select(DeckComponent.name)
+        .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
+        .where(DeckComponent.deck_id == deck_id, DeckBoard.kind == 'commander')
+        .order_by(DeckComponent.id)).all()
+    out = []
+    for name in names:
+        if name and name not in out:
+            out.append(name)
+    return out
 
 
-def commander_locked(deck: Deck) -> bool:
+def follow_commander_board(deck: Deck) -> bool:
+    """Take the commander, partner and colour identity from the Commander board. Returns True on a change.
+
+    Only for formats with Commander rules and a non-empty board. Does not commit."""
     from app.models import COMMANDER_RULE_FORMATS
-    return deck.format in COMMANDER_RULE_FORMATS and game_count(deck.id) > 0
+    from app.services.deck_view_service import name_keys
+    if deck.format not in COMMANDER_RULE_FORMATS:
+        return False
+    db.session.flush()
+    names = commander_board_names(deck.id)
+    if not names:
+        return False
+    # A board card that is the deck's commander or partner keeps the deck's spelling ("A // B" is "A").
+    def same(name, deck_name):
+        return bool(deck_name) and bool(name_keys(name) & name_keys(deck_name))
+    first = next((n for n in names if same(n, deck.commander)), None)
+    commander = deck.commander if first else names[0]
+    others = [n for n in names if n != (first or names[0])]
+    partner = None
+    if others:
+        partner = deck.partner if same(others[0], deck.partner) else others[0]
+    if commander == deck.commander and partner == deck.partner:
+        return False
+    identity = identity_of(commander, partner)['name'] or deck.color_identity
+    before = {'commander': deck.commander, 'partner': deck.partner, 'color_identity': deck.color_identity}
+    after = {'commander': commander, 'partner': partner, 'color_identity': identity}
+    if before == after:
+        return False
+    deck.commander, deck.partner, deck.color_identity = commander, partner, identity
+    # Its own kind: an undo of the board edit changes the board back, and the commander follows it again.
+    record_event(deck.id, 'commander', {k: [before[k], after[k]] for k in before if before[k] != after[k]})
+    from app.services.deck_link_service import commander_changed
+    commander_changed(deck)
+    return True
 
 
 def commander_signature(deck_id: int) -> tuple:
@@ -405,35 +458,19 @@ def commander_signature(deck_id: int) -> tuple:
     return tuple(sorted(((name or '').lower(), count or 1) for name, count in rows))
 
 
-def _board_agrees_with_names(deck: Deck, signature: tuple) -> bool:
-    """Every card on the commander board is the deck's commander or partner (an empty board agrees)."""
-    from app.services.deck_view_service import name_keys
-    wanted = name_keys(deck.commander) | name_keys(deck.partner)
-    return all(name_keys(name) & wanted for name, _count in signature)
-
-
 def commander_guarded(func):
     """Decorator for service functions ``func(deck, user, ...)`` that can change the commander board.
 
-    The check compares the commander board before and after the edit. It raises
-    ``DeckCommanderLocked`` when the deck is locked and the change leaves a card on the board that is
-    not the deck's commander or partner. The caller rolls the transaction back, as for every
-    ``DeckEditError``.
-    """
+    After the edit the deck's commander follows the board (``follow_commander_board``). The name stays from
+    the time of the commander lock, so the decorated services did not change."""
     import functools
 
     @functools.wraps(func)
     def wrapper(deck, user, *args, **kwargs):
-        if not commander_locked(deck):
-            return func(deck, user, *args, **kwargs)
         before = commander_signature(deck.id)
         result = func(deck, user, *args, **kwargs)
         db.session.flush()
-        after = commander_signature(deck.id)
-        if after != before and not _board_agrees_with_names(deck, after):
-            from app.i18n import _
-            raise DeckCommanderLocked(_(
-                'The commander of a deck with recorded games cannot be changed. '
-                'Create a new deck with the new commander instead.'))
+        if commander_signature(deck.id) != before:
+            follow_commander_board(deck)
         return result
     return wrapper

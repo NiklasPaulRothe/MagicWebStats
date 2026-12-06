@@ -48,5 +48,6 @@ def test_every_field_and_action_is_still_there(app, base):
                  'version_comment', 'keep_played_version', 'version_reworked', 'version_patched',
                  'version_changed', 'archive_button', 'confirm_name'):
         assert f'name="{name}"' in html, name
-    assert '/decks/1/clone' in html and '/decks/1/delete' in html and '/decks/1/new-commander' in html
+    assert '/decks/1/clone' in html and '/decks/1/delete' in html and '/decks/1/new-commander' not in html
+    assert 'id="ds-stats-deck"' in html                  # the statistics deck card (decoupling plan 12.8)
     assert 'class="ds-input"' in html and 'ds-btn ds-primary' in html

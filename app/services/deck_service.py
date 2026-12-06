@@ -186,6 +186,9 @@ def update_decklist(deck: Deck, decklist_url: str) -> None:
     except Exception:
         db.session.rollback()
         raise
+    # The commander follows the loaded Commander board (decoupling plan 12.9).
+    from app.services.deck_edit_service import follow_commander_board
+    follow_commander_board(deck)
 
 
 def build_game_history(

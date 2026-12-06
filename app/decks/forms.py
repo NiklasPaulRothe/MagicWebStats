@@ -6,7 +6,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.models import (
-    DECK_FORMAT_COMMANDER, DECK_FORMATS, DECK_STATUS_BUILDING, DECK_STATUSES, ColorIdentity, Deck,
+    DECK_FORMAT_COMMANDER, DECK_FORMATS, DECK_STATUS_BUILDING, DECK_STATUSES, Deck,
     VISIBILITY_PRIVATE, VISIBILITY_SITE,
 )
 from app.i18n import _, _l, N_
@@ -35,6 +35,8 @@ class DeckEditForm(FlaskForm):
     version_reworked = SubmitField(_l('Deck Reworked'))
     # A new version becomes the played version unless this is ticked (design pass).
     keep_played_version = BooleanField(_l("Don't play the new version yet (keep the version I play now)"))
+    # Archiving a list asks whether its statistics deck is archived too (decoupling plan 12.8).
+    archive_stats = BooleanField(_l('Archive its statistics deck too'), default=True)
 
     visibility = SelectField(
         _l('Visibility'),
@@ -81,22 +83,6 @@ class DeckEditForm(FlaskForm):
             raise ValidationError(_('A deck with this name already exists.'))
 
 
-class DeckNewCommanderForm(FlaskForm):
-    """A new deck with another commander (spec S9). The service validates every value."""
-
-    commander = StringField(_l('New commander'), validators=[DataRequired()])
-    partner = StringField(_l('Partner'), validators=[Optional()])
-    color_identity = SelectField(_l('Color identity'), validate_choice=False)
-    confirm = BooleanField(_l('I understand that this creates a new deck'), validators=[DataRequired()])
-    submit = SubmitField(_l('Create the new deck'))
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.color_identity.choices = [
-            (name, name) for (name,) in db.session.execute(
-                sa.select(ColorIdentity.name).order_by(ColorIdentity.name))]
-
-
 class DeckCreateForm(FlaskForm):
     """Create an empty deck on the site (spec S6a). The service validates every value."""
 
@@ -119,4 +105,6 @@ class DeckCreateForm(FlaskForm):
                                      ('copy', _l('copy the cards once (edit the deck here)'))],
                             default='link', validate_choice=False)
     decklist = TextAreaField(_l('Or paste a list'), validators=[Optional()])
+    # The page asks whether the new list gets a statistics deck, so games can be recorded with it (12.8).
+    stats_deck = BooleanField(_l('Also create a statistics deck, so games can be recorded with it'), default=True)
     submit = SubmitField(_l('Create deck'))

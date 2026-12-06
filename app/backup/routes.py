@@ -168,7 +168,8 @@ def restore_apply(token):
     choices = {k[5:]: v for k, v in request.form.items() if k.startswith('deck_') and k[5:].isdigit()}
     try:
         data = restore_service.parse(stored['text'])
-        report = restore_service.apply(current_user, data, stored['mode'], choices, request.form.get('confirm', ''))
+        report = restore_service.apply(current_user, data, stored['mode'], choices, request.form.get('confirm', ''),
+                                       stats_decks=request.form.get('stats_decks') == 'y')
         write_audit_log('backup_restore', 'User', current_user.id,
                         f'Restore ({stored["mode"]}): {len(report["created"])} decks new, '
                         f'{len(report["overridden"])} overridden, {len(report["skipped"])} skipped')

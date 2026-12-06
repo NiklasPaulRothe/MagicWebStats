@@ -572,3 +572,14 @@ Order inside step 3:
   archives both, and the commander lock and the delete protection stay.
 - **3b, the new behaviour above.** The questions on create, delete and archive; the commander change breaking the
   link (and "a new commander spawns a new statistics deck"); removing the new-commander page; the QOL actions.
+
+### 12.9 Decisions, round 8 (owner: "yes to all")
+
+- **The commander follows the commander board.** One card on the Commander board is the commander, a second card
+  the partner, the colour identity is the sum of the two; an empty board leaves the commander as it is.
+- **A changed commander spawns a new statistics deck automatically.** The link to the old statistics deck breaks;
+  the old one keeps its games and is renamed "Name (Old Commander)" (names are unique per player, and Game Add finds
+  decks by "Name (Commander)"); a new statistics deck with the list's name and new commander is linked. The page
+  says so.
+- **Statistics decks without a list get a small settings page:** name, picture, archive or reactivate, create a
+  version (with the "Don't play the new version yet" box), and "Create a decklist for this deck".

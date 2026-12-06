@@ -274,7 +274,7 @@ def _clear(user) -> dict:
         if game_count(deck.id) == 0:
             _purge_deck_rows(deck.id)
             db.session.expire(deck)
-            delete_deck(deck, user)
+            delete_deck(deck, user, stats_action='delete')     # its unplayed statistics deck goes too
             removed['decks'] += 1
         else:
             deck.folder_id = None
@@ -526,7 +526,7 @@ def _snapshots(user, deck: Deck, backup: dict, report: dict, deck_tags: dict, gl
         count += 1
 
 
-def _new_deck(user, backup: dict, folder_id) -> Deck:
+def _new_deck(user, backup: dict, folder_id, stats_deck: bool = True) -> Deck:
     name = _str(backup.get('name'), 255).strip()
     version = _list(backup.get('version')) + [0, 0, 0]
     deck = Deck(name=name, commander=_str(backup.get('commander')).strip() or name,
@@ -535,15 +535,16 @@ def _new_deck(user, backup: dict, folder_id) -> Deck:
     _details(deck, backup, keep_identity=False)
     db.session.add(deck)
     db.session.flush()
-    # Step 3a (decoupling plan 12.8): a restored deck can be played, as before the split. An unlinked statistics
-    # deck of the same name and commander (its old games) is linked instead of making a new one.
-    from app.services.deck_link_service import create_stats_deck
-    create_stats_deck(deck)
+    # With the page's "also create statistics decks" (decoupling plan 12.8). An unlinked statistics deck of the
+    # same name and commander (its old games) is linked instead of making a new one.
+    if stats_deck:
+        from app.services.deck_link_service import create_stats_deck
+        create_stats_deck(deck)
     return deck
 
 
 def _restore_decks(user, data: dict, mode: str, choices: dict, finder: CardFinder, global_tags: dict,
-                   folders: dict, report: dict) -> dict[str, int]:
+                   folders: dict, report: dict, stats_decks: bool = True) -> dict[str, int]:
     from app.formatting import format_date
     from app.services.deck_snapshot_service import create_snapshot
     plan = {row['index']: row for row in deck_plan(user.player_id, data, mode)}
@@ -578,7 +579,7 @@ def _restore_decks(user, data: dict, mode: str, choices: dict, finder: CardFinde
             report['overridden'].append(deck.name)
         else:
             before = []
-            deck = _new_deck(user, backup, folder_id)
+            deck = _new_deck(user, backup, folder_id, stats_decks)
             _played_version(deck, backup)
             deck_tags = _write_cards(user, deck, backup, finder, global_tags, report)
             _deck_tag_rows(deck, backup)
@@ -702,8 +703,10 @@ def _restore_settings(user, data: dict, deck_ids: dict) -> None:
             pass
 
 
-def apply(user, data: dict, mode: str, choices: dict | None = None, confirm: str = '') -> dict:
-    """Restore the backup. ``choices`` maps a deck index to 'skip' or 'override'. Does not commit."""
+def apply(user, data: dict, mode: str, choices: dict | None = None, confirm: str = '',
+          stats_decks: bool = True) -> dict:
+    """Restore the backup. ``choices`` maps a deck index to 'skip' or 'override'. ``stats_decks``: a restored new
+    deck also gets a linked statistics deck (the page asks, decoupling plan 12.8). Does not commit."""
     if user.player_id is None:
         raise RestoreError(_t('Your account is not linked to a player yet.'))
     if mode not in MODES:
@@ -720,7 +723,7 @@ def apply(user, data: dict, mode: str, choices: dict | None = None, confirm: str
     finder.preload(_all_line_ids(decks))
     global_tags = _global_tags(user, _list((data.get('settings') or {}).get('card_tags')))
     folders = _folders(user.player_id, data, decks)
-    deck_ids = _restore_decks(user, data, mode, choices, finder, global_tags, folders, report)
+    deck_ids = _restore_decks(user, data, mode, choices, finder, global_tags, folders, report, stats_decks)
     _restore_collection(user, data, report)
     _restore_acquire(user, data, deck_ids, finder, report)
     _restore_settings(user, data, deck_ids)

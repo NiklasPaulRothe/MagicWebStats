@@ -6,9 +6,9 @@ data (games, wins, Elo, the played version, cEDH) or changes it (a new version, 
 this module. A statistics deck links at most one decklist (``decks.decklist_id``, unique), and a decklist may have no
 statistics deck at all.
 
-Step 3a (12.8): the split without new behaviour. A deck made in the deckbuilder still gets its linked statistics
-deck (``create_stats_deck``), and the list's name, picture, source link and archive flag still reach it
-(``_sync_linked``). Step 3b replaces those parts by the questions the owner asked for.
+Step 3b (12.8, 12.9): the page asks whether a new list gets a statistics deck, and whether deleting or archiving a
+list archives its statistics deck too. The list's name, picture and source link reach its statistics deck
+(``_sync_linked``); a new commander breaks the link and spawns a new statistics deck (``commander_changed``).
 
 No function here commits.
 """
@@ -24,11 +24,22 @@ from app.models import Deck, DeckTag, Game, Participant, StatsDeck, StatsDeckTag
 
 ELO_MIN_GAMES = 5         # a deck is rated once it has this many counted games
 
-# Fields of the decklist that its statistics deck follows (owner, round 7: name and picture; in 3a also the source
-# link and the archive flag, as before the split).
-SYNC_FIELDS = ('name', 'image_uri', 'decklist', 'decksite', 'archidekt_id', 'active')
-# Followed only while the statistics deck has no games (3a, as before the split: with games the commander lock holds).
-IDENTITY_FIELDS = ('commander', 'partner', 'color_identity')
+# Fields of the decklist that its statistics deck follows (owner, round 7): name and picture, and the source link
+# ("the list that was played"; without a source it is the list on this site, 12.5).
+SYNC_FIELDS = ('name', 'image_uri')
+SOURCE_FIELDS = ('decklist', 'decksite', 'archidekt_id')
+
+
+def site_link(decklist_id: int) -> str:
+    """The address of a decklist on this site: the statistics deck's link when the list has no other source."""
+    return f'/decks/overview/{decklist_id}'
+
+
+def notify(message: str) -> None:
+    """Tell the user on the next page (a flash message); nothing outside a request (scripts, tests)."""
+    from flask import flash, has_request_context
+    if has_request_context():
+        flash(message)
 
 
 # --- which deck is linked -------------------------------------------------------------------------
@@ -98,8 +109,9 @@ def create_stats_deck(decklist: Deck) -> Optional[StatsDeck]:
     stats = StatsDeck(
         id=decklist.id if free else None, name=decklist.name, commander=decklist.commander,
         partner=decklist.partner, color_identity=decklist.color_identity, player_id=decklist.player_id,
-        image_uri=decklist.image_uri, decklist=decklist.decklist, decksite=decklist.decksite,
-        archidekt_id=decklist.archidekt_id, active=decklist.active if decklist.active is not None else True,
+        image_uri=decklist.image_uri, decklist=decklist.decklist or site_link(decklist.id),
+        decksite=decklist.decksite, archidekt_id=decklist.archidekt_id,
+        active=decklist.active if decklist.active is not None else True,
         version=decklist.version or 0, patch=decklist.patch or 0, change=decklist.change or 0,
         last_rework=decklist.last_rework or sa.func.current_date(),
         last_patch=decklist.last_patch or sa.func.current_date(),
@@ -152,18 +164,6 @@ def _copy_changed_tags(session, flush_context):
         _copy_tags_sql(session.connection(), ids)
 
 
-def delete_unplayed_stats_deck(decklist: Deck) -> None:
-    """Before a decklist without games is deleted: its linked statistics deck goes too (3a, as before the split)."""
-    stats = stats_deck_of(decklist)
-    if stats is None or game_count(decklist.id) > 0:
-        return
-    from app.models import Achievement
-    for model in (StatsDeckTag, StatsDeckVersion, Achievement):
-        db.session.execute(sa.delete(model).where(model.deck_id == stats.id))
-    db.session.delete(stats)
-    db.session.flush()
-
-
 # --- the decklist's fields reach its statistics deck ----------------------------------------------
 
 def _changed(obj, field) -> bool:
@@ -173,25 +173,125 @@ def _changed(obj, field) -> bool:
 
 @sa.event.listens_for(so.Session, 'before_flush')
 def _sync_linked(session, flush_context, instances):
-    """A changed name, picture, source link or archive flag of a decklist goes to its statistics deck; so does a
-    changed commander, partner or colour identity while that deck has no games (step 3a, 12.8)."""
+    """A changed name or picture of a decklist goes to its statistics deck, and so does a changed source link. A
+    list without a source (detached) gives its statistics deck the address of the list on this site (12.5). The
+    commander never goes over: a new commander breaks the link (``commander_changed``)."""
     dirty = [obj for obj in session.dirty if isinstance(obj, Deck) and obj.id is not None]
     if not dirty:
         return
     with session.no_autoflush:
         for decklist in dirty:
             fields = [f for f in SYNC_FIELDS if _changed(decklist, f)]
-            identity = [f for f in IDENTITY_FIELDS if _changed(decklist, f)]
-            if not fields and not identity:
+            source = any(_changed(decklist, f) for f in SOURCE_FIELDS)
+            if not fields and not source:
                 continue
             stats = session.scalar(sa.select(StatsDeck).where(StatsDeck.decklist_id == decklist.id))
             if stats is None:
                 continue
-            if identity and session.scalar(sa.select(sa.func.count()).select_from(Participant)
-                                           .where(Participant.deck_id == stats.id)):
-                identity = []
-            for field in fields + identity:
+            for field in fields:
                 setattr(stats, field, getattr(decklist, field))
+            if source:
+                _copy_source(decklist, stats)
+
+
+def _copy_source(decklist: Deck, stats: StatsDeck) -> None:
+    if decklist.decklist or decklist.archidekt_id:
+        stats.decklist, stats.decksite, stats.archidekt_id = (
+            decklist.decklist, decklist.decksite, decklist.archidekt_id)
+    else:
+        stats.decklist, stats.decksite, stats.archidekt_id = site_link(decklist.id), None, None
+
+
+# --- the deckbuilder's actions that reach the statistics deck (12.8, 12.9) -------------------------
+
+def _free_stats_name(player_id: int, base: str) -> str:
+    """``base``, else ``base 2``, ``base 3`` ... until no statistics deck of the player has it."""
+    candidate, number = base, 1
+    while db.session.scalar(sa.select(StatsDeck.id).where(
+            StatsDeck.player_id == player_id, StatsDeck.name == candidate)) is not None:
+        number += 1
+        candidate = f'{base} {number}'
+    return candidate
+
+
+def commander_changed(decklist: Deck) -> Optional[StatsDeck]:
+    """The decklist's commander changed (it follows the Commander board). Returns its statistics deck afterwards.
+
+    The statistics deck is never changed to another commander (owner, round 7). With games, the link breaks: the
+    old statistics deck keeps its games and is renamed "Name (Old Commander)", and a new statistics deck with the
+    list's name and new commander is linked (round 8). A statistics deck without games has nothing to keep, so it
+    simply takes the new commander. The user is told what happened. Does not commit.
+    """
+    from app.i18n import _
+    stats = stats_deck_of(decklist)
+    if stats is None:
+        return None
+    if (stats.commander, stats.partner) == (decklist.commander, decklist.partner):
+        return stats
+    games = game_count(decklist.id)
+    if not games:
+        stats.commander, stats.partner, stats.color_identity = (
+            decklist.commander, decklist.partner, decklist.color_identity)
+        return stats
+    old_label = stats.commander + (f' + {stats.partner}' if stats.partner else '')
+    stats.name = _free_stats_name(stats.player_id, f'{stats.name} ({old_label})')
+    stats.decklist_id = None
+    db.session.flush()
+    new = create_stats_deck(decklist)
+    notify(_('The commander changed, so this list now has a new statistics deck. The old one keeps its %(games)s '
+             'games and is now called "%(name)s".', games=games, name=stats.name))
+    return new
+
+
+def release_stats_deck(decklist: Deck, action: str) -> None:
+    """Before a decklist is deleted: unlink its statistics deck and keep it, archive it, or (``'delete'``, only
+    without games) delete it. The games always stay. Does not commit."""
+    stats = stats_deck_of(decklist)
+    if stats is None:
+        return
+    stats.decklist_id = None
+    if stats.decklist == site_link(decklist.id):
+        stats.decklist = None                              # the list on this site is gone
+    if action == 'archive':
+        stats.active = False
+    elif action == 'delete' and not db.session.scalar(
+            sa.select(sa.func.count()).select_from(Participant).where(Participant.deck_id == stats.id)):
+        from app.models import Achievement
+        db.session.flush()
+        for model in (StatsDeckTag, StatsDeckVersion, Achievement):
+            db.session.execute(sa.delete(model).where(model.deck_id == stats.id))
+        db.session.delete(stats)
+    db.session.flush()
+
+
+def set_archived(decklist: Deck, archived: bool, *, with_stats: bool) -> None:
+    """Archive (or reactivate) a decklist; ``with_stats`` does the same to its linked statistics deck (round 7).
+    Does not commit."""
+    from app.services.deck_service import archive_deck, dearchive_deck
+    (archive_deck if archived else dearchive_deck)(decklist)
+    stats = stats_deck_of(decklist)
+    if with_stats and stats is not None:
+        stats.active = not archived
+
+
+def create_decklist_for(stats: StatsDeck, user) -> Deck:
+    """QOL: a decklist for a statistics deck without one: its name, commander (on the Commander board), partner,
+    picture and tags, linked to it. Does not commit."""
+    from app.i18n import _
+    from app.services.deck_edit_service import DeckEditError, create_deck
+    if stats.decklist_id is not None:
+        raise DeckEditError(_('This statistics deck already has a decklist.'))
+    deck = create_deck(user, name=stats.name, commander=stats.commander, partner=stats.partner,
+                       color_identity=stats.color_identity, stats_deck=False, name_of_stats_deck=stats.id)
+    if stats.image_uri:
+        deck.image_uri = stats.image_uri
+    for tag in db.session.scalars(sa.select(StatsDeckTag).where(StatsDeckTag.deck_id == stats.id)):
+        db.session.add(DeckTag(deck_id=deck.id, tag=tag.tag, source=tag.source))
+    stats.decklist_id = deck.id
+    db.session.flush()
+    if not stats.decklist:              # an external link stays "the list that was played" (11.1.2)
+        _copy_source(deck, stats)
+    return deck
 
 
 # --- statistics read by the deckbuilder -----------------------------------------------------------
@@ -199,6 +299,12 @@ def _sync_linked(session, flush_context, instances):
 def game_count(decklist_id: int) -> int:
     """Recorded games of the decklist's statistics deck (any pilot); 0 without a link."""
     return game_counts([decklist_id]).get(decklist_id, 0)
+
+
+def game_count_of_stats(stats_deck_id: int) -> int:
+    """Recorded games of a statistics deck (any pilot)."""
+    return db.session.scalar(sa.select(sa.func.count()).select_from(Participant)
+                             .where(Participant.deck_id == stats_deck_id)) or 0
 
 
 def game_counts(decklist_ids: Iterable[int]) -> dict[int, int]:

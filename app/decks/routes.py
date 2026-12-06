@@ -22,7 +22,7 @@ from app.services.deck_history import record_event, version_changes
 from app.services.deck_link_service import rated_elo
 from app.services.deck_version_service import results_per_version
 from app.services.deck_service import (
-    archive_deck, dearchive_deck, update_decklist,
+    dearchive_deck, update_decklist,
     build_game_history,
 )
 from app.services.elo_service import recalculate_all_elo, DECK_OWNER_OVERRIDE_PLAYER_ID
@@ -111,7 +111,9 @@ def deck_edit(deck_id):
     # Handle version updates without full form validation
     if request.method == 'POST':
         if form.archive_button.data:
-            archive_deck(deck)
+            from app.services.deck_link_service import set_archived
+            # The page asks whether the statistics deck is archived too (decoupling plan 12.8).
+            set_archived(deck, True, with_stats=bool(form.archive_stats.data))
             write_audit_log('deck_archive', 'Deck', deck.id, f'Archived deck: {deck.name}')
             db.session.commit()
             flash(_('Deck "%(name)s" was archived.', name=deck.name))
@@ -185,9 +187,12 @@ def deck_edit(deck_id):
     form.primer.default = deck.primer or ''
     form.process()
 
+    from app.services.deck_link_service import stats_deck_of
     from app.services.deck_version_service import current_label, played_label
+    stats = stats_deck_of(deck)
     return render_template('decks/edit.html', form=form, deckname=deckname, current_version=current_label(deck),
-                           played_version=played_label(deck), deck=deck, has_games=game_count(deck.id) > 0)
+                           played_version=played_label(deck), deck=deck, stats_deck=stats,
+                           stats_games=game_count(deck.id) if stats is not None else 0)
 
 
 # --- Create, clone, detach and delete (spec S6a). Every route is login-protected and
@@ -201,7 +206,8 @@ def deck_new():
         try:
             deck = create_deck(
                 current_user, name=form.name.data, commander=form.commander.data,
-                partner=form.partner.data, format=form.format.data, visibility=form.visibility.data)
+                partner=form.partner.data, format=form.format.data, visibility=form.visibility.data,
+                stats_deck=bool(form.stats_deck.data))
         except DeckEditError as error:
             db.session.rollback()
             flash(str(error))
@@ -288,36 +294,6 @@ def _own_deck_action(deck_id, action, audit_action, message):
     return deck, result
 
 
-@bp.route('/<int:deck_id>/new-commander', methods=['GET', 'POST'], strict_slashes=False)
-@login_required
-def deck_new_commander(deck_id):
-    """A commander change makes a new deck (spec S9): warning first, then a copy with the new commander."""
-    from app.decks.forms import DeckNewCommanderForm
-    from app.services.deck_commander_service import new_deck_with_commander
-    deck = db.get_or_404(Deck, deck_id)
-    if not can_edit(deck, current_user):
-        abort(403)
-    form = DeckNewCommanderForm()
-    if request.method == 'GET':
-        form.color_identity.data = deck.color_identity
-    if form.validate_on_submit():
-        try:
-            copy = new_deck_with_commander(
-                deck, current_user, commander=form.commander.data, partner=form.partner.data,
-                color_identity=form.color_identity.data)
-        except DeckEditError as error:
-            db.session.rollback()
-            flash(str(error))
-        else:
-            write_audit_log('deck_new_commander', 'Deck', copy.id,
-                            f'New deck {copy.name} from {deck.name} with another commander')
-            db.session.commit()
-            flash(_('Deck created as "%(name)s". "%(old)s" is unchanged.', name=copy.name, old=deck.name))
-            return redirect(url_for('decks.deck_overview', deck_id=copy.id))
-    return render_template('decks/new_commander.html', deck=deck, form=form,
-                           has_games=game_count(deck.id) > 0)
-
-
 # --- Missing cards and the acquire list (spec S10c). Owner only, also for site-wide decks. ---
 
 def _own_deck_for_collection(deck_id):
@@ -377,8 +353,11 @@ def deck_missing_export(deck_id):
 @bp.route('/<int:deck_id>/clone', methods=['POST'], strict_slashes=False)
 @login_required
 def deck_clone(deck_id):
+    # The page asks whether the copy gets a statistics deck too (decoupling plan 12.8).
+    with_stats = request.form.get('stats_deck') == 'y'
     deck, copy = _own_deck_action(
-        deck_id, clone_deck, 'deck_clone', lambda c: _('Deck copied as "%(name)s".', name=c.name))
+        deck_id, lambda d, u: clone_deck(d, u, stats_deck=with_stats), 'deck_clone',
+        lambda c: _('Deck copied as "%(name)s".', name=c.name))
     if copy is None:
         return redirect(url_for('decks.deck_edit', deck_id=deck_id))
     return redirect(url_for('decks.deck_edit', deck_id=copy.id))
@@ -387,7 +366,14 @@ def deck_clone(deck_id):
 @bp.route('/<int:deck_id>/detach', methods=['POST'], strict_slashes=False)
 @login_required
 def deck_detach(deck_id):
-    _own_deck_action(deck_id, detach_deck, 'deck_detach', lambda _r: _('The deck is no longer linked to its source.'))
+    before = db.get_or_404(Deck, deck_id)
+    was_linked = bool(before.decklist or before.archidekt_id)
+    deck, _result = _own_deck_action(deck_id, detach_deck, 'deck_detach',
+                                     lambda _r: _('The deck is no longer linked to its source.'))
+    from app.services.deck_link_service import stats_deck_of
+    if was_linked and not deck.decklist and not deck.archidekt_id and stats_deck_of(deck) is not None:
+        # Decoupling plan 12.5: the statistics deck's link now points to this list on the site.
+        flash(_('The link of its statistics deck now points to this list on the site.'))
     return redirect(url_for('decks.deck_edit', deck_id=deck_id))
 
 
@@ -403,7 +389,8 @@ def deck_delete(deck_id):
         return redirect(url_for('decks.deck_edit', deck_id=deck_id))
     name = deck.name
     try:
-        delete_deck(deck, current_user)
+        # The page asks what happens to the statistics deck: kept, archived, or deleted when it has no games.
+        delete_deck(deck, current_user, stats_action=request.form.get('stats_action') or 'keep')
     except DeckEditError as error:
         db.session.rollback()
         flash(str(error))
@@ -412,6 +399,87 @@ def deck_delete(deck_id):
     db.session.commit()
     flash(_('Deck "%(name)s" was deleted.', name=name))
     return redirect(url_for('main.user', identifier=current_user.player_id))
+
+
+# --- The link between a decklist and its statistics deck (decoupling plan 12.8, 12.9). Owner only. ---
+
+@bp.route('/<int:deck_id>/statistics-deck', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_create_stats_deck(deck_id):
+    """QOL: a statistics deck for a decklist that has none, so games can be recorded with it."""
+    from app.services.deck_link_service import create_stats_deck, stats_deck_of
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    if stats_deck_of(deck) is not None:
+        flash(_('This list already has a statistics deck.'))
+        return redirect(url_for('decks.deck_edit', deck_id=deck.id))
+    stats = create_stats_deck(deck)
+    if stats is None:
+        db.session.rollback()
+        flash(_('Another statistics deck already has the name "%(name)s". Rename the list first.', name=deck.name))
+        return redirect(url_for('decks.deck_edit', deck_id=deck.id))
+    write_audit_log('deck_stats_create', 'Deck', stats.id, f'Statistics deck for list {deck.name}')
+    db.session.commit()
+    flash(_('"%(name)s" now has a statistics deck: games can be recorded with it.', name=deck.name))
+    return redirect(url_for('decks.deck_edit', deck_id=deck.id))
+
+
+def _own_stats_deck(stats_id):
+    deck = db.get_or_404(StatsDeck, stats_id)
+    if getattr(current_user, 'player_id', None) is None or deck.player_id != current_user.player_id:
+        abort(403)
+    return deck
+
+
+@bp.route('/<int:deck_id>/statistics/settings', methods=['GET', 'POST'], strict_slashes=False)
+@login_required
+def stats_deck_settings(deck_id):
+    """Settings of a statistics deck (12.9): name and picture (a list's statistics deck follows its list), archive
+    or reactivate, a new version with the played mark, and "Create a decklist for this deck"."""
+    from app.services import deck_link_service as link
+    from app.services.deck_version_service import current_label, played_after_new_version, played_label
+    deck = _own_stats_deck(deck_id)
+    decklist = link.decklist_of(deck)
+    if request.method == 'POST':
+        action = request.form.get('action') or ''
+        try:
+            if action == 'rename' and decklist is None:
+                from app.services.deck_edit_service import _check_name_free, _clean_name
+                name = _clean_name(request.form.get('name'))
+                if name != deck.name:
+                    _check_name_free(deck.player_id, name, stats_deck_id=deck.id)
+                    deck.name = name
+                    flash(_('The name is saved.'))
+            elif action in ('archive', 'reactivate'):
+                deck.active = action == 'reactivate'
+                flash(_('The statistics deck is archived.') if action == 'archive'
+                      else _('The statistics deck is active again.'))
+            elif action in ('change', 'patch', 'rework'):
+                comment = (request.form.get('comment') or '').strip() or None
+                keep = request.form.get('keep_played_version') == 'y'
+                before = played_label(deck)
+                new = link.bump_stats_deck(deck, action, comment)
+                played_after_new_version(deck, before, keep=keep)
+                flash(_('Deck version updated to %(version)s.', version=new))
+            elif action == 'decklist' and decklist is None:
+                created = link.create_decklist_for(deck, current_user)
+                write_audit_log('deck_create', 'Deck', created.id, f'Decklist for statistics deck {deck.name}')
+                db.session.commit()
+                flash(_('"%(name)s" now has a decklist.', name=deck.name))
+                return redirect(url_for('decks.deck_overview', deck_id=created.id))
+            else:
+                abort(400)
+        except DeckEditError as error:
+            db.session.rollback()
+            flash(str(error))
+            return redirect(url_for('decks.stats_deck_settings', deck_id=deck.id))
+        write_audit_log('stats_deck_' + action, 'Deck', deck.id, f'{action}: {deck.name}')
+        db.session.commit()
+        return redirect(url_for('decks.stats_deck_settings', deck_id=deck.id))
+    return render_template('decks/stats_settings.html', deck=deck, deck_id=deck.id, decklist=decklist,
+                           current_version=current_label(deck), played_version=played_label(deck),
+                           games=link.game_count_of_stats(deck.id))
 
 def _cover_card_names(deck):
     """Names of the cards the cover may come from: the commander, the partner and every card line."""
@@ -845,6 +913,7 @@ def deck_show(deck_id):
     return render_template(
         'decks/show.html',
         deck_id=deck.id,
+        decklist_id=deck.decklist_id,
         deckname=deck.name,
         deck_tags=list(deck_tags) if cards_visible else [],
         cards_visible=cards_visible,

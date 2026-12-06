@@ -1,7 +1,7 @@
 {# The deck hub: header, version bar and tabs shared by every deck page (design pass after the mockups).
    Expects `deck_id` and `hub_tab` (cards, stats, analysis, versions, history, comments, settings). #}
 {# On the Statistics page `deck_id` is the statistics deck's id, on every other page the decklist's. #}
-{% set h = deck_hub(deck_id, stats=(hub_tab == 'stats')) %}
+{% set h = deck_hub(deck_id, stats=(hub_tab in ['stats', 'stats_settings'])) %}
 {% if h %}
 <section class="hub" id="deck-hub" aria-label="{{ _('Deck') }}">
     <div class="hub-head">
@@ -32,7 +32,8 @@
                     {% else %}{{ ngettext('%(num)s card changed since v%(version)s', '%(num)s cards changed since v%(version)s', h.changed_since_version, version=h.version) }}{% endif %}
                 </span>
                 {% endif %}
-                {% if h.owner and h.id %}<a class="hub-btn is-primary" id="hub-create-version" href="{{ url_for('decks.deck_edit', deck_id=h.id) }}">{{ _('Create version…') }}</a>{% endif %}
+                {% if h.owner and h.id %}<a class="hub-btn is-primary" id="hub-create-version" href="{{ url_for('decks.deck_edit', deck_id=h.id) }}">{{ _('Create version…') }}</a>
+                {% elif h.owner and h.stats_id %}<a class="hub-btn is-primary" id="hub-create-version" href="{{ url_for('decks.stats_deck_settings', deck_id=h.stats_id) }}">{{ _('Create version…') }}</a>{% endif %}
                 {% if h.played_version and h.played_version != h.version %}<span class="hub-sub">{{ _('played: v%(version)s', version=h.played_version) }}</span>{% endif %}
             </div>
             <div class="hub-actions">
@@ -50,7 +51,8 @@
         {# History (design pass): versions, snapshots and recent changes in one tab. Everyone who may see the cards
            sees the versions; snapshots and recent changes are for the owner. #}
         {% if h.cards_visible %}{% set _x = tabs.append(('history', _('History'), url_for('decks.version_history', deck_id=h.id), 0)) %}{% endif %}
-        {% if h.owner and h.id %}{% set _x = tabs.append(('settings', _('Settings'), url_for('decks.deck_edit', deck_id=h.id), 0)) %}{% endif %}
+        {% if h.owner and h.id %}{% set _x = tabs.append(('settings', _('Settings'), url_for('decks.deck_edit', deck_id=h.id), 0)) %}
+        {% elif h.owner and h.stats_id %}{% set _x = tabs.append(('stats_settings', _('Settings'), url_for('decks.stats_deck_settings', deck_id=h.stats_id), 0)) %}{% endif %}
         {% for key, label, href, count in tabs %}
         {% if key == 'analysis' %}
         {# Analysis is a popup, not a page. #}

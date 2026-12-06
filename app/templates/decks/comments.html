@@ -16,7 +16,7 @@
         {% for r in rows %}
         <li class="dd-comment{% if r.unread %} is-unread{% endif %}">
             <header class="dd-comment__head">
-                <a href="{{ url_for('decks.deck_show', deck_id=r.deck_id) }}#comment-{{ r.id }}"><strong>{{ r.deck }}</strong></a>
+                <a href="{{ url_for('decks.deck_overview', deck_id=r.deck_id) }}#comment-{{ r.id }}"><strong>{{ r.deck }}</strong></a>
                 &middot; {% if r.deleted_user %}{{ _('deleted user') }}{% else %}{{ r.author }}{% endif %}
                 {% if r.is_reply %}&middot; {{ _('reply') }}{% endif %}
                 <span class="dd-muted">{{ r.created_at|datetime_de }}</span>

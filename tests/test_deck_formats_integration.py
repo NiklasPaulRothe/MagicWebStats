@@ -1,4 +1,4 @@
-"""Spec S9: the commander lock, the new deck with another commander, the points list parser."""
+"""Spec S9 and decoupling plan 12.9: the commander follows the Commander board, the points list parser."""
 from datetime import date
 from unittest.mock import MagicMock
 
@@ -11,8 +11,7 @@ from app.models import (AuditLog, Card, CardColorIdentity, CardFace, ColorIdenti
                         DeckComponent, DeckComponentCategory, DeckEvent, Game, Participant, Player, User)
 from app.services import deck_card_service as svc
 from app.services.deck_board_service import move_lines
-from app.services.deck_commander_service import new_deck_with_commander
-from app.services.deck_edit_service import DeckCommanderLocked, DeckEditError
+from app.services.deck_edit_service import DeckEditError  # noqa: F401
 from scripts.format_lists import parse_points_page, plausible, run_formats_phase
 
 from tests.split_helpers import STATS_MODELS
@@ -86,127 +85,87 @@ def _client(app, user_id):
     return app.test_client(user=_db.session.get(User, user_id))
 
 
-# --- commander lock --------------------------------------------------------------------------------
+# --- the commander follows the Commander board (decoupling plan 12.9) ------------------------------
 
-def test_a_deck_without_games_may_change_its_commander_board(app, base):
-    svc.add_card(_deck(), _alice(), "Other Boss", board=_board(1, "commander"))   # no lock yet
-    _db.session.commit()
-    on_board = [l.name for l in _db.session.scalars(
-        sa.select(DeckComponent).where(DeckComponent.board_id == _board(1, "commander").id))]
-    assert "Other Boss" in on_board
+def _stats(deck_id=1):
+    from app.models import StatsDeck
+    return _db.session.get(StatsDeck, deck_id)
 
 
-def test_a_locked_deck_refuses_another_commander_on_the_board(app, base):
-    _add_game()
-    with pytest.raises(DeckCommanderLocked):
-        svc.add_card(_deck(), _alice(), "Other Boss", board=_board(1, "commander"))
-    _db.session.rollback()
-
-
-def test_a_locked_deck_refuses_moving_a_card_to_the_commander_board(app, base):
-    _add_game()
-    forest = _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == "Forest",
-                                                               DeckComponent.deck_id == 1))
-    with pytest.raises(DeckCommanderLocked):
-        move_lines(_deck(), _alice(), [forest.id], _board(1, "commander"))
-    _db.session.rollback()
-
-
-def test_a_locked_deck_still_allows_other_edits_and_the_right_commander(app, base):
-    _add_game()
-    svc.add_card(_deck(), _alice(), "Forest", quantity=2)
-    svc.add_card(_deck(), _alice(), "Leader", board=_board(1, "commander"))   # the same commander
-    _db.session.commit()
-    names = [l.name for l in _db.session.scalars(sa.select(DeckComponent).where(DeckComponent.deck_id == 1))]
-    assert "Other Boss" not in names
-
-
-def test_removing_the_commander_from_a_locked_deck_is_not_a_change_of_commander(app, base):
-    _add_game()
+def test_the_commander_follows_the_board(app, base):
     line = _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == "Leader"))
     svc.remove_lines(_deck(), _alice(), [line.id])
+    assert _deck().commander == "Leader"                              # an empty board changes nothing
+    svc.add_card(_deck(), _alice(), "Other Boss", board=_board(1, "commander"))
     _db.session.commit()
+    assert (_deck().commander, _deck().partner) == ("Other Boss", None)
 
 
-def test_the_lock_follows_the_route_with_a_message(app, base):
-    _add_game()
-    board_id = _board(1, "commander").id
-    r = _client(app, 1).post("/decks/1/cards", data={"name": "Other Boss", "board_id": board_id},
-                             follow_redirects=True)
-    assert r.status_code == 200
-    assert b"cannot be changed" in r.data
-    names = [l.name for l in _db.session.scalars(sa.select(DeckComponent).where(DeckComponent.deck_id == 1))]
-    assert "Other Boss" not in names
+def test_a_second_card_on_the_board_is_the_partner(app, base):
+    svc.add_card(_deck(), _alice(), "Other Boss", board=_board(1, "commander"))
+    _db.session.commit()
+    assert (_deck().commander, _deck().partner) == ("Leader", "Other Boss")
 
 
-def test_other_formats_are_not_locked(app, base):
-    _add_game()
+def test_moving_a_card_to_the_board_makes_it_a_partner(app, base):
+    forest = _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == "Forest",
+                                                               DeckComponent.deck_id == 1))
+    move_lines(_deck(), _alice(), [forest.id], _board(1, "commander"))
+    _db.session.commit()
+    assert _deck().partner == "Forest"
+
+
+def test_other_formats_do_not_follow_the_board(app, base):
     deck = _deck()
     deck.format = "Pauper"
     _db.session.commit()
     svc.add_card(deck, _alice(), "Other Boss", board=_board(1, "commander"))
     _db.session.commit()
+    assert _deck().commander == "Leader"
 
 
-# --- a new deck with another commander -------------------------------------------------------------------
-
-def test_new_deck_with_another_commander(app, base):
+def test_a_new_commander_with_games_spawns_a_new_statistics_deck(app, base):
     _add_game()
-    copy = new_deck_with_commander(_deck(), _alice(), commander="Other Boss", partner=None, color_identity="R")
+    old_id = _stats().id
+    line = _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == "Leader"))
+    svc.remove_lines(_deck(), _alice(), [line.id])
+    svc.add_card(_deck(), _alice(), "Other Boss", board=_board(1, "commander"))
     _db.session.commit()
-    assert copy.id != 1 and copy.name == "Elves (Other Boss)"
-    assert copy.commander == "Other Boss" and copy.color_identity == "R" and copy.status == "building"
-    on_board = [l.name for l in _db.session.scalars(
-        sa.select(DeckComponent).where(DeckComponent.board_id == _board(copy.id, "commander").id))]
-    assert on_board == ["Other Boss"]
-    assert "Forest" in [l.name for l in _db.session.scalars(
-        sa.select(DeckComponent).where(DeckComponent.deck_id == copy.id))]
+    from app.models import StatsDeck
+    from app.services.deck_link_service import stats_deck_of
+    old = _db.session.get(StatsDeck, old_id)
+    new = stats_deck_of(_deck())
+    assert old.decklist_id is None and old.commander == "Leader" and old.name == "Elves (Leader)"
+    assert new.id != old_id and new.name == "Elves" and new.commander == "Other Boss"
     assert _db.session.scalar(sa.select(sa.func.count()).select_from(Participant)
-                              .where(Participant.deck_id == copy.id)) == 0
-    # The old deck is untouched
-    old = _deck()
-    assert old.commander == "Leader" and old.name == "Elves"
-    assert [l.name for l in _db.session.scalars(
-        sa.select(DeckComponent).where(DeckComponent.board_id == _board(1, "commander").id))] == ["Leader"]
+                              .where(Participant.deck_id == old_id)) == 1           # the games stay
+    assert _db.session.scalar(sa.select(sa.func.count()).select_from(Participant)
+                              .where(Participant.deck_id == new.id)) == 0
 
 
-def test_new_deck_name_is_made_free_and_unknown_commander_is_refused(app, base):
-    first = new_deck_with_commander(_deck(), _alice(), commander="Other Boss", partner=None, color_identity="R")
+def test_a_new_commander_without_games_changes_the_statistics_deck(app, base):
+    from tests.split_helpers import link_stats_decks
+    link_stats_decks(1)
+    line = _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == "Leader"))
+    svc.remove_lines(_deck(), _alice(), [line.id])
+    svc.add_card(_deck(), _alice(), "Other Boss", board=_board(1, "commander"))
     _db.session.commit()
-    second = new_deck_with_commander(_deck(), _alice(), commander="Other Boss", partner=None, color_identity="R")
-    assert second.name != first.name
-    with pytest.raises(DeckEditError):
-        new_deck_with_commander(_deck(), _alice(), commander="No Such Card", partner=None, color_identity="R")
-    _db.session.rollback()
+    assert _stats().decklist_id == 1 and _stats().commander == "Other Boss" and _stats().name == "Elves"
 
 
-def test_only_the_owner_can_make_a_new_commander_deck(app, base):
-    with pytest.raises(DeckEditError):
-        new_deck_with_commander(_deck(), _db.session.get(User, 2), commander="Other Boss", partner=None,
-                                color_identity="R")
-    _db.session.rollback()
-
-
-def test_new_commander_page_warns_and_needs_the_confirmation(app, base):
+def test_the_route_tells_the_user_about_the_new_statistics_deck(app, base):
     _add_game()
-    client = _client(app, 1)
-    page = client.get("/decks/1/new-commander")
-    assert page.status_code == 200 and b"new-commander-warning" in page.data
-    before = _db.session.scalar(sa.select(sa.func.count()).select_from(Deck))
-    client.post("/decks/1/new-commander", data={"commander": "Other Boss", "color_identity": "R"})
-    assert _db.session.scalar(sa.select(sa.func.count()).select_from(Deck)) == before
-    r = client.post("/decks/1/new-commander", data={"commander": "Other Boss", "color_identity": "R",
-                                                    "confirm": "y"})
-    assert r.status_code == 302
-    assert _db.session.scalar(sa.select(sa.func.count()).select_from(Deck)) == before + 1
+    line = _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == "Leader"))
+    svc.remove_lines(_deck(), _alice(), [line.id])
+    _db.session.commit()
+    board_id = _board(1, "commander").id
+    r = _client(app, 1).post("/decks/1/cards", data={"name": "Other Boss", "board_id": board_id},
+                             follow_redirects=True)
+    assert r.status_code == 200 and b"new statistics deck" in r.data
 
 
-def test_new_commander_page_needs_login(app, base):
-    assert app.test_client().get("/decks/1/new-commander").status_code == 302
-
-
-def test_new_commander_page_is_for_the_owner_only(app, base):
-    assert _client(app, 2).get("/decks/1/new-commander").status_code == 403
+def test_the_new_commander_page_is_gone(app, base):
+    assert _client(app, 1).get("/decks/1/new-commander").status_code == 404
 
 
 def test_overview_and_card_edit_page_show_the_rules_summary(app, base):

@@ -80,6 +80,8 @@
         </ul>
         <p class="dv-muted">{{ _('Items with a name you already have are kept as they are.') }}</p>
 
+        <p><label id="restore-stats-decks"><input type="checkbox" name="stats_decks" value="y" checked> {{ _('Also create a statistics deck for every new deck, so games can be recorded with it') }}</label></p>
+
         {% if result.mode == 'replace' %}
         <p><label>{{ _('Type %(word)s to confirm', word=replace_word) }} <input type="text" name="confirm" required autocomplete="off" id="restore-confirm"></label></p>
         {% endif %}

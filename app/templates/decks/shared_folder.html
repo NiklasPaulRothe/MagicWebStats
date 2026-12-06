@@ -36,7 +36,7 @@
         <tbody>
         {% for d in decks %}
         <tr>
-            <td><a href="{{ url_for('decks.deck_show', deck_id=d.id) }}">{{ d.name }}</a></td>
+            <td><a href="{{ url_for('decks.deck_overview', deck_id=d.id) }}">{{ d.name }}</a></td>
             <td>{{ d.commander }}</td>
             <td>{{ d.color_identity }}</td>
             <td>{{ d.format }}</td>

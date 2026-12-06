@@ -9,7 +9,7 @@ from app import db as _db
 from app.models import (AuditLog, Card, CardColorIdentity, CardFace, Color, ColorComponent, ColorIdentity, Deck, DeckBoard, DeckComponent,
                         DeckComponentCategory, DeckEvent, DeckTag, DeckVersionCard, DeckVersionHistory,
                         Game, Participant, Player, User)
-from app.services.deck_edit_service import (DeckEditError, DeckHasGames, can_edit, can_view_cards,
+from app.services.deck_edit_service import (DeckEditError, can_edit, can_view_cards,
                                             clone_deck, create_deck, delete_deck, detach_deck,
                                             update_details)
 from app.services.stats_service import get_card_usage_counts
@@ -153,21 +153,40 @@ def test_archive_and_reactivate_keep_status_in_step(app, base):
 
 # --- delete (Requirement 3, Q4: very important) ----------------------------------
 
-def test_deck_with_games_is_never_deleted(app, base):
+def test_a_list_whose_statistics_deck_has_games_can_be_deleted(app, base):
+    """Decoupling plan 12.8: the list goes, its statistics deck and the games stay."""
+    from app.models import StatsDeck
     _add_game()
-    deck = _db.session.get(Deck, 1)
-    with pytest.raises(DeckHasGames):
-        delete_deck(deck, _u(1))
-    _db.session.rollback()
-    assert _db.session.get(Deck, 1) is not None
+    delete_deck(_db.session.get(Deck, 1), _u(1))
+    _db.session.commit()
+    assert _db.session.get(Deck, 1) is None
+    stats = _db.session.get(StatsDeck, 1)
+    assert stats is not None and stats.decklist_id is None and stats.active
     assert _db.session.scalar(sa.select(sa.func.count()).select_from(Participant)) == 2
 
 
-def test_deck_with_games_survives_the_route_too(app, base):
+def test_the_delete_route_can_archive_the_statistics_deck(app, base):
+    from app.models import StatsDeck
     _add_game()
-    r = _client(app, 1).post("/decks/1/delete", data={"confirm_name": "Elves"})
+    r = _client(app, 1).post("/decks/1/delete", data={"confirm_name": "Elves", "stats_action": "archive"})
     assert r.status_code == 302
-    assert _db.session.get(Deck, 1) is not None
+    assert _db.session.get(Deck, 1) is None
+    assert _db.session.get(StatsDeck, 1).active is False
+
+
+def test_a_statistics_deck_with_games_is_never_deleted_with_its_list(app, base):
+    from app.models import StatsDeck
+    _add_game()
+    delete_deck(_db.session.get(Deck, 1), _u(1), stats_action="delete")
+    _db.session.commit()
+    assert _db.session.get(StatsDeck, 1) is not None
+
+
+def test_an_unplayed_statistics_deck_can_be_deleted_with_its_list(app, base):
+    from app.models import StatsDeck
+    delete_deck(_db.session.get(Deck, 1), _u(1), stats_action="delete")
+    _db.session.commit()
+    assert _db.session.get(StatsDeck, 1) is None
 
 
 def test_deck_without_games_is_deleted(app, base):

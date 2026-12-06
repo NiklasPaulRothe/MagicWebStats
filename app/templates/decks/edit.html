@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {# The Settings tab of a deck (design pass): the look of the History tab and the collection entry page. Left the deck
    details (one form, one Save), right the version, the deck actions and the danger zone (each its own form).
-   Variables: deck, form (DeckEditForm), current_version, played_version, has_games. #}
+   Variables: deck, form (DeckEditForm), current_version, played_version, stats_deck (or None), stats_games. #}
 
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_settings.css') }}">{% endblock %}
 
@@ -89,9 +89,10 @@
             <section class="ds-card">
                 <h2 class="ds-h2">{{ _('Deck Actions') }}</h2>
                 <div class="ds-buttons">
-                    <form action="{{ url_for('decks.deck_clone', deck_id=deck.id) }}" method="post">
+                    <form action="{{ url_for('decks.deck_clone', deck_id=deck.id) }}" method="post" class="ds-stack">
                         {{ form.hidden_tag() }}
-                        <button type="submit" class="ds-btn">{{ _('Copy deck') }}</button>
+                        <label class="ds-check"><input type="checkbox" name="stats_deck" value="y" id="clone-stats-deck"> <span>{{ _('Also create a statistics deck for the copy') }}</span></label>
+                        <div><button type="submit" class="ds-btn">{{ _('Copy deck') }}</button></div>
                     </form>
                     {% if deck.decklist or deck.archidekt_id %}
                     <form action="{{ url_for('decks.deck_detach', deck_id=deck.id) }}" method="post"
@@ -101,15 +102,23 @@
                     </form>
                     {% endif %}
                 </div>
-                {% if deck.format in ['Commander', 'EDH Lingen'] %}
-                <div class="ds-sub-block">
-                    <h3 class="ds-h3">{{ _('Different commander') }}</h3>
-                    <p class="ds-text">
-                        {% if has_games %}{{ _('This deck has recorded games, so its commander cannot be changed. You can create a new deck with another commander.') }}
-                        {% else %}{{ _('A different commander normally means a new deck, so the statistics stay separate.') }}{% endif %}
-                    </p>
-                    <a class="ds-btn" href="{{ url_for('decks.deck_new_commander', deck_id=deck.id) }}">{{ _('Create a new deck with another commander') }}</a>
+            </section>
+
+            {# The statistics deck games are recorded with (decoupling plan 12.8, 12.9). #}
+            <section class="ds-card" id="ds-stats-deck">
+                <h2 class="ds-h2">{{ _('Statistics deck') }}</h2>
+                {% if stats_deck %}
+                <p class="ds-text">{{ _('Games are recorded with the statistics deck "%(name)s" (%(games)s games). Its name and picture follow this list. A new commander on the Commander board gives the list a new statistics deck; the old one keeps its games.', name=stats_deck.name, games=stats_games) }}</p>
+                <div class="ds-buttons">
+                    <a class="ds-btn" href="{{ url_for('decks.deck_show', deck_id=stats_deck.id) }}">{{ _('Statistics') }}</a>
+                    <a class="ds-btn" href="{{ url_for('decks.stats_deck_settings', deck_id=stats_deck.id) }}">{{ _('Settings of the statistics deck') }}</a>
                 </div>
+                {% else %}
+                <p class="ds-text">{{ _('This list has no statistics deck, so no games can be recorded with it.') }}</p>
+                <form action="{{ url_for('decks.deck_create_stats_deck', deck_id=deck.id) }}" method="post">
+                    {{ form.hidden_tag() }}
+                    <button type="submit" class="ds-btn ds-primary">{{ _('Create statistics deck') }}</button>
+                </form>
                 {% endif %}
             </section>
 
@@ -118,23 +127,28 @@
                 <form action="" method="post" class="ds-stack">
                     {{ form.hidden_tag() }}
                     <p class="ds-text">{{ _('Archiving removes the deck from your active list.') }}</p>
+                    {% if stats_deck %}<label class="ds-check">{{ form.archive_stats(id='archive_stats') }} <span>{{ form.archive_stats.label.text }}</span></label>{% endif %}
                     <div>{{ form.archive_button(class_='ds-btn ds-danger') }}</div>
                 </form>
                 <div class="ds-sub-block">
                     <h3 class="ds-h3">{{ _('Delete deck') }}</h3>
-                    {% if has_games %}
-                    <p class="ds-text">{{ _('This deck has recorded games and cannot be deleted. Archive it instead.') }}</p>
-                    {% else %}
                     <form action="{{ url_for('decks.deck_delete', deck_id=deck.id) }}" method="post" class="ds-stack">
                         {{ form.hidden_tag() }}
-                        <p class="ds-text">{{ _('This removes the deck and its cards for good. Type the deck name to confirm.') }}</p>
+                        <p class="ds-text">{{ _('This removes the list and its cards for good. Type the deck name to confirm.') }}</p>
+                        {% if stats_deck %}
+                        <fieldset class="ds-stack" id="ds-delete-stats">
+                            <legend class="ds-label">{{ _('Its statistics deck "%(name)s"', name=stats_deck.name) }}</legend>
+                            <label class="ds-check"><input type="radio" name="stats_action" value="keep" checked> <span>{{ _('stays as it is, with its games') }}</span></label>
+                            <label class="ds-check"><input type="radio" name="stats_action" value="archive"> <span>{{ _('is archived; its games stay') }}</span></label>
+                            {% if not stats_games %}<label class="ds-check"><input type="radio" name="stats_action" value="delete"> <span>{{ _('is deleted too (it has no games)') }}</span></label>{% endif %}
+                        </fieldset>
+                        {% endif %}
                         <div class="ds-row-inline">
                             <input type="text" name="confirm_name" class="ds-input" autocomplete="off" required
                                    placeholder="{{ deck.name }}" aria-label="{{ _('Deck name') }}">
                             <button type="submit" class="ds-btn ds-danger">{{ _('Delete deck') }}</button>
                         </div>
                     </form>
-                    {% endif %}
                 </div>
             </section>
         </aside>

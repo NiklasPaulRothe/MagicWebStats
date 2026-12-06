@@ -53,7 +53,7 @@ def hub(deck_id: int, user, stats: bool = False) -> dict | None:
                 'color_identity': stats_deck.color_identity, 'format': None, 'visibility': 'site',
                 'private': False, 'archived': not stats_deck.active, 'art': art_crop(stats_deck.image_uri),
                 'owner': can_edit(stats_deck, user), 'cards_visible': False, 'version': current_label(stats_deck),
-                'linked': bool(stats_deck.decklist or stats_deck.archidekt_id), 'comments': 0, 'folder': None}
+                'linked': bool(stats_deck.archidekt_id), 'comments': 0, 'folder': None}
     comments = db.session.scalar(
         sa.select(sa.func.count()).select_from(DeckComment)
         .where(DeckComment.deck_id == deck.id, DeckComment.deleted_at.is_(None))) or 0

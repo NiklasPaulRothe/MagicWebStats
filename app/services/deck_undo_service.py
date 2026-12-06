@@ -415,6 +415,9 @@ def describe_event(event: DeckEvent) -> str:
         return _('Deck details changed: %(fields)s', fields=', '.join(f for f in d if f in DECK_FIELDS))
     if k == 'cover_image':
         return _('Cover image changed')
+    if k == 'commander':
+        new = (d.get('commander') or [None, None])[1]
+        return _('Commander changed to %(name)s', name=new) if new else _('Partner changed')
     if k == 'snapshot_restore':
         return _('Snapshot %(name)s restored', name=d.get('snapshot') or '')
     if k == UNDO:
