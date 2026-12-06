@@ -580,7 +580,7 @@ body.modal-open {
    The detailed status stays in the class, the tooltip, the grouping and the filters. The triangle is also the
    click area (clip-path clips clicks too), so a click next to it still opens the card. */
 .cc-marker {
-    --cc-size: 20px;
+    --cc-size: 26px;
     position: absolute;
     top: 0;
     left: 0;
@@ -588,20 +588,21 @@ body.modal-open {
     height: var(--cc-size);
     display: block;
     clip-path: polygon(0 0, 100% 0, 0 100%);
-    border-top-left-radius: 4.75% 3.5%;
+    border-top-left-radius: 3px;
+    overflow: hidden;           /* the rounded corner also clips the colour inside */
     z-index: 2;
     transition: width .12s ease, height .12s ease;
 }
-/* The card's corner radius (4.75% / 3.5% of the card) in pixels of this small box. */
-.stack-card > .cc-marker,
-.dv-board-strip-card > .cc-marker { border-top-left-radius: 8px; }
+/* The card's own corner radius (4.75% / 3.5% of the card) in pixels, so the colour follows the card's edge. */
+.stack-card > .cc-marker { border-top-left-radius: 8px; }
+.dv-board-strip-card > .cc-marker { border-top-left-radius: 6px; }   /* strip cards are 70% wide */
 
 .cc-marker .cc-dot {
     position: absolute;
     inset: 0;
     background: #9aa0a6;
     color: #0d1117;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 800;
     line-height: 1;
 }
@@ -612,7 +613,7 @@ body.modal-open {
 
 .cc-marker.cc-editable:hover,
 .cc-marker.cc-editable:focus-visible {
-    --cc-size: 26px;
+    --cc-size: 30px;
     outline: none;
 }
 .cc-marker.cc-editable:focus-visible .cc-dot { filter: brightness(1.25); }
@@ -628,8 +629,8 @@ body.modal-open {
 .cc-in_deck_faulty .cc-dot::after {
     content: "!";
     position: absolute;
-    top: 2px;
-    left: 4px;
+    top: 4px;                   /* inside the rounded corner */
+    left: 6px;
 }
 
 /* ── Collection marker editor popover (owner only) ───────────────────────── */
@@ -1340,7 +1341,7 @@ textarea.edit-deck-input {
     .dv-chip input { width: 22px; height: 22px; }
     /* Touch: a larger corner to tap, still clear of the name box. */
     .stack-card > .cc-marker.cc-editable,
-    .dv-board-strip-card > .cc-marker.cc-editable { --cc-size: 28px; }
+    .dv-board-strip-card > .cc-marker.cc-editable { --cc-size: 32px; }
     .dv-list-item .dv-name-btn { width: 100%; }
     /* In table and list the dot is in the flow; make it the hit area's anchor. */
     .dv-table .cc-marker,
@@ -1356,7 +1357,7 @@ textarea.edit-deck-input {
 /* Top left, just right of the collection corner. */
 .stack-card > .dv-warn,
 .dv-board-strip-card > .dv-warn {
-    position: absolute; top: 4px; left: 22px; margin: 0; padding: 0 4px;
+    position: absolute; top: 4px; left: 28px; margin: 0; padding: 0 4px;
     background: rgba(20, 20, 20, 0.85); border-radius: 4px; font-size: 14px; line-height: 1.3;
 }
 
