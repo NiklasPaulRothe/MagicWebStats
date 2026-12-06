@@ -426,7 +426,7 @@
 {# Card popup. Hidden until a card is clicked; populated client-side from the
    /decks/card/<id> endpoint. #}
 <div class="card-modal" id="card-modal" hidden
-     data-deck-id="{{ deck_id }}"
+     data-deck-id="{{ deck_id }}" data-can-edit="{{ '1' if is_owner and not deck_linked else '0' }}"
      role="dialog" aria-modal="true" aria-labelledby="card-modal-title">
     <div class="card-modal-backdrop" data-close="1"></div>
     <div class="card-modal-dialog" role="document">
@@ -437,6 +437,28 @@
                 <img class="card-modal-image" id="card-modal-image" src="" alt="">
                 <button type="button" class="card-modal-printing-btn"
                         id="card-modal-printing-btn" hidden>{{ _('Change printing') }}</button>
+                {# The categories of this card in the deck (card_modal.js). The first one is the main category. #}
+                <section class="card-modal-cats" id="card-modal-cats" hidden>
+                    <h3>{{ _('Categories') }}</h3>
+                    <ol class="card-modal-cats-list" id="card-modal-cats-list"></ol>
+                    <p class="card-modal-cats-empty" id="card-modal-cats-empty" hidden>{{ _('No categories') }}</p>
+                    <form class="card-modal-cats-add" id="card-modal-cats-add" hidden>
+                        <input type="text" name="category" maxlength="60" autocomplete="off" list="card-modal-cats-known"
+                               placeholder="{{ _('New category') }}" aria-label="{{ _('New category') }}">
+                        <datalist id="card-modal-cats-known"></datalist>
+                        <button type="submit">{{ _('Add') }}</button>
+                    </form>
+                    <p class="card-modal-cats-msg" id="card-modal-cats-msg" role="status" hidden></p>
+                    <template id="card-modal-cat-tpl">
+                        <li class="card-modal-cat">
+                            <input type="text" class="card-modal-cat-name" maxlength="60" autocomplete="off"
+                                   aria-label="{{ _('Category name') }}" title="{{ _('Change the name and press Enter') }}">
+                            <span class="card-modal-cat-main" hidden>{{ _('Main') }}</span>
+                            <button type="button" class="card-modal-cat-remove" title="{{ _('Remove this category from the card') }}"
+                                    aria-label="{{ _('Remove this category from the card') }}">&times;</button>
+                        </li>
+                    </template>
+                </section>
             </div>
             <div class="card-modal-info">
                 <h2 class="card-modal-title" id="card-modal-title"></h2>

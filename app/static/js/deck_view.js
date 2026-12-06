@@ -1423,12 +1423,19 @@
     /* ── public API for card_modal.js and collection_marker.js ───────────── */
     window.deckView = {
         // The deck line behind a card button (by data-component-id), or null.
-        entry: function (componentId) {
-            var id = String(componentId);
-            for (var i = 0; i < entries.length; i++) {
-                if (String(entries[i].component_id) === id) { return entries[i]; }
-            }
-            return null;
+        // Also lines of the sideboard, maybeboard and custom boards (their lists above the stacks).
+        entry: function (componentId) { return lineEntry(componentId); },
+        // Every category used in the deck (for the card popup's suggestions), sorted.
+        categories: function () {
+            var seen = {}, out = [];
+            var all = entries.slice();
+            strips.forEach(function (s) { all = all.concat(s.entries); });
+            all.forEach(function (e) {
+                (e.categories || []).forEach(function (c) {
+                    if (!seen[c.toLowerCase()]) { seen[c.toLowerCase()] = true; out.push(c); }
+                });
+            });
+            return out.sort(function (a, b) { return a.localeCompare(b, undefined, { sensitivity: 'base' }); });
         },
         formatPrice: eur,
         reload: reload

@@ -360,9 +360,29 @@ def set_categories(deck, user, line_ids, categories) -> int:
     for line in lines:
         _write_categories(line, categories)
     db.session.flush()
-    record_event(deck.id, 'category_set', {'categories': categories, 'count': len(lines),
-                                           'before': _event_lines(before)})
+    data = {'categories': categories, 'count': len(lines), 'before': _event_lines(before)}
+    if len(lines) == 1:
+        data['name'] = lines[0].name           # one card (the card popup): the history names it
+    record_event(deck.id, 'category_set', data)
     return len(lines)
+
+
+def set_line_categories(deck, user, line_id, categories) -> bool:
+    """Replace the categories of one line from the card popup (first = main). Returns False when nothing changed.
+
+    Removing the main category makes the next one the main; the others keep their order. Undoable.
+    """
+    from app.i18n import _
+    check_cards_editable(deck, user)
+    lines = _get_lines(deck, [line_id])
+    if not lines:
+        raise DeckEditError(_('Card not found in this deck.'))
+    cleaned = clean_categories(categories)
+    current = [c.category for c in sorted(lines[0].categories, key=lambda c: c.position)]
+    if cleaned == current:
+        return False
+    set_categories(deck, user, [line_id], cleaned)
+    return True
 
 
 def rename_category(deck, user, old, new) -> int:

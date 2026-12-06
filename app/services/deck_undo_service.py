@@ -385,6 +385,9 @@ def describe_event(event: DeckEvent) -> str:
     if k == 'printing_change':
         return _('Printing of %(name)s changed', name=name)
     if k == 'category_set':
+        if d.get('name') and d.get('count') == 1:          # one card, from the card popup
+            return _('Categories of %(name)s: %(categories)s', name=d['name'],
+                     categories=', '.join(d.get('categories') or []) or _('none'))
         return _('Category set on %(count)s cards', count=d.get('count', 0))
     if k == 'category_rename':
         return _('Category %(old)s renamed to %(new)s', old=d.get('old'), new=d.get('new'))

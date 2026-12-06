@@ -289,6 +289,8 @@
         renderTags(data.oracle_tags);
         renderRulings(data.rulings);
         renderPrice();
+        catsSay('');
+        renderCategories();
 
         // The printing button only makes sense when we know the deck and the
         // card is actually in it (opened from a stack card).
@@ -325,16 +327,131 @@
         priceEl.hidden = false;
     }
 
-    // After a printing or status change the deck lines are re-fetched; show the
-    // new price if the popup is still open.
+    /* Categories of the deck line (design pass): the main one first. The owner of a deck that is not linked
+       removes one (the next becomes the main), renames one in place, or adds one at the end. All text of this
+       section is in the page (overview.html); the script only fills in names. */
+    var catsSection = document.getElementById('card-modal-cats');
+    var catsList = document.getElementById('card-modal-cats-list');
+    var catsEmpty = document.getElementById('card-modal-cats-empty');
+    var catsAdd = document.getElementById('card-modal-cats-add');
+    var catsKnown = document.getElementById('card-modal-cats-known');
+    var catsMsg = document.getElementById('card-modal-cats-msg');
+    var catTpl = document.getElementById('card-modal-cat-tpl');
+    var catsEditable = modal.getAttribute('data-can-edit') === '1';
+    var catsBusy = false;
+
+    function currentEntry() {
+        var view = window.deckView;
+        var componentId = currentTriggerBtn ? currentTriggerBtn.getAttribute('data-component-id') : null;
+        return (view && componentId) ? view.entry(componentId) : null;
+    }
+
+    function catsSay(text) {
+        if (!catsMsg) { return; }
+        catsMsg.textContent = text || '';
+        catsMsg.hidden = !text;
+    }
+
+    function renderCategories() {
+        if (!catsSection || !catsList || !catTpl) { return; }
+        var entry = currentEntry();
+        if (!entry) { catsSection.hidden = true; return; }
+        catsSection.hidden = false;
+        var cats = (entry.categories || []).slice();
+        clearText(catsList);
+        cats.forEach(function (name, index) {
+            var li = catTpl.content.firstElementChild.cloneNode(true);
+            var input = li.querySelector('.card-modal-cat-name');
+            var main = li.querySelector('.card-modal-cat-main');
+            var remove = li.querySelector('.card-modal-cat-remove');
+            input.value = name;
+            input.setAttribute('data-old', name);
+            main.hidden = index !== 0;
+            if (!catsEditable) {
+                input.readOnly = true;
+                remove.hidden = true;
+            } else {
+                remove.addEventListener('click', function () {
+                    saveCategories(cats.filter(function (_c, i) { return i !== index; }));
+                });
+                input.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+                    if (e.key === 'Escape') { input.value = name; input.blur(); e.stopPropagation(); }
+                });
+                input.addEventListener('change', function () {
+                    var value = input.value.trim();
+                    if (!value) { input.value = name; return; }        // an empty name changes nothing
+                    if (value === name) { return; }
+                    var next = cats.slice();
+                    next[index] = value;
+                    saveCategories(next);
+                });
+            }
+            catsList.appendChild(li);
+        });
+        if (catsEmpty) { catsEmpty.hidden = cats.length > 0; }
+        if (catsAdd) { catsAdd.hidden = !catsEditable; }
+        if (catsKnown && window.deckView && window.deckView.categories) {
+            clearText(catsKnown);
+            window.deckView.categories().forEach(function (c) {
+                if (cats.indexOf(c) !== -1) { return; }
+                var opt = document.createElement('option');
+                opt.value = c;
+                catsKnown.appendChild(opt);
+            });
+        }
+    }
+
+    function saveCategories(next) {
+        var entry = currentEntry();
+        if (!entry || catsBusy || !deckId) { return; }
+        catsBusy = true;
+        catsSay('');
+        fetch(deckBase() + encodeURIComponent(deckId) + '/cards/' + encodeURIComponent(entry.component_id) + '/categories', {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+            body: JSON.stringify({ categories: next })
+        })
+            .then(function (resp) {
+                return resp.json().catch(function () { return null; }).then(function (data) {
+                    if (!resp.ok || !data || !data.ok) {
+                        throw new Error((data && data.message) || t('Could not save the change.'));
+                    }
+                    return window.deckView ? window.deckView.reload() : null;
+                });
+            })
+            .catch(function (err) {
+                catsSay(String(err.message || err));
+                renderCategories();                    // back to what the deck has
+            })
+            .then(function () { catsBusy = false; });
+    }
+
+    if (catsAdd) {
+        catsAdd.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var field = catsAdd.querySelector('input[name="category"]');
+            var value = field ? field.value.trim() : '';
+            var entry = currentEntry();
+            if (!value || !entry) { return; }
+            var cats = (entry.categories || []).slice();
+            var exists = cats.some(function (c) { return c.toLocaleLowerCase() === value.toLocaleLowerCase(); });
+            field.value = '';
+            if (!exists) { saveCategories(cats.concat([value])); }
+        });
+    }
+
+    // After a printing, status or category change the deck lines are re-fetched; show the
+    // new price and categories if the popup is still open.
     document.addEventListener('deckview:rendered', function () {
-        if (!modal.hidden) { renderPrice(); }
+        if (!modal.hidden) { renderPrice(); renderCategories(); }
     });
 
     function loadCard(cardId, triggerBtn) {
         currentTriggerBtn = triggerBtn || null;
         showLoading();
         if (priceEl) { priceEl.hidden = true; }
+        if (catsSection) { catsSection.hidden = true; }
         printingBtn.hidden = true;
         exitPickerMode();
         openModal();

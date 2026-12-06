@@ -1381,3 +1381,52 @@ textarea.edit-deck-input {
 .stack-card.is-secondary .stack-card-qty { z-index: 2; }
 .stack-card.is-secondary:hover .stack-card-btn::after,
 .stack-card.is-secondary:focus-within .stack-card-btn::after { opacity: 0; }
+
+/* ---------------------------------------------------------------------------
+   Categories of the card line in the popup (design pass): below "Change printing".
+   --------------------------------------------------------------------------- */
+.card-modal-cats { margin-top: 12px; }
+.card-modal-cats[hidden] { display: none; }
+.card-modal-cats h3 {
+    margin: 0 0 6px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em;
+    color: rgba(244, 196, 48, 0.9);
+}
+.card-modal-cats-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.card-modal-cat { display: flex; align-items: center; gap: 6px; }
+.card-modal-cat-name {
+    flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 8px; font-size: 0.85rem;
+    background: rgba(255, 255, 255, 0.06); color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px;
+}
+.card-modal-cat-name:focus { outline: none; border-color: rgba(244, 196, 48, 0.8); }
+.card-modal-cat-name[readonly] { background: transparent; border-color: transparent; padding-left: 0; }
+.card-modal-cat-main {
+    flex: 0 0 auto; padding: 1px 6px; font-size: 0.7rem; border-radius: 999px;
+    background: rgba(244, 196, 48, 0.18); color: rgba(244, 196, 48, 0.95);
+}
+.card-modal-cat-main[hidden] { display: none; }
+.card-modal-cat-remove {
+    flex: 0 0 auto; width: 26px; height: 26px; padding: 0; line-height: 1; font-size: 1rem; cursor: pointer;
+    background: transparent; color: inherit; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px;
+}
+.card-modal-cat-remove:hover, .card-modal-cat-remove:focus-visible {
+    background: rgba(220, 53, 69, 0.2); border-color: rgba(255, 110, 110, 0.6); outline: none;
+}
+.card-modal-cat-remove[hidden] { display: none; }
+.card-modal-cats-empty { margin: 0; font-size: 0.85rem; opacity: 0.7; }
+.card-modal-cats-empty[hidden] { display: none; }
+.card-modal-cats-add { display: flex; gap: 6px; margin-top: 8px; }
+.card-modal-cats-add[hidden] { display: none; }
+.card-modal-cats-add input {
+    flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 8px; font-size: 0.85rem;
+    background: rgba(255, 255, 255, 0.06); color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px;
+}
+.card-modal-cats-add button {
+    flex: 0 0 auto; height: 28px; padding: 0 10px; cursor: pointer; font-size: 0.85rem;
+    background: rgba(244, 196, 48, 0.12); color: inherit;
+    border: 1px solid rgba(244, 196, 48, 0.5); border-radius: 6px;
+}
+.card-modal-cats-add button:hover { background: rgba(244, 196, 48, 0.22); }
+.card-modal-cats-msg { margin: 6px 0 0; font-size: 0.8rem; color: #ff8a8a; }
+.card-modal-cats-msg[hidden] { display: none; }

@@ -1328,6 +1328,22 @@ def deck_card_drop(deck_id):
     return _drop_action(deck_id, action, 'deck_card_drop')
 
 
+@bp.route('/<int:deck_id>/cards/<int:line_id>/categories', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_card_categories(deck_id, line_id):
+    """The categories of one card line from the card popup: ``{categories: [str, ...]}`` (first = main).
+    Owner of a deck that is not linked; one undoable change."""
+    from app.services.deck_card_service import set_line_categories
+
+    def action(deck, payload):
+        categories = payload.get('categories')
+        if not (isinstance(categories, list) and all(isinstance(c, str) for c in categories)):
+            raise DeckEditError(_('Invalid request.'))
+        return {'changed': set_line_categories(deck, current_user, line_id, categories)}
+
+    return _drop_action(deck_id, action, 'deck_card_categories')
+
+
 @bp.route('/<int:deck_id>/cards/drop-new', methods=['POST'], strict_slashes=False)
 @login_required
 def deck_card_drop_new(deck_id):
