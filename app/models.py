@@ -192,6 +192,12 @@ class Deck(db.Model):
     components: so.Mapped[list['DeckComponent']] = so.relationship(back_populates='deck_rel')
     folder: so.Mapped[Optional['DeckFolder']] = so.relationship(back_populates='decks')
 
+
+# The statistics deck (decoupling plan, docs/deckbuilder-stats-decoupling.md 12). For now it is the same class as
+# Deck: the statistics code already uses this name, so the later split (decks = statistics decks, decklists = the
+# deckbuilder's Deck) only has to change the models, not every statistics query.
+StatsDeck = Deck
+
 class Game(db.Model):
     __tablename__ = 'games'
     __table_args__ = (

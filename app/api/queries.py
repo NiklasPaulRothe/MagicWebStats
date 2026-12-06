@@ -16,7 +16,7 @@ from app.models import (
     Player,
     Game,
     Participant,
-    Deck,
+    StatsDeck,
     DeckTag,
     Color,
     ColorComponent,
@@ -201,18 +201,18 @@ def _player_win_turn_subqueries(player_id: int):
         .select_from(Game)
         .join(Participant, Participant.game_id == Game.id)
         .where(Game.winner_id == Participant.player_id)
-        .where(Participant.deck_id == Deck.id)
+        .where(Participant.deck_id == StatsDeck.id)
         .where(Participant.player_id == player_id)
     )
     avg_win_turns = (
         base.add_columns(func.round(func.avg(Game.turns), 2))
-        .correlate(Deck)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
     win_turns_count = (
         base.add_columns(func.count())
         .where(Game.turns.isnot(None))
-        .correlate(Deck)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
     return avg_win_turns, win_turns_count
@@ -235,9 +235,9 @@ def get_user_decks_archive(session: Session, player_id: int) -> list[UserDeckArc
     game_count = (
         select(func.count())
         .select_from(Participant)
-        .where(Participant.deck_id == Deck.id)
+        .where(Participant.deck_id == StatsDeck.id)
         .where(Participant.player_id == player_id)
-        .correlate(Deck)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
 
@@ -247,9 +247,9 @@ def get_user_decks_archive(session: Session, player_id: int) -> list[UserDeckArc
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
         .where(Game.winner_id == Participant.player_id)
-        .where(Participant.deck_id == Deck.id)
+        .where(Participant.deck_id == StatsDeck.id)
         .where(Participant.player_id == player_id)
-        .correlate(Deck)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
 
@@ -266,9 +266,9 @@ def get_user_decks_archive(session: Session, player_id: int) -> list[UserDeckArc
         select(func.max(Game.date))
         .select_from(Game)
         .join(Participant, Participant.game_id == Game.id)
-        .where(Participant.deck_id == Deck.id)
+        .where(Participant.deck_id == StatsDeck.id)
         .where(Participant.player_id == player_id)
-        .correlate(Deck)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
     avg_win_turns, win_turns_count = _player_win_turn_subqueries(player_id)
@@ -276,23 +276,23 @@ def get_user_decks_archive(session: Session, player_id: int) -> list[UserDeckArc
     # Main query: inactive decks for the specified player
     stmt = (
         select(
-            Deck.id,
-            Deck.name,
-            Deck.commander,
-            Deck.color_identity,
+            StatsDeck.id,
+            StatsDeck.name,
+            StatsDeck.commander,
+            StatsDeck.color_identity,
             game_count.label("games"),
             last_played.label("last_played"),
             win_count.label("wins"),
             winrate.label("winrate_pct"),
             avg_win_turns.label("avg_win_turns"),
             win_turns_count.label("win_turns_count"),
-            Deck.decklist,
-            Deck.image_uri,
-            Deck.elo_rating.label("elo"),
+            StatsDeck.decklist,
+            StatsDeck.image_uri,
+            StatsDeck.elo_rating.label("elo"),
         )
-        .where(Deck.player_id == player_id)
-        .where(Deck.active == False)  # noqa: E712
-        .order_by(Deck.name)
+        .where(StatsDeck.player_id == player_id)
+        .where(StatsDeck.active == False)  # noqa: E712
+        .order_by(StatsDeck.name)
     )
 
     rows = session.execute(stmt).all()
@@ -496,7 +496,7 @@ def get_color_data(session: Session) -> list[ColorDataResult]:
         select(func.count())
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
-        .join(Deck, Deck.id == Participant.deck_id)
+        .join(StatsDeck, StatsDeck.id == Participant.deck_id)
         .where(Participant.color_identity == ColorIdentity.name)
         .where(Game.cedh.is_not(True))      # casual games by the game's flag (decks.cedh is gone)
         .correlate(ColorIdentity)
@@ -508,7 +508,7 @@ def get_color_data(session: Session) -> list[ColorDataResult]:
         select(func.count())
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
-        .join(Deck, Deck.id == Participant.deck_id)
+        .join(StatsDeck, StatsDeck.id == Participant.deck_id)
         .where(Game.winner_id == Participant.player_id)
         .where(Participant.color_identity == ColorIdentity.name)
         .where(Game.cedh.is_not(True))
@@ -575,8 +575,8 @@ def get_deck_data(session: Session) -> list[DeckDataResult]:
     game_count = (
         select(func.count())
         .select_from(Participant)
-        .where(Participant.deck_id == Deck.id)
-        .correlate(Deck)
+        .where(Participant.deck_id == StatsDeck.id)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
 
@@ -586,8 +586,8 @@ def get_deck_data(session: Session) -> list[DeckDataResult]:
         .select_from(Game)
         .join(Participant, Participant.game_id == Game.id)
         .where(Game.winner_id == Participant.player_id)
-        .where(Participant.deck_id == Deck.id)
-        .correlate(Deck)
+        .where(Participant.deck_id == StatsDeck.id)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
 
@@ -605,8 +605,8 @@ def get_deck_data(session: Session) -> list[DeckDataResult]:
         .select_from(Game)
         .join(Participant, Participant.game_id == Game.id)
         .where(Game.winner_id == Participant.player_id)
-        .where(Participant.deck_id == Deck.id)
-        .correlate(Deck)
+        .where(Participant.deck_id == StatsDeck.id)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
 
@@ -616,33 +616,33 @@ def get_deck_data(session: Session) -> list[DeckDataResult]:
         .select_from(Game)
         .join(Participant, Participant.game_id == Game.id)
         .where(Game.winner_id == Participant.player_id)
-        .where(Participant.deck_id == Deck.id)
+        .where(Participant.deck_id == StatsDeck.id)
         .where(Game.turns.isnot(None))
-        .correlate(Deck)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
 
     # Commander formatted as "commander + partner" when partner exists
-    commander_label = Deck.commander + func.coalesce(" + " + Deck.partner, "")
+    commander_label = StatsDeck.commander + func.coalesce(" + " + StatsDeck.partner, "")
 
     # Main query: active decks joined with players
     stmt = (
         select(
-            Deck.id.label("deck_id"),
-            Deck.name.label("deck_name"),
+            StatsDeck.id.label("deck_id"),
+            StatsDeck.name.label("deck_name"),
             Player.name.label("player_name"),
             commander_label.label("commander"),
-            Deck.color_identity,
+            StatsDeck.color_identity,
             game_count.label("games"),
             win_count.label("wins"),
             winrate.label("winrate_pct"),
             avg_win_turns.label("avg_win_turns"),
             win_turns_count.label("win_turns_count"),
-            Deck.decklist,
-            Deck.elo_rating.label("elo"),
+            StatsDeck.decklist,
+            StatsDeck.elo_rating.label("elo"),
         )
-        .join(Player, Player.id == Deck.player_id)
-        .where(Deck.active == True)  # noqa: E712
+        .join(Player, Player.id == StatsDeck.player_id)
+        .where(StatsDeck.active == True)  # noqa: E712
         .order_by(commander_label)
     )
 
@@ -843,9 +843,9 @@ def get_user_decks(session: Session, player_id: int) -> list[UserDeckResult]:
     game_count = (
         select(func.count())
         .select_from(Participant)
-        .where(Participant.deck_id == Deck.id)
+        .where(Participant.deck_id == StatsDeck.id)
         .where(Participant.player_id == player_id)
-        .correlate(Deck)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
 
@@ -855,8 +855,8 @@ def get_user_decks(session: Session, player_id: int) -> list[UserDeckResult]:
         select(func.max(Game.date))
         .select_from(Game)
         .join(Participant, Participant.game_id == Game.id)
-        .where(Participant.deck_id == Deck.id)
-        .correlate(Deck)
+        .where(Participant.deck_id == StatsDeck.id)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
 
@@ -866,9 +866,9 @@ def get_user_decks(session: Session, player_id: int) -> list[UserDeckResult]:
         .select_from(Game)
         .join(Participant, Participant.game_id == Game.id)
         .where(Game.winner_id == Participant.player_id)
-        .where(Participant.deck_id == Deck.id)
+        .where(Participant.deck_id == StatsDeck.id)
         .where(Participant.player_id == player_id)
-        .correlate(Deck)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
 
@@ -885,23 +885,23 @@ def get_user_decks(session: Session, player_id: int) -> list[UserDeckResult]:
     # Main query: active decks belonging to the specified player
     stmt = (
         select(
-            Deck.id.label("deck_id"),
-            Deck.name,
-            Deck.commander,
-            Deck.color_identity,
+            StatsDeck.id.label("deck_id"),
+            StatsDeck.name,
+            StatsDeck.commander,
+            StatsDeck.color_identity,
             game_count.label("games"),
             last_played.label("last_played"),
             win_count.label("wins"),
             winrate.label("winrate_pct"),
             avg_win_turns.label("avg_win_turns"),
             win_turns_count.label("win_turns_count"),
-            Deck.decklist,
-            Deck.image_uri,
-            Deck.elo_rating.label("elo"),
+            StatsDeck.decklist,
+            StatsDeck.image_uri,
+            StatsDeck.elo_rating.label("elo"),
         )
-        .where(Deck.player_id == player_id)
-        .where(Deck.active == True)  # noqa: E712
-        .order_by(Deck.name)
+        .where(StatsDeck.player_id == player_id)
+        .where(StatsDeck.active == True)  # noqa: E712
+        .order_by(StatsDeck.name)
     )
 
     rows = session.execute(stmt).all()

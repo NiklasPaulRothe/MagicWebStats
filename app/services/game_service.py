@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy import literal
 
 from app import db
-from app.models import Deck, Game, Participant, Player
+from app.models import StatsDeck, Game, Participant, Player
 from app.services.audit import write_audit_log
 from app.i18n import _
 
@@ -52,7 +52,7 @@ class ParticipantInput:
 def played_version_of(deck_id: int) -> str | None:
     """The version a new game row of this deck records: the marked version, else the current one."""
     from app.services.deck_version_service import played_label
-    deck = db.session.get(Deck, deck_id)
+    deck = db.session.get(StatsDeck, deck_id)
     return played_label(deck) if deck is not None else None
 
 
@@ -100,9 +100,9 @@ def resolve_deck_id(deck_display_name: str, owner_name: str) -> int:
     owner_id = resolve_player_id(owner_name)
 
     candidates = db.session.scalars(
-        sa.select(Deck).where(
-            literal(deck_display_name).contains(Deck.name),
-            Deck.player_id == owner_id,
+        sa.select(StatsDeck).where(
+            literal(deck_display_name).contains(StatsDeck.name),
+            StatsDeck.player_id == owner_id,
         )
     ).all()
     if not candidates:

@@ -4,7 +4,7 @@ from wtforms.fields.choices import SelectField
 from wtforms.validators import ValidationError, DataRequired, NumberRange, Optional
 import sqlalchemy as sa
 from app import db
-from app.models import Player, Deck, Card
+from app.models import Player, StatsDeck, Card
 from app.i18n import _, _l
 
 # NOTE: DB queries in form validators is an intentional WTForms pattern.
@@ -33,9 +33,9 @@ class DeckAddForm(FlaskForm):
         # Names are unique per player (spec S5a): only the chosen player's
         # decks count.
         existing = db.session.scalar(
-            sa.select(Deck.id)
-            .join(Player, Player.id == Deck.player_id)
-            .where(Deck.name == name.data, Player.name == self.player.data)
+            sa.select(StatsDeck.id)
+            .join(Player, Player.id == StatsDeck.player_id)
+            .where(StatsDeck.name == name.data, Player.name == self.player.data)
         )
         if existing is not None:
             raise ValidationError(_('This player already has a deck with this name.'))

@@ -11,7 +11,7 @@ from app.auth import min_role_required, has_personal_stats_access, ROLE_MAINTAIN
 import sqlalchemy as sa
 
 from app.stats.forms import PlayerAddForm, DeckAddForm, GameAddForm, GameEditForm, ParticipantEditSubForm
-from app.models import Player, Deck, Game, Participant, Card, User, AuditLog
+from app.models import Player, StatsDeck, Game, Participant, Card, User, AuditLog
 from app.services.audit import write_audit_log
 from app.services.game_service import resolve_player_id, resolve_deck_id, played_version_of
 from app.services.deck_version_service import GameVersionError, check_game_version, version_choices
@@ -74,9 +74,9 @@ def game_hub():
         
         # Query participants with their player and deck info
         participants_query = db.session.execute(
-            sa.select(Participant, Player, Deck)
+            sa.select(Participant, Player, StatsDeck)
             .join(Player, Player.id == Participant.player_id)
-            .join(Deck, Deck.id == Participant.deck_id)
+            .join(StatsDeck, StatsDeck.id == Participant.deck_id)
             .where(Participant.game_id == game.id)
         ).all()
         
@@ -147,9 +147,9 @@ def game_edit(game_id):
 
     # Load all participants with their player and deck info (SQLAlchemy 2.0)
     participants_query = db.session.execute(
-        sa.select(Participant, Player, Deck)
+        sa.select(Participant, Player, StatsDeck)
         .join(Player, Player.id == Participant.player_id)
-        .join(Deck, Deck.id == Participant.deck_id)
+        .join(StatsDeck, StatsDeck.id == Participant.deck_id)
         .where(Participant.game_id == game_id)
     ).all()
 
@@ -239,7 +239,7 @@ def game_edit(game_id):
                         participant.deck_version = played_version_of(participant.deck_id)
                     elif pf.deck_version.data is not None:
                         participant.deck_version = check_game_version(
-                            db.session.get(Deck, participant.deck_id), pf.deck_version.data)
+                            db.session.get(StatsDeck, participant.deck_id), pf.deck_version.data)
 
                     # Update other participant fields
                     participant.seat = pf.seat.data
@@ -317,7 +317,7 @@ def game_edit(game_id):
         # Get active decks for the deck owner (lender if borrowed, player otherwise)
         deck_owner_id = deck.player_id
         player_decks = db.session.scalars(
-            sa.select(Deck).where(Deck.player_id == deck_owner_id, Deck.active == True)
+            sa.select(StatsDeck).where(StatsDeck.player_id == deck_owner_id, StatsDeck.active == True)
         ).all()
         # Use "Name (Commander)" format as value to match JS-built options
         deck_choices = [(f"{d.name} ({d.commander})", f"{d.name} ({d.commander})") for d in player_decks]
@@ -433,7 +433,7 @@ def deck_add():
             if front_face:
                 img = front_face.image_uri
 
-        deck = Deck(
+        deck = StatsDeck(
             name = form.name.data,
             commander = form.commander.data,
             player_id = player,

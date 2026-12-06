@@ -12,7 +12,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 
 from app import db
-from app.models import Deck, Player
+from app.models import StatsDeck, Player
 from app.services.deck_mode_service import cedh_deck_clause
 from app.services.pod_balancer import (
     MAX_PLAYERS,
@@ -36,18 +36,18 @@ MIN_RATED_GAMES = 5
 
 def _eligible_decks_stmt():
     return (
-        sa.select(Deck)
+        sa.select(StatsDeck)
         .where(
-            Deck.active.is_(True),
-            sa.not_(cedh_deck_clause(Deck.id)),          # cEDH decks by their games (decks.cedh is gone)
-            Deck.elo_rating.is_not(None),
-            Deck.elo_games >= MIN_RATED_GAMES,
+            StatsDeck.active.is_(True),
+            sa.not_(cedh_deck_clause(StatsDeck.id)),          # cEDH decks by their games (decks.cedh is gone)
+            StatsDeck.elo_rating.is_not(None),
+            StatsDeck.elo_games >= MIN_RATED_GAMES,
         )
-        .order_by(Deck.name, Deck.id)
+        .order_by(StatsDeck.name, StatsDeck.id)
     )
 
 
-def _commander(deck: Deck) -> str:
+def _commander(deck: StatsDeck) -> str:
     return f"{deck.commander} / {deck.partner}" if deck.partner else deck.commander
 
 
@@ -57,7 +57,7 @@ def get_pod_builder_data() -> dict:
         sa.select(Player)
         .where(
             Player.id.in_(
-                sa.select(Deck.player_id).where(Deck.active.is_(True))
+                sa.select(StatsDeck.player_id).where(StatsDeck.active.is_(True))
             )
         )
         .order_by(sa.func.lower(Player.name))
@@ -133,7 +133,7 @@ def suggest_pods(
         if deck_id not in decks:
             raise PodBalancerError(_("A chosen deck is not available."))
 
-    def option(deck: Deck) -> DeckOption:
+    def option(deck: StatsDeck) -> DeckOption:
         return DeckOption(deck.id, deck.name, float(deck.elo_rating), _commander(deck))
 
     by_player: dict[str, list[DeckOption]] = {}

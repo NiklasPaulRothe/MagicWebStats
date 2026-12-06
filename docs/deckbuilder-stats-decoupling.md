@@ -451,3 +451,91 @@ Rules:
 5. Pages: statistics deck pages and decklist pages, the link actions and the QOL actions; My Decks as one card per deck
    on each side.
 6. Drop the moved columns from `decks` once nothing reads them.
+
+## 12. Implementation design for the split (steps 2 and 3)
+
+### 12.1 Data on the local copy of production (6.12.2026)
+
+| | Count |
+|---|---|
+| Decks | 509 (highest id 1664) |
+| with card lines | 124 |
+| with games | 503 |
+| without card lines | 385 (381 of them with games) |
+| deckbuilder data of the 385 | 1,845 empty default boards (5 per deck, made automatically), 4 change events, 4 folder memberships, 17 external links; no snapshots, comments, tags, versions, view settings, presets, acquire items or card tags |
+| achievements | 47 |
+
+So the decklists are the 124 decks with cards. The 385 others are statistics decks only (owner answer 5).
+
+### 12.2 Tables
+
+- `decks` stays the statistics deck (plan 11): games, Elo, name, commander, partner, colour identity, active,
+  owner, picture, external link, version numbers and dates, played mark, version history rows, tags (the copy),
+  achievements.
+- New `decklists` for the 124 decks with cards, **same ids**. New decklists take their id from the same sequence as
+  `decks` (`decks_id_seq`), so a decklist id never equals the id of an unrelated statistics deck. "Create a
+  statistics deck" from a decklist (QOL) can then give the new statistics deck the decklist's own id.
+- Moved to `decklists` (foreign key only, the values stay): `deck_component`, `deck_boards`, `deck_events`,
+  `deck_snapshots`, `deck_comments`, `deck_view_settings`, `search_presets`, `acquire_items`, `card_tags`.
+- Copied to the decklist side (plan 11.3 and 11.4): `deck_version_history` + `deck_version_cards` →
+  `decklist_versions` + `decklist_version_cards`; `deck_tags` → `decklist_tags`. The originals stay with the
+  statistics deck.
+- Columns on `decklists`: owner, name, commander, partner, colour identity, format, status, visibility, notes, primer,
+  budget, folder, pinned, picture, import source (external link), version numbers and dates, active (archived),
+  created and updated.
+- `decks.decklist_id` (unique, `ON DELETE SET NULL`), `participants.decklist_id` and `participants.decklist_version`
+  (plan 11.2 and 11.4).
+
+### 12.3 Code: who keeps the name `Deck`
+
+Most code is deckbuilder code (about 95 routes, about 25 services, about 33 test files); the statistics code is
+smaller (about 10 files, about 27 test files). To change as little as possible:
+
+- The Python class **`Deck` becomes the decklist** (table `decklists`), so the deckbuilder code keeps using `Deck`,
+  `DeckTag`, `DeckVersionHistory` unchanged (they map to the new decklist tables).
+- The statistics deck gets a new class **`StatsDeck`** on the table `decks` (with `StatsDeckTag` on `deck_tags`,
+  `StatsDeckVersion` on `deck_version_history`). The statistics code (stats service, API queries, Elo, pod builder,
+  game forms, the deck Statistics page, achievements) switches from `Deck` to `StatsDeck`: a mechanical rename.
+- The places where one side reads the other go through one small module (`deck_link_service`): the deck hub (games,
+  wins, Elo of the linked statistics deck), My Decks (game counts, Elo), creating a version (raises the linked
+  statistics deck's version, plan 11.4), the analysis (cEDH from the statistics deck's games), the tag copy (11.3),
+  game recording (the linked list's version).
+- The commander lock goes away by itself: a decklist has no games. `game_count` on the decklist side asks the
+  linked statistics deck only where a text needs it.
+
+### 12.4 Order
+
+1. Models and `deck_link_service` with the new tables in the test database (SQLite builds from the models), all
+   tests green. No production data touched.
+2. Migration 027 on the local copy: create the tables, copy, move the foreign keys, data-loss check. LOSS is
+   expected only for the 385 decks' empty boards and their 4 events and 4 folder memberships (12.5).
+3. The pages: the Statistics tab reads the statistics deck; My Decks lists decklists; the statistics deck list keeps
+   showing all decks.
+4. The QOL actions and the link actions.
+
+### 12.5 Decisions, round 6
+
+- **Achievements** stay with the statistics deck (owner: agreed).
+- **Code may change more; the UI may not.** The separation may touch as much code as needed, but the pages should
+  look and work as they do now (owner). 12.3 is therefore a preference, not a limit: the code is split where that
+  is clearer, as long as the pages do not change.
+- **External links create a linked decklist, as today.** A statistics deck linked to Archidekt, Moxfield or ManaBox
+  has a decklist on this site whose source is that link (cards and tags imported and kept in sync, as a "linked
+  deck" is today). The decklist can be detached from its source. **When it is detached, the statistics deck's link
+  changes to the decklist on this site, and the owner is told so** (a message on the page after the detach).
+
+### 12.6 Which decks get a decklist
+
+From the local data (12.1), a decklist is created for every deck that has:
+
+- card lines (124 decks), or
+- an external link (17 decks without card lines; they get an empty linked decklist that the next reload fills), or
+- a "create" event, that is it was made with the deckbuilder's new-deck page (2 decks without card lines:
+  1635 "Hugh Chaka" of Chakka, 1634 "Hope Estheim Dennis" of Dennis).
+
+The 4 decks in a folder without card lines (Hendrik: 1607 "Raphael - The Burning Legion", 1327 "RogSi Hendrik",
+1606 "Sauron - The Lich King", 1602 "Umbris - Twilight of the Old Gods") all have an Archidekt link, so they get a
+decklist and keep their folder.
+
+The other decks (366, statistics only) lose their empty default boards only. The data-loss check will report
+those boards as LOSS; nothing was on them. **Owner: accepted** (also the decklists for the two new-deck-page decks).

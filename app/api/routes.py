@@ -8,7 +8,7 @@ from sqlalchemy import func
 import sqlalchemy as sa
 
 from app.auth import min_role_required, ROLE_MAINTAINER
-from app.models import Player, User, Color, ColorComponent, Deck, Card, ColorIdentity, AuditLog
+from app.models import Player, User, Color, ColorComponent, StatsDeck, Card, ColorIdentity, AuditLog
 from app.services.audit import write_audit_log
 from app.services.color_service import resolve_color_images
 from app.i18n import _
@@ -142,7 +142,7 @@ def quick_add_deck():
 
     # Deck names are unique per player (spec S5a).
     existing_deck = db.session.scalar(
-        sa.select(Deck.id).where(Deck.name == name, Deck.player_id == player.id))
+        sa.select(StatsDeck.id).where(StatsDeck.name == name, StatsDeck.player_id == player.id))
     if existing_deck:
         return jsonify({'error': _('This player already has a deck with this name.')}), 409
 
@@ -155,7 +155,7 @@ def quick_add_deck():
     front_face = next((f for f in card.faces if f.face_index == 0), None)
     img = front_face.image_uri if front_face else None
 
-    deck = Deck(
+    deck = StatsDeck(
         name=name,
         commander=commander,
         player_id=player.id,
@@ -201,10 +201,10 @@ def deck_performance_by_name(deckname):
 @login_required
 def deck_participant_averages(deck_id):
     """Return participant averages for a deck, optionally filtered by a 'since' date."""
-    from app.models import Deck, Participant, Game
+    from app.models import StatsDeck, Participant, Game
     import statistics
 
-    deck = db.session.get(Deck, deck_id)
+    deck = db.session.get(StatsDeck, deck_id)
     if not deck:
         return jsonify({'error': _('Deck not found')}), 404
 
@@ -320,11 +320,11 @@ def deck_participant_averages(deck_id):
 def deck_performance(deck_id):
     """Return deck performance stats (games, wins, winrate, turn stats, pod size breakdown), optionally filtered by a 'since' date."""
     from collections import defaultdict
-    from app.models import Deck, Participant, Game
+    from app.models import StatsDeck, Participant, Game
     from app.services.elo_service import DECK_OWNER_OVERRIDE_PLAYER_ID
     from app.services.stats_service import compute_deck_performance
 
-    deck = db.session.get(Deck, deck_id)
+    deck = db.session.get(StatsDeck, deck_id)
     if not deck:
         return jsonify({'error': _('Deck not found')}), 404
 

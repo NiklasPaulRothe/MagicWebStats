@@ -12,7 +12,7 @@ from app.auth import min_role_required, is_maintainer, ROLE_ADMIN
 from app.decks import bp
 from app.decks.forms import DeckCreateForm, DeckEditForm
 from app.decks.legacy import deck_id_for_name, redirect_to
-from app.models import Deck, Player, User, Game, Participant, DeckFolder
+from app.models import Deck, Player, User, Game, Participant, DeckFolder, StatsDeck
 from app.services.audit import write_audit_log
 from app.services.deck_edit_service import (
     DeckEditError, can_edit, can_view_cards, clone_deck, create_deck, delete_deck, detach_deck,
@@ -665,7 +665,7 @@ def deck_compare():
 @bp.route('/<int:deck_id>', methods=['GET'], strict_slashes=False)
 @login_required
 def deck_show(deck_id):
-    deck = db.get_or_404(models.Deck, deck_id)
+    deck = db.get_or_404(models.StatsDeck, deck_id)
     deckname = deck.name
     user = db.session.execute(sa.select(models.User).where(models.User.username == current_user.username)).scalar_one()
     is_owner = (deck.player_id == user.player_id)
@@ -707,7 +707,7 @@ def deck_show(deck_id):
             sa.select(models.Player).where(models.Player.id.in_(player_ids))
         ).all()}
         decks = {d.id: d for d in db.session.scalars(
-            sa.select(models.Deck).where(models.Deck.id.in_(deck_ids))
+            sa.select(models.StatsDeck).where(models.StatsDeck.id.in_(deck_ids))
         ).all()}
 
         for p in all_participants:
@@ -894,7 +894,7 @@ def delete_achievement(achievement_id):
     ach = db.get_or_404(models.Achievement, achievement_id)
 
     # Only the deck owner may delete an achievement
-    deck = db.get_or_404(models.Deck, ach.deck_id)
+    deck = db.get_or_404(models.StatsDeck, ach.deck_id)
     user = db.session.execute(sa.select(models.User).where(models.User.username == current_user.username)).scalar_one()
     if deck.player_id != user.player_id:
         return jsonify({"ok": False, "message": _("Not allowed.")}), 403
@@ -935,7 +935,7 @@ def add_achievement():
             return jsonify({"ok": False, "message": _("Deck not found.")}), 404
     else:
         deck_id = deck_id_for_name(deckname)
-    deck = db.session.get(models.Deck, deck_id)
+    deck = db.session.get(models.StatsDeck, deck_id)
     if deck is None:
         return jsonify({"ok": False, "message": _("Deck not found.")}), 404
     if deck.player_id != getattr(current_user, 'player_id', None):
@@ -1007,7 +1007,7 @@ def calculate_elo():
     # Fetch all data needed for the rating recalculation. Games must be
     # processed chronologically so a deck's rating reflects the order it earned
     # its results (the rating is path-dependent).
-    decks = db.session.scalars(sa.select(Deck)).all()
+    decks = db.session.scalars(sa.select(StatsDeck)).all()
     games = db.session.scalars(sa.select(Game).order_by(Game.date, Game.id)).all()
 
     # Build participants_by_game lookup
@@ -1025,7 +1025,7 @@ def calculate_elo():
     # they stay off the leaderboard: on the 0-1000 scale 0 is a legal rating, so
     # NULL + the elo_games gate replaces the old `0` sentinel.
     for result in results:
-        deck = db.session.get(Deck, result.deck_id)
+        deck = db.session.get(StatsDeck, result.deck_id)
         deck.elo_games = result.games_played
         if result.games_played >= 5:
             deck.elo_rating = round(result.new_rating)

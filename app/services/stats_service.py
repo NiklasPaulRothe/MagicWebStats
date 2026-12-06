@@ -15,7 +15,7 @@ from sqlalchemy import func
 
 from app import db
 from app.models import (
-    Player, Deck, ColorIdentity, ColorComponent, Color,
+    Player, StatsDeck, Deck, ColorIdentity, ColorComponent, Color,
     Participant, Game, DeckComponent,
 )
 from app.services.deck_mode_service import cedh_deck_clause
@@ -44,10 +44,10 @@ def get_active_decks() -> list[tuple[str, str, str]]:
         List of (deck_name, commander, player_name) tuples, ordered by commander.
     """
     stmt = (
-        sa.select(Deck.name, Deck.commander, Player.name)
-        .join(Player, Player.id == Deck.player_id)
-        .where(Deck.active == True)  # noqa: E712
-        .order_by(Deck.commander)
+        sa.select(StatsDeck.name, StatsDeck.commander, Player.name)
+        .join(Player, Player.id == StatsDeck.player_id)
+        .where(StatsDeck.active == True)  # noqa: E712
+        .order_by(StatsDeck.commander)
     )
     rows = db.session.execute(stmt).all()
     return [(name, commander, player_name) for name, commander, player_name in rows]
@@ -119,7 +119,7 @@ def compute_deck_removal_stats(participants: list[Participant]) -> dict[str, dic
 
 
 def compute_participant_averages(
-    deck: Deck,
+    deck: StatsDeck,
     participants: list[Participant],
     games: dict[int, Game],
 ) -> dict[str, str]:
@@ -264,7 +264,7 @@ def compute_participant_averages(
 
 
 def compute_deck_performance(
-    deck: Deck,
+    deck: StatsDeck,
     participants: list[Participant],
     games: dict[int, Game],
     participants_by_game: dict[int, list[Participant]],
@@ -684,11 +684,11 @@ def get_recent_games(player_id: int, limit: int = 10) -> list[dict]:
             Game.date,
             Game.turns,
             Game.winner_id,
-            Deck.name.label('deck_name'),
+            StatsDeck.name.label('deck_name'),
         )
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
-        .join(Deck, Deck.id == Participant.deck_id)
+        .join(StatsDeck, StatsDeck.id == Participant.deck_id)
         .where(Participant.player_id == player_id)
         .where(Game.cedh != True)  # noqa: E712
         .order_by(Game.date.desc(), Game.id.desc())
@@ -833,9 +833,9 @@ def get_deck_highlights(player_id: int, min_games_best: int = 5) -> dict:
     """
     stmt = (
         sa.select(
-            Deck.id.label('deck_id'),
-            Deck.name.label('name'),
-            Deck.commander.label('commander'),
+            StatsDeck.id.label('deck_id'),
+            StatsDeck.name.label('name'),
+            StatsDeck.commander.label('commander'),
             func.count().label('games'),
             func.sum(
                 sa.case((Game.winner_id == player_id, 1), else_=0)
@@ -843,11 +843,11 @@ def get_deck_highlights(player_id: int, min_games_best: int = 5) -> dict:
         )
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
-        .join(Deck, Deck.id == Participant.deck_id)
+        .join(StatsDeck, StatsDeck.id == Participant.deck_id)
         .where(Participant.player_id == player_id)
         .where(Game.cedh != True)  # noqa: E712
-        .where(Deck.active == True)  # noqa: E712  archived decks are excluded
-        .group_by(Deck.id, Deck.name, Deck.commander)
+        .where(StatsDeck.active == True)  # noqa: E712  archived decks are excluded
+        .group_by(StatsDeck.id, StatsDeck.name, StatsDeck.commander)
     )
     rows = db.session.execute(stmt).all()
 
@@ -871,13 +871,13 @@ def get_deck_highlights(player_id: int, min_games_best: int = 5) -> dict:
     # the 0-1000 scale 0 is a legal rating, so NULL + the elo_games gate now
     # marks an unrated deck (consistent with get_aggregate_elo).
     hr_row = db.session.execute(
-        sa.select(Deck.id, Deck.name, Deck.commander, Deck.elo_rating)
-        .where(Deck.player_id == player_id)
-        .where(Deck.active == True)  # noqa: E712
-        .where(sa.not_(cedh_deck_clause(Deck.id)))      # cEDH decks by their games (decks.cedh is gone)
-        .where(Deck.elo_rating.is_not(None))
-        .where(Deck.elo_games >= 5)
-        .order_by(Deck.elo_rating.desc(), Deck.name)
+        sa.select(StatsDeck.id, StatsDeck.name, StatsDeck.commander, StatsDeck.elo_rating)
+        .where(StatsDeck.player_id == player_id)
+        .where(StatsDeck.active == True)  # noqa: E712
+        .where(sa.not_(cedh_deck_clause(StatsDeck.id)))      # cEDH decks by their games (decks.cedh is gone)
+        .where(StatsDeck.elo_rating.is_not(None))
+        .where(StatsDeck.elo_games >= 5)
+        .order_by(StatsDeck.elo_rating.desc(), StatsDeck.name)
         .limit(1)
     ).first()
     highest_rated = {
@@ -1044,12 +1044,12 @@ def get_aggregate_elo(player_id: int) -> int | None:
     Validates: Requirements 8.1, 8.2, 8.3, 8.4
     """
     avg_elo = db.session.scalar(
-        sa.select(func.avg(Deck.elo_rating))
-        .where(Deck.player_id == player_id)
-        .where(Deck.active == True)  # noqa: E712
-        .where(sa.not_(cedh_deck_clause(Deck.id)))      # cEDH decks by their games (decks.cedh is gone)
-        .where(Deck.elo_rating.is_not(None))  # exclude unrated decks (NULL)
-        .where(Deck.elo_games >= 5)  # and decks below the 5-game gate
+        sa.select(func.avg(StatsDeck.elo_rating))
+        .where(StatsDeck.player_id == player_id)
+        .where(StatsDeck.active == True)  # noqa: E712
+        .where(sa.not_(cedh_deck_clause(StatsDeck.id)))      # cEDH decks by their games (decks.cedh is gone)
+        .where(StatsDeck.elo_rating.is_not(None))  # exclude unrated decks (NULL)
+        .where(StatsDeck.elo_games >= 5)  # and decks below the 5-game gate
     )
 
     if avg_elo is None:
@@ -1387,14 +1387,14 @@ def get_color_identity_detail(name: str) -> dict | None:
     # --- Deck counts (all decks of this color, independent of games) ---
     total_decks = db.session.scalar(
         sa.select(func.count())
-        .select_from(Deck)
-        .where(Deck.color_identity == name)
+        .select_from(StatsDeck)
+        .where(StatsDeck.color_identity == name)
     ) or 0
     active_decks_count = db.session.scalar(
         sa.select(func.count())
-        .select_from(Deck)
-        .where(Deck.color_identity == name)
-        .where(Deck.active == True)  # noqa: E712
+        .select_from(StatsDeck)
+        .where(StatsDeck.color_identity == name)
+        .where(StatsDeck.active == True)  # noqa: E712
     ) or 0
     archived_decks_count = total_decks - active_decks_count
 
@@ -1405,7 +1405,7 @@ def get_color_identity_detail(name: str) -> dict | None:
         sa.select(func.count())
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
-        .join(Deck, Deck.id == Participant.deck_id)
+        .join(StatsDeck, StatsDeck.id == Participant.deck_id)
         .where(Participant.color_identity == name)
         .where(Game.cedh.is_not(True))      # casual games by the game's flag (decks.cedh is gone)
     ) or 0
@@ -1413,7 +1413,7 @@ def get_color_identity_detail(name: str) -> dict | None:
         sa.select(func.count())
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
-        .join(Deck, Deck.id == Participant.deck_id)
+        .join(StatsDeck, StatsDeck.id == Participant.deck_id)
         .where(Participant.color_identity == name)
         .where(Game.cedh.is_not(True))      # casual games by the game's flag (decks.cedh is gone)
         .where(Game.winner_id == Participant.player_id)
@@ -1430,7 +1430,7 @@ def get_color_identity_detail(name: str) -> dict | None:
         sa.select(func.count(func.distinct(Participant.game_id)))
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
-        .join(Deck, Deck.id == Participant.deck_id)
+        .join(StatsDeck, StatsDeck.id == Participant.deck_id)
         .where(Participant.color_identity == name)
         .where(Game.cedh.is_not(True))      # casual games by the game's flag (decks.cedh is gone)
     ) or 0
@@ -1442,33 +1442,33 @@ def get_color_identity_detail(name: str) -> dict | None:
     deck_game_count = (
         sa.select(func.count())
         .select_from(Participant)
-        .where(Participant.deck_id == Deck.id)
-        .correlate(Deck)
+        .where(Participant.deck_id == StatsDeck.id)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
     deck_win_count = (
         sa.select(func.count())
         .select_from(Participant)
         .join(Game, Game.id == Participant.game_id)
-        .where(Participant.deck_id == Deck.id)
+        .where(Participant.deck_id == StatsDeck.id)
         .where(Game.winner_id == Participant.player_id)
-        .correlate(Deck)
+        .correlate(StatsDeck)
         .scalar_subquery()
     )
-    commander_label = Deck.commander + func.coalesce(" + " + Deck.partner, "")
+    commander_label = StatsDeck.commander + func.coalesce(" + " + StatsDeck.partner, "")
 
     deck_rows = db.session.execute(
         sa.select(
-            Deck.id.label("id"),
-            Deck.name.label("name"),
+            StatsDeck.id.label("id"),
+            StatsDeck.name.label("name"),
             commander_label.label("commander"),
             Player.name.label("player"),
-            Deck.active.label("active"),
+            StatsDeck.active.label("active"),
             deck_game_count.label("games"),
             deck_win_count.label("wins"),
         )
-        .join(Player, Player.id == Deck.player_id)
-        .where(Deck.color_identity == name)
+        .join(Player, Player.id == StatsDeck.player_id)
+        .where(StatsDeck.color_identity == name)
         .order_by(deck_game_count.desc())
     ).all()
 
@@ -1655,9 +1655,9 @@ def compute_playgroup_dashboard(cedh: bool = False) -> dict:
     ) or 0
 
     active_decks = db.session.scalar(
-        sa.select(func.count()).select_from(Deck)
-        .where(Deck.active.is_(True),
-               cedh_deck_clause(Deck.id) if cedh else sa.not_(cedh_deck_clause(Deck.id)))
+        sa.select(func.count()).select_from(StatsDeck)
+        .where(StatsDeck.active.is_(True),
+               cedh_deck_clause(StatsDeck.id) if cedh else sa.not_(cedh_deck_clause(StatsDeck.id)))
     ) or 0
 
     if cedh:
