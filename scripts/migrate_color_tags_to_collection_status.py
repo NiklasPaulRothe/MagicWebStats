@@ -144,8 +144,9 @@ def build_tables(schema):
         sa.column('physical_finish', sa.String),
         schema=schema,
     )
+    # The card lines belong to the decklists (migration deckbuilder/027).
     decks = sa.table(
-        'decks',
+        'decklists',
         sa.column('id', sa.Integer),
         sa.column('name', sa.String),
         sa.column('player_id', sa.Integer),

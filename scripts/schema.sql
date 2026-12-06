@@ -103,6 +103,10 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.color_components (
 -- 4. decks
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS magic_stats_owner.decks (
+    -- The STATISTICS deck (decoupling plan, docs/deckbuilder-stats-decoupling.md 11-12). The deckbuilder's list is
+    -- the table decklists (4b); decklist_id links one (added below, after decklists). Migration deckbuilder/028
+    -- dropped the old deckbuilder columns (folder_id, pinned, visibility, status, format, notes, primer, budget_eur)
+    -- and the unused cEDH flag.
     id             SERIAL PRIMARY KEY,
     -- Unique per player, not site-wide (S5a; migration deckbuilder/005):
     -- see uq_decks_player_name below.
@@ -112,10 +116,6 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.decks (
     partner        TEXT,
     player_id      INTEGER NOT NULL REFERENCES magic_stats_owner.players(id) ON DELETE RESTRICT,
     color_identity TEXT NOT NULL REFERENCES magic_stats_owner.color_identities(name) ON DELETE RESTRICT,
-    -- Organizational folder (see deck_folders, section 11b). NULL = root. The
-    -- FK is added after deck_folders is created (ALTER below) to avoid a
-    -- forward reference in this top-down build script.
-    folder_id      INTEGER,
     -- Deck strength rating on a fixed 0-1000 scale (centre 500). NULL = unrated
     -- (fewer than 5 counted games; see elo_games). On this scale 0 is a legal
     -- rating, so NULL — not 0 — is the unrated sentinel. elo_rd is the rating
@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.decks (
     elo_rating     FLOAT CHECK (elo_rating >= 0 AND elo_rating <= 1000),
     elo_rd         FLOAT CHECK (elo_rd >= 0),
     elo_games      INTEGER NOT NULL DEFAULT 0 CHECK (elo_games >= 0),
+    -- "The list that was played": Archidekt, Moxfield, ManaBox or the list on this site (11.1.2).
     decklist       TEXT,
     decksite       TEXT,
     archidekt_id   TEXT,
@@ -131,59 +132,23 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.decks (
     last_rework    DATE NOT NULL DEFAULT current_date,
     last_change    DATE NOT NULL DEFAULT current_date,
     last_patch     DATE NOT NULL DEFAULT current_date,
-    -- Not used any more (decoupling plan 10.1, migration deckbuilder/026): a deck is cEDH by its games. Kept
-    -- until a later migration drops it.
-    cedh           BOOLEAN NOT NULL DEFAULT false,
     version        INTEGER NOT NULL DEFAULT 0 CHECK (version >= 0),
     patch          INTEGER NOT NULL DEFAULT 0 CHECK (patch >= 0),
     change         INTEGER NOT NULL DEFAULT 0 CHECK (change >= 0),
-    -- Pinned decks are listed first on My Decks (S4b; migration deckbuilder/004).
-    pinned         BOOLEAN NOT NULL DEFAULT false,
-    -- 'site' = every logged-in user, 'private' = owner and admins
-    -- (S5a; migration deckbuilder/007).
-    visibility     TEXT NOT NULL DEFAULT 'site'
-        CONSTRAINT ck_decks_visibility CHECK (visibility IN ('private', 'site')),
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT uq_decks_player_name UNIQUE (player_id, name)
 );
 
--- Deckbuilder (migration deckbuilder/004) for an already-built database.
-ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false;
-
 -- The version of the deck marked as "currently played" (S11b; migration deckbuilder/019); NULL = the current one.
 ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS played_version TEXT;
-
--- Optional deck budget in EUR (S11a; migration deckbuilder/018).
-ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS budget_eur NUMERIC(10, 2);
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_decks_budget_eur') THEN
-        ALTER TABLE magic_stats_owner.decks
-            ADD CONSTRAINT ck_decks_budget_eur CHECK (budget_eur IS NULL OR budget_eur >= 0);
-    END IF;
-END $$;
--- Deckbuilder (migration deckbuilder/007) for an already-built database.
-ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'site';
--- Deck details (S6a; migration deckbuilder/010). For an already-built database
--- the migration adds the columns, fills them and adds the checks.
-ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'building';
-ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS format TEXT NOT NULL DEFAULT 'Commander';
-ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS notes  TEXT;
--- Every format of the application (migration deckbuilder/024 widened the check of migration 010).
-ALTER TABLE magic_stats_owner.decks DROP CONSTRAINT IF EXISTS ck_decks_format;
-ALTER TABLE magic_stats_owner.decks
-    ADD CONSTRAINT ck_decks_format
-    CHECK (format IN ('Commander', 'EDH Lingen', 'Brawl', 'Pauper', 'Modern', 'Standard',
-                      'Value Vintage', 'Canadian Highlander', 'Other'));
 -- For an already-built database, migration deckbuilder/005 replaces the old
 -- site-wide UNIQUE (name) with uq_decks_player_name.
 
--- Indexes for the owner/active filters used on every deck listing (my_decks,
--- user decks, highlights, elo) and the color-usage views.
+-- Indexes for the owner/active filters used on every deck listing (user decks, highlights, elo) and the
+-- color-usage views.
 CREATE INDEX IF NOT EXISTS idx_decks_player_id ON magic_stats_owner.decks (player_id);
 CREATE INDEX IF NOT EXISTS idx_decks_active    ON magic_stats_owner.decks (active);
-CREATE INDEX IF NOT EXISTS idx_decks_folder_id ON magic_stats_owner.decks (folder_id);
 
 -- ---------------------------------------------------------------------------
 -- 4b. decklists (decoupling plan, docs/deckbuilder-stats-decoupling.md 11-12; migration deckbuilder/027)
@@ -191,8 +156,6 @@ CREATE INDEX IF NOT EXISTS idx_decks_folder_id ON magic_stats_owner.decks (folde
 -- decks is the STATISTICS deck (games, Elo, played version, achievements, its tag copy and version history).
 -- decklists is the deckbuilder's list. New decklists take their id from the decks sequence, so a decklist id is
 -- never the id of an unrelated statistics deck. The FK of folder_id is added after deck_folders (ALTER below).
--- The deckbuilder columns of decks (folder_id, pinned, visibility, status, format, notes, primer, budget_eur) are
--- no longer read; a later migration drops them.
 CREATE TABLE IF NOT EXISTS magic_stats_owner.decklists (
     id             INTEGER PRIMARY KEY DEFAULT nextval('magic_stats_owner.decks_id_seq'),
     name           TEXT NOT NULL,
@@ -687,22 +650,6 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_folders (
 CREATE INDEX IF NOT EXISTS idx_deck_folders_player_id ON magic_stats_owner.deck_folders (player_id);
 CREATE INDEX IF NOT EXISTS idx_deck_folders_parent_id ON magic_stats_owner.deck_folders (parent_id);
 
--- Deferred FK for decks.folder_id (decks is created before deck_folders above).
--- Guarded so re-running the script doesn't error on an existing constraint.
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM information_schema.table_constraints
-        WHERE constraint_schema = 'magic_stats_owner'
-          AND table_name = 'decks'
-          AND constraint_name = 'fk_decks_folder_id'
-    ) THEN
-        ALTER TABLE magic_stats_owner.decks
-            ADD CONSTRAINT fk_decks_folder_id
-            FOREIGN KEY (folder_id)
-            REFERENCES magic_stats_owner.deck_folders(id) ON DELETE SET NULL;
-    END IF;
-END $$;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_decklists_folder_id') THEN
@@ -781,7 +728,6 @@ END $$;
 -- 11e. deck history (spec S5c; migration deckbuilder/009)
 -- ---------------------------------------------------------------------------
 -- deck_events: one row per change to a deck (who, when, what kind, details).
--- deck_version_cards: the card list stored with each version bump.
 -- deck_version_history.user_id: who made the version.
 CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_events (
     id          SERIAL PRIMARY KEY,
@@ -798,23 +744,10 @@ ALTER TABLE magic_stats_owner.deck_version_history
     ADD COLUMN IF NOT EXISTS user_id INTEGER
     REFERENCES magic_stats_owner.users(id) ON DELETE SET NULL;
 
-CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_version_cards (
-    id                 SERIAL PRIMARY KEY,
-    version_history_id INTEGER NOT NULL
-                       REFERENCES magic_stats_owner.deck_version_history(id) ON DELETE CASCADE,
-    board_kind         VARCHAR NOT NULL,
-    board_name         VARCHAR NOT NULL,
-    card_id            VARCHAR,
-    name               VARCHAR NOT NULL,
-    count              INTEGER NOT NULL DEFAULT 1,
-    finish             VARCHAR,
-    language           VARCHAR
-);
-CREATE INDEX IF NOT EXISTS ix_deck_version_cards_version
-    ON magic_stats_owner.deck_version_cards (version_history_id);
+-- deck_version_cards was dropped by migration deckbuilder/028: the card lists of the versions are in decklist_version_cards.
 
 -- The decklist's own tags and versions (migration deckbuilder/027). The statistics deck keeps deck_tags (a copy that
--- follows the linked list) and deck_version_history (no card lists; deck_version_cards is no longer read).
+-- follows the linked list) and deck_version_history (no card lists).
 CREATE TABLE IF NOT EXISTS magic_stats_owner.decklist_tags (
     id         SERIAL PRIMARY KEY,
     deck_id    INTEGER NOT NULL REFERENCES magic_stats_owner.decklists(id) ON DELETE CASCADE,
@@ -1030,7 +963,6 @@ CREATE TABLE IF NOT EXISTS magic_stats_owner.deck_comments (
 CREATE INDEX IF NOT EXISTS ix_deck_comments_deck ON magic_stats_owner.deck_comments (deck_id, created_at);
 CREATE INDEX IF NOT EXISTS ix_deck_comments_parent ON magic_stats_owner.deck_comments (parent_id);
 ALTER TABLE magic_stats_owner.users ADD COLUMN IF NOT EXISTS comments_seen_at TIMESTAMPTZ;
-ALTER TABLE magic_stats_owner.decks ADD COLUMN IF NOT EXISTS primer TEXT;
 
 -- ---------------------------------------------------------------------------
 -- 11m. sharing: shared folders, collection visibility, card packages (spec S12c; migration deckbuilder/022)
@@ -1213,7 +1145,7 @@ WITH deck_mode AS (
     GROUP BY p.deck_id
 ),
 casual_decks AS (
-    SELECT d.*
+    SELECT d.id, d.player_id, d.color_identity
     FROM magic_stats_owner.decks d
     LEFT JOIN deck_mode m ON m.deck_id = d.id
     WHERE d.active = true AND COALESCE(m.is_cedh, false) = false

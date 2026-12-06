@@ -77,11 +77,15 @@ def test_moxfield_tokens_sent_as_a_list_do_not_break_the_import(monkeypatch):
 
 
 def test_the_database_check_allows_every_deck_format():
-    """The check ck_decks_format must list every format of the application (EDH Lingen was rejected by it)."""
+    """The format check must list every format of the application (EDH Lingen was rejected by it). Since the split
+    (migrations 027, 028) the format belongs to the decklist: ck_decklists_format; 024 widened the old ck_decks_format."""
     import os
     import re
     root = os.path.join(os.path.dirname(__file__), '..', 'scripts')
-    for path in ('schema.sql', os.path.join('migrations', 'deckbuilder', '024_deck_formats.sql')):
+    deckbuilder = os.path.join('migrations', 'deckbuilder')
+    for path, name in (('schema.sql', 'ck_decklists_format'),
+                       (os.path.join(deckbuilder, '027_split_decklists.sql'), 'ck_decklists_format'),
+                       (os.path.join(deckbuilder, '024_deck_formats.sql'), 'ck_decks_format')):
         text = open(os.path.join(root, path), encoding='utf-8').read()
-        block = re.search(r'ADD CONSTRAINT ck_decks_format\s+CHECK \(format IN \((.*?)\)\)', text, re.S).group(1)
+        block = re.search(name + r'\s+CHECK \(format IN \((.*?)\)\)', text, re.S).group(1)
         assert set(re.findall(r"'([^']+)'", block)) == set(DECK_FORMATS), path

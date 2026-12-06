@@ -185,9 +185,8 @@ class StatsDeck(db.Model):
 
     Games (``participants.deck_id``, RESTRICT), Elo, the version numbers and dates with the played mark, the version
     history (``deck_version_history``, without card lists), achievements, and a read-only copy of the linked
-    decklist's tags (``deck_tags``). ``decklist_id`` links at most one decklist (unique). The table ``decks`` still
-    holds the old deckbuilder columns (folder, visibility, format, ...) until a later migration drops them; this
-    class does not map them and nothing reads them.
+    decklist's tags (``deck_tags``). ``decklist_id`` links at most one decklist (unique). Migration 028 dropped the
+    old deckbuilder columns of ``decks`` (folder, visibility, format, ...); they live in ``decklists``.
     """
     __tablename__ = 'decks'
     __table_args__ = (
@@ -231,8 +230,7 @@ class StatsDeck(db.Model):
     last_change: so.Mapped[Optional[datetime]] = so.mapped_column(sa.Date, default=sa.func.current_date())
     last_patch: so.Mapped[Optional[datetime]] = so.mapped_column(sa.Date, default=sa.func.current_date())
     # No cEDH flag on the deck any more (decoupling plan 10.1): a game is casual or cEDH by games.cedh, and a deck is
-    # a cEDH deck when most of its games are (app/services/deck_mode_service.py). The column decks.cedh is left in
-    # the database until a later migration drops it; nothing reads or writes it.
+    # a cEDH deck when most of its games are (app/services/deck_mode_service.py). Migration 028 dropped decks.cedh.
     version: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer, default=0)
     patch: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer, default=0)
     change: so.Mapped[Optional[int]] = so.mapped_column(sa.Integer, default=0)
@@ -1091,8 +1089,8 @@ class DeckVersionHistory(db.Model):
 
 class StatsDeckVersion(db.Model):
     """A version of a statistics deck (decoupling plan 11.4): type, numbers, comment, time, author. No card list:
-    the card lists belong to the decklist (``DeckVersionHistory``). The old card lists of these rows stay in the
-    table ``deck_version_cards``, which no code reads any more (migration 027 copied them to the decklists)."""
+    the card lists belong to the decklist (``DeckVersionHistory``; migration 027 copied them, 028 dropped the old
+    table ``deck_version_cards``)."""
     __tablename__ = 'deck_version_history'
     __table_args__ = {'schema': DB_SCHEMA}
 
