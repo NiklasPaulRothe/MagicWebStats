@@ -583,3 +583,27 @@ Order inside step 3:
   says so.
 - **Statistics decks without a list get a small settings page:** name, picture, archive or reactivate, create a
   version (with the "Don't play the new version yet" box), and "Create a decklist for this deck".
+
+### 12.10 Status (branch feature/deckbuilder-separation)
+
+| Step | Commit | What |
+|------|--------|------|
+| 1 | `34f916a` | `decks.cedh` no longer used; migration 026 (views) |
+| 2a, 2b | `ac48f22`, `2f59d4e` | `StatsDeck` name in the statistics code; `deck_link_service` |
+| 3a | `5efe4b2` | separate rows, migration 027 (local: LOSS only the 1,750 empty default boards, accepted) |
+| 3b | `5b8dd7a` | the behaviour of 12.8 and 12.9 |
+| 3c | (this step) | moving the link by hand: "Link" and "Unlink" on the list's Settings and on the statistics deck's settings, only between decks with the same commander (11.2) |
+
+Choices made in 3b without an explicit owner answer (open for a veto):
+
+- A statistics deck **without games** takes the new commander in place instead of spawning a second, empty deck.
+- Deleting a list offers a third choice, "delete it too", only when its statistics deck has no games.
+- The bulk "Archive" on My Decks archives the lists only (there is no place to ask).
+
+Still open:
+
+- Production: the owner applies 026 and 027 in number order before deploying this branch (README).
+- A later migration drops the unused columns of `decks` (`cedh`, `folder_id`, `pinned`, `visibility`, `status`,
+  `format`, `notes`, `primer`, `budget_eur`) and the table `deck_version_cards`. The data-loss check reports them
+  as LOSS; it needs the owner's approval.
+- The decklist's own "Games per version" from `participants.decklist_version` (11.4 rule 4) is not shown yet.

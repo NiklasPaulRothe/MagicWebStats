@@ -112,12 +112,30 @@
                 <div class="ds-buttons">
                     <a class="ds-btn" href="{{ url_for('decks.deck_show', deck_id=stats_deck.id) }}">{{ _('Statistics') }}</a>
                     <a class="ds-btn" href="{{ url_for('decks.stats_deck_settings', deck_id=stats_deck.id) }}">{{ _('Settings of the statistics deck') }}</a>
+                    <form action="{{ url_for('decks.deck_unlink_stats_deck', deck_id=deck.id) }}" method="post"
+                          onsubmit="return confirm({{ _('Remove the link? The list and the statistics deck both stay, and so do the games.')|tojson }});">
+                        {{ form.hidden_tag() }}
+                        <button type="submit" class="ds-btn" id="ds-unlink-stats">{{ _('Unlink') }}</button>
+                    </form>
                 </div>
                 {% else %}
                 <p class="ds-text">{{ _('This list has no statistics deck, so no games can be recorded with it.') }}</p>
                 <form action="{{ url_for('decks.deck_create_stats_deck', deck_id=deck.id) }}" method="post">
                     {{ form.hidden_tag() }}
                     <button type="submit" class="ds-btn ds-primary">{{ _('Create statistics deck') }}</button>
+                </form>
+                {% endif %}
+                {% if stats_candidates %}
+                {# Moving the link (decoupling plan 11.2): only to a statistics deck with the same commander. #}
+                <form action="{{ url_for('decks.deck_link_stats_deck', deck_id=deck.id) }}" method="post" class="ds-stack" id="ds-link-stats">
+                    {{ form.hidden_tag() }}
+                    <label class="ds-field">
+                        <span class="ds-label">{{ _('Link to another statistics deck with the same commander') }}</span>
+                        <select name="stats_id" class="ds-input">
+                            {% for s in stats_candidates %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    <div><button type="submit" class="ds-btn">{{ _('Link') }}</button></div>
                 </form>
                 {% endif %}
             </section>

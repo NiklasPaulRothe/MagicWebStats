@@ -264,6 +264,78 @@ def release_stats_deck(decklist: Deck, action: str) -> None:
     db.session.flush()
 
 
+def _same_commander(decklist: Deck, stats: StatsDeck) -> bool:
+    return (decklist.commander, decklist.partner or None) == (stats.commander, stats.partner or None)
+
+
+def stats_link_candidates(decklist: Deck) -> list[StatsDeck]:
+    """The owner's statistics decks without a list that the decklist may link to: same commander (and partner)."""
+    rows = db.session.scalars(sa.select(StatsDeck).where(
+        StatsDeck.player_id == decklist.player_id, StatsDeck.decklist_id.is_(None),
+        StatsDeck.commander == decklist.commander).order_by(StatsDeck.name)).all()
+    return [s for s in rows if _same_commander(decklist, s)]
+
+
+def decklist_link_candidates(stats: StatsDeck) -> list[Deck]:
+    """The owner's decklists without a statistics deck that the statistics deck may link to: same commander."""
+    linked = sa.select(StatsDeck.decklist_id).where(StatsDeck.decklist_id.is_not(None))
+    rows = db.session.scalars(sa.select(Deck).where(
+        Deck.player_id == stats.player_id, Deck.id.not_in(linked),
+        Deck.commander == stats.commander).order_by(Deck.name)).all()
+    return [d for d in rows if _same_commander(d, stats)]
+
+
+def unlink(decklist: Deck) -> Optional[StatsDeck]:
+    """Remove the link of a decklist. The statistics deck keeps its games, name and tags; a link to the list on this
+    site is cleared. Returns the statistics deck that was linked, or None. Does not commit."""
+    stats = stats_deck_of(decklist)
+    if stats is None:
+        return None
+    stats.decklist_id = None
+    if stats.decklist == site_link(decklist.id):
+        stats.decklist = None
+    db.session.flush()
+    return stats
+
+
+def link(decklist: Deck, stats: StatsDeck) -> Optional[StatsDeck]:
+    """Link a decklist to a statistics deck without a list (decoupling plan 11.2: the link may move over time).
+
+    Both belong to the same owner and have the same commander and partner (round 7). A statistics deck linked to the
+    list before is unlinked and keeps its games; it gets a free name ("Name 2") because the newly linked one takes the
+    list's name. The newly linked one takes the list's picture, source link and tags. Returns the statistics deck
+    unlinked by this, or None. Does not commit.
+    """
+    from app.i18n import _
+    from app.services.deck_edit_service import DeckEditError
+    if stats.player_id != decklist.player_id:
+        raise DeckEditError(_('You are not allowed to edit this deck.'))
+    if stats.decklist_id is not None and stats.decklist_id != decklist.id:
+        raise DeckEditError(_('This statistics deck already has a decklist.'))
+    if not _same_commander(decklist, stats):
+        raise DeckEditError(_('A decklist can only be linked to a statistics deck with the same commander.'))
+    old = stats_deck_of(decklist)
+    if old is not None and old.id == stats.id:
+        return None
+    if old is not None:
+        unlink(decklist)
+        if old.name == decklist.name:
+            old.name = _free_stats_name(old.player_id, decklist.name)
+        db.session.flush()
+    if stats.name != decklist.name:
+        clash = db.session.scalar(sa.select(StatsDeck.id).where(
+            StatsDeck.player_id == stats.player_id, StatsDeck.name == decklist.name, StatsDeck.id != stats.id))
+        if clash is None:
+            stats.name = decklist.name
+    stats.decklist_id = decklist.id
+    stats.image_uri = decklist.image_uri or stats.image_uri
+    if decklist.decklist or decklist.archidekt_id or not stats.decklist:
+        _copy_source(decklist, stats)       # its own external link stays when the list was built here (11.1.2)
+    db.session.flush()
+    copy_tags(decklist.id)
+    return old
+
+
 def set_archived(decklist: Deck, archived: bool, *, with_stats: bool) -> None:
     """Archive (or reactivate) a decklist; ``with_stats`` does the same to its linked statistics deck (round 7).
     Does not commit."""

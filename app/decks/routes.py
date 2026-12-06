@@ -187,12 +187,13 @@ def deck_edit(deck_id):
     form.primer.default = deck.primer or ''
     form.process()
 
-    from app.services.deck_link_service import stats_deck_of
+    from app.services.deck_link_service import stats_deck_of, stats_link_candidates
     from app.services.deck_version_service import current_label, played_label
     stats = stats_deck_of(deck)
     return render_template('decks/edit.html', form=form, deckname=deckname, current_version=current_label(deck),
                            played_version=played_label(deck), deck=deck, stats_deck=stats,
-                           stats_games=game_count(deck.id) if stats is not None else 0)
+                           stats_games=game_count(deck.id) if stats is not None else 0,
+                           stats_candidates=stats_link_candidates(deck))
 
 
 # --- Create, clone, detach and delete (spec S6a). Every route is login-protected and
@@ -425,6 +426,52 @@ def deck_create_stats_deck(deck_id):
     return redirect(url_for('decks.deck_edit', deck_id=deck.id))
 
 
+def _linked_message(old):
+    if old is not None:
+        flash(_('The statistics deck linked before keeps its games and is now called "%(name)s".', name=old.name))
+
+
+@bp.route('/<int:deck_id>/statistics-deck/link', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_link_stats_deck(deck_id):
+    """Link the list to another statistics deck of the owner with the same commander (decoupling plan 11.2)."""
+    from app.services.deck_link_service import link
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    stats_id = request.form.get('stats_id', type=int)
+    stats = db.session.get(StatsDeck, stats_id) if stats_id else None
+    if stats is None:
+        abort(404)
+    try:
+        old = link(deck, stats)
+    except DeckEditError as error:
+        db.session.rollback()
+        flash(str(error))
+        return redirect(url_for('decks.deck_edit', deck_id=deck.id))
+    write_audit_log('deck_stats_link', 'Deck', stats.id, f'List {deck.name} linked to statistics deck {stats.id}')
+    db.session.commit()
+    flash(_('"%(name)s" is now linked to this statistics deck: new games are recorded with it.', name=deck.name))
+    _linked_message(old)
+    return redirect(url_for('decks.deck_edit', deck_id=deck.id))
+
+
+@bp.route('/<int:deck_id>/statistics-deck/unlink', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_unlink_stats_deck(deck_id):
+    """Remove the link between the list and its statistics deck; both stay, the games too."""
+    from app.services.deck_link_service import unlink
+    deck = db.get_or_404(Deck, deck_id)
+    if not can_edit(deck, current_user):
+        abort(403)
+    stats = unlink(deck)
+    if stats is not None:
+        write_audit_log('deck_stats_unlink', 'Deck', stats.id, f'List {deck.name} unlinked from statistics deck')
+        db.session.commit()
+        flash(_('The list and the statistics deck "%(name)s" are no longer linked. Both stay.', name=stats.name))
+    return redirect(url_for('decks.deck_edit', deck_id=deck.id))
+
+
 def _own_stats_deck(stats_id):
     deck = db.get_or_404(StatsDeck, stats_id)
     if getattr(current_user, 'player_id', None) is None or deck.player_id != current_user.player_id:
@@ -462,6 +509,16 @@ def stats_deck_settings(deck_id):
                 new = link.bump_stats_deck(deck, action, comment)
                 played_after_new_version(deck, before, keep=keep)
                 flash(_('Deck version updated to %(version)s.', version=new))
+            elif action == 'link' and decklist is None:
+                target = db.session.get(Deck, request.form.get('decklist_id', type=int) or 0)
+                if target is None or not can_edit(target, current_user):
+                    abort(404)
+                _linked_message(link.link(target, deck))
+                flash(_('Linked to the decklist "%(name)s".', name=target.name))
+            elif action == 'unlink' and decklist is not None:
+                link.unlink(decklist)
+                flash(_('The list and the statistics deck "%(name)s" are no longer linked. Both stay.',
+                        name=deck.name))
             elif action == 'decklist' and decklist is None:
                 created = link.create_decklist_for(deck, current_user)
                 write_audit_log('deck_create', 'Deck', created.id, f'Decklist for statistics deck {deck.name}')
@@ -479,7 +536,8 @@ def stats_deck_settings(deck_id):
         return redirect(url_for('decks.stats_deck_settings', deck_id=deck.id))
     return render_template('decks/stats_settings.html', deck=deck, deck_id=deck.id, decklist=decklist,
                            current_version=current_label(deck), played_version=played_label(deck),
-                           games=link.game_count_of_stats(deck.id))
+                           games=link.game_count_of_stats(deck.id),
+                           candidates=link.decklist_link_candidates(deck) if decklist is None else [])
 
 def _cover_card_names(deck):
     """Names of the cards the cover may come from: the commander, the partner and every card line."""

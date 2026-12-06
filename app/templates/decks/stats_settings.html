@@ -57,10 +57,24 @@
                 <p class="ds-text">{{ _('Linked to the decklist "%(name)s".', name=decklist.name) }}</p>
                 <div class="ds-buttons">
                     <a class="ds-btn" href="{{ url_for('decks.deck_overview', deck_id=decklist.id) }}">{{ _('Open the decklist') }}</a>
+                    {{ action_form('unlink', _('Unlink')) }}
                 </div>
                 {% else %}
                 <p class="ds-text">{{ _('This statistics deck has no decklist on this site. A new decklist gets its name, commander and tags and is linked to it.') }}</p>
                 <div class="ds-buttons">{{ action_form('decklist', _('Create a decklist for this deck'), 'ds-primary') }}</div>
+                {% if candidates %}
+                <form action="" method="post" class="ds-stack" id="sds-link">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="link">
+                    <label class="ds-field">
+                        <span class="ds-label">{{ _('Or link one of your decklists with the same commander') }}</span>
+                        <select name="decklist_id" class="ds-input">
+                            {% for d in candidates %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    <div><button type="submit" class="ds-btn">{{ _('Link') }}</button></div>
+                </form>
+                {% endif %}
                 {% endif %}
             </section>
         </div>
