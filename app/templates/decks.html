@@ -12,12 +12,14 @@
 
 {% block content %}
 {% set initial_view = 'archived' if request.args.get('view') == 'archived' else 'active' %}
+{% set initial_mode = 'cedh' if request.args.get('mode') == 'cedh' else 'casual' %}
 <div id="my-deck-stats"
      data-player-id="{{ spieler.id }}"
      data-player-name="{{ spieler.name }}"
      data-owner="{{ 'true' if owner else 'false' }}"
      data-can-reactivate="{{ 'true' if (owner or is_maintainer) else 'false' }}"
      data-view="{{ initial_view }}"
+     data-mode="{{ initial_mode }}"
      data-dearchive-url="{{ url_for('decks.dearchive', deck_id=0) }}">
 
     <header class="dash-head mds-head">
@@ -51,6 +53,13 @@
         <input type="search" id="mds-search" class="mds-input mds-input--search"
                placeholder="{{ _('Search deck, commander or tag&#8230;') }}" autocomplete="off">
         <div class="mds-controls__spacer"></div>
+        {# Deck modes: a deck is in casual mode with no games or one casual game, in cEDH mode with one cEDH game. #}
+        <div class="seg" role="group" aria-label="{{ _('Game mode') }}">
+            <button type="button" class="seg__btn{% if initial_mode == 'casual' %} active{% endif %}"
+                    data-mode="casual" aria-pressed="{{ 'true' if initial_mode == 'casual' else 'false' }}">{{ _('Casual') }}</button>
+            <button type="button" class="seg__btn{% if initial_mode == 'cedh' %} active{% endif %}"
+                    data-mode="cedh" aria-pressed="{{ 'true' if initial_mode == 'cedh' else 'false' }}">{{ _('cEDH') }}</button>
+        </div>
         <div class="seg" role="group" aria-label="{{ _('Deck status') }}">
             <button type="button" class="seg__btn{% if initial_view == 'active' %} active{% endif %}"
                     data-view="active" aria-pressed="{{ 'true' if initial_view == 'active' else 'false' }}">{{ _('Active') }}</button>

@@ -614,3 +614,16 @@ Done after 3c:
 Still open:
 
 - Production: the owner applies 026, 027 and 028 in number order before deploying this branch (README).
+
+## 13. Owner decisions after the integrity review (6.12.2026)
+
+| Topic | Decision | Built |
+|-------|----------|-------|
+| Deck mode | A deck is not "casual" or "cEDH" as a whole. Casual mode lists decks with no games or at least one casual game; cEDH mode lists decks with at least one cEDH game. A deck may be in both, and in a mode only that mode's games count. | `deck_mode_service.in_mode_clause`; dashboard deck counts, highlights, aggregate Elo, pod builder; migration 029 (`v_color_usage_player`). The rating counts casual games only and never excludes a deck as a whole. |
+| Deck Stats switch | My Deck Stats gets a Casual / cEDH switch next to Active / Archived. | `decks.html`, `mydeckstats.js`, `/api/userdecks[/archive]/<id>?mode=cedh`. No Elo in cEDH mode. |
+| Commander change | A new commander on a list with a played statistics deck only unlinks it. Nothing is renamed, archived or created automatically. On the list's Settings the owner links an unlinked statistics deck with the same commander (archived ones included, reactivated on link) or creates a new one; when an old one has the list's name, the owner chooses between "renamed" and "renamed and archived". | `deck_link_service.commander_changed`, `make_name_free`, `stats_name_clash`; `deck_create_stats_deck`; `edit.html` |
+| Source reloads | A reload (the nightly one or "apply") that brings a new commander only unlinks, even for a statistics deck without games. | `follow_commander_board(automatic=True)` in `deck_service.update_decklist` and `scripts/fetch_card_data.py` |
+| Image route | `/decks/<id>/image` looks up the statistics deck first (both pages that link here pass a statistics deck id). | `decks/routes.py` `_image_target` |
+| Restore | Overriding a list with another commander is allowed with a warning and unlinks it. A restore never deletes from the statistics (replace mode keeps every statistics deck). | `restore_service` (`deck_plan` warning, `_restore_decks`, `_clear`), `backup/preview.html`, `backup/done.html` |
+| Renames | Past games show the current name of the statistics deck. Correct as built. | — |
+| Retired status | Dropped with 028; the one retired-but-active deck locally may lose the mark. Accepted. | — |

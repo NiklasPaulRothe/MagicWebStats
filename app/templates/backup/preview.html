@@ -40,6 +40,7 @@
                         {% if d.games %}{{ ngettext('It has %(num)s game.', 'It has %(num)s games.', d.games) }}{% endif %}
                         <br>
                         <label><input type="radio" name="deck_{{ d.index }}" value="skip" checked> {{ _('skip') }}</label>
+                        {% if d.warning %}<br><strong>{{ _('Warning:') }}</strong> {{ d.warning }}{% endif %}
                         {% if d.override_allowed %}
                         <label><input type="radio" name="deck_{{ d.index }}" value="override"> {{ _('override (a snapshot of your deck is saved first)') }}</label>
                         {% else %}

@@ -187,13 +187,14 @@ def deck_edit(deck_id):
     form.primer.default = deck.primer or ''
     form.process()
 
-    from app.services.deck_link_service import stats_deck_of, stats_link_candidates
+    from app.services.deck_link_service import stats_deck_of, stats_link_candidates, stats_name_clash
     from app.services.deck_version_service import current_label, played_label
     stats = stats_deck_of(deck)
     return render_template('decks/edit.html', form=form, deckname=deckname, current_version=current_label(deck),
                            played_version=played_label(deck), deck=deck, stats_deck=stats,
                            stats_games=game_count(deck.id) if stats is not None else 0,
-                           stats_candidates=stats_link_candidates(deck))
+                           stats_candidates=stats_link_candidates(deck),
+                           stats_name_clash=None if stats is not None else stats_name_clash(deck))
 
 
 # --- Create, clone, detach and delete (spec S6a). Every route is login-protected and
@@ -415,6 +416,17 @@ def deck_create_stats_deck(deck_id):
     if stats_deck_of(deck) is not None:
         flash(_('This list already has a statistics deck.'))
         return redirect(url_for('decks.deck_edit', deck_id=deck.id))
+    from app.services.deck_link_service import make_name_free, stats_name_clash
+    clash = stats_name_clash(deck)
+    if clash is not None:
+        # An old statistics deck has this name: the owner decides what happens to it (rename it, or rename and
+        # archive it). Linking it instead is the other form on the page.
+        choice = request.form.get('old_action')
+        if choice not in ('rename', 'archive'):
+            flash(_('Another statistics deck already has the name "%(name)s". Choose what happens to it.',
+                    name=deck.name))
+            return redirect(url_for('decks.deck_edit', deck_id=deck.id))
+        make_name_free(clash, archive=choice == 'archive')
     stats = create_stats_deck(deck)
     if stats is None:
         db.session.rollback()
@@ -563,12 +575,14 @@ def _card_images(name):
 def _image_target(deck_id):
     """The deck whose cover is changed: the decklist with this id, else the statistics deck with this id (its
     linked decklist when it has one; the statistics deck itself for a deck without a list). 404 when neither."""
-    deck = db.session.get(models.Deck, deck_id)
-    if deck is None:
-        stats = db.get_or_404(models.StatsDeck, deck_id)
-        deck = db.session.get(models.Deck, stats.decklist_id) if stats.decklist_id else None
-        deck = deck or stats
-    return deck
+    # Both pages that link here (the statistics page and the statistics deck's settings) pass a STATISTICS deck id.
+    # A decklist can have the same number (ids were equal when the tables were split), so the statistics deck
+    # is looked up first; a decklist id is only used when no statistics deck has it.
+    stats = db.session.get(models.StatsDeck, deck_id)
+    if stats is None:
+        return db.get_or_404(models.Deck, deck_id)
+    deck = db.session.get(models.Deck, stats.decklist_id) if stats.decklist_id else None
+    return deck or stats
 
 
 def _stats_page_after_image(deck):

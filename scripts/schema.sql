@@ -1134,21 +1134,19 @@ JOIN magic_stats_owner.colors c ON cic.color = c.name
 WHERE g.cedh = false
 GROUP BY c.name;
 
--- Decks per player and colour: active decks that are not cEDH decks by their games (more than half of the games
--- cEDH; no games = casual). decks.cedh is no longer used (migration deckbuilder/026).
+-- Decks per player and colour: active decks in casual mode (no games, or at least one casual game; a deck may be in
+-- both modes). decks.cedh is no longer used (migrations deckbuilder/026, 029).
 CREATE OR REPLACE VIEW magic_stats_owner.v_color_usage_player AS
-WITH deck_mode AS (
-    SELECT p.deck_id,
-           COUNT(*) FILTER (WHERE g.cedh) * 2 > COUNT(*) AS is_cedh
-    FROM magic_stats_owner.participants p
-    JOIN magic_stats_owner.games g ON g.id = p.game_id
-    GROUP BY p.deck_id
-),
-casual_decks AS (
+WITH casual_decks AS (
     SELECT d.id, d.player_id, d.color_identity
     FROM magic_stats_owner.decks d
-    LEFT JOIN deck_mode m ON m.deck_id = d.id
-    WHERE d.active = true AND COALESCE(m.is_cedh, false) = false
+    WHERE d.active = true
+      AND (
+          EXISTS (SELECT 1 FROM magic_stats_owner.participants p
+                  JOIN magic_stats_owner.games g ON g.id = p.game_id
+                  WHERE p.deck_id = d.id AND g.cedh IS NOT TRUE)
+          OR NOT EXISTS (SELECT 1 FROM magic_stats_owner.participants p WHERE p.deck_id = d.id)
+      )
 )
 SELECT
     p.name AS "Player",

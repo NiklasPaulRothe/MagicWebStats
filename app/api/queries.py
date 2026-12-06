@@ -188,7 +188,12 @@ class UserDeckArchiveResult(TypedDict):
     tags: list[str]
 
 
-def _player_win_turn_subqueries(player_id: int):
+def _mode_filter(cedh: bool):
+    """The game condition of a deck-stats mode: cEDH games, or casual games (``games.cedh`` NULL counts as casual)."""
+    return Game.cedh.is_(True) if cedh else Game.cedh.is_not(True)
+
+
+def _player_win_turn_subqueries(player_id: int, cedh: bool = False):
     """Correlated (avg win turn, counted wins) for ``player_id`` piloting ``Deck``.
 
     Mirrors get_deck_data's avg_win_turns / win_turns_count but restricted to
@@ -203,6 +208,7 @@ def _player_win_turn_subqueries(player_id: int):
         .where(Game.winner_id == Participant.player_id)
         .where(Participant.deck_id == StatsDeck.id)
         .where(Participant.player_id == player_id)
+        .where(_mode_filter(cedh))
     )
     avg_win_turns = (
         base.add_columns(func.round(func.avg(Game.turns), 2))
@@ -223,20 +229,25 @@ def _player_win_turn_subqueries(player_id: int):
 # ---------------------------------------------------------------------------
 
 
-def get_user_decks_archive(session: Session, player_id: int) -> list[UserDeckArchiveResult]:
+def get_user_decks_archive(session: Session, player_id: int, cedh: bool = False) -> list[UserDeckArchiveResult]:
     """Return archived (inactive) decks for a given player with game/win stats.
 
     Replicates the raw SQL from the /api/userdecks/archive/<spieler> endpoint.
     Results are ordered by deck name ascending.
     Color images are queried separately per deck for SQLite compatibility.
+
+    ``cedh`` picks the mode (deck_mode_service): the deck list and every number use only the games of that mode.
     """
+    from app.services.deck_mode_service import in_mode_clause
 
     # Correlated subquery: game count for this player-deck combination
     game_count = (
         select(func.count())
         .select_from(Participant)
+        .join(Game, Game.id == Participant.game_id)
         .where(Participant.deck_id == StatsDeck.id)
         .where(Participant.player_id == player_id)
+        .where(_mode_filter(cedh))
         .correlate(StatsDeck)
         .scalar_subquery()
     )
@@ -249,6 +260,7 @@ def get_user_decks_archive(session: Session, player_id: int) -> list[UserDeckArc
         .where(Game.winner_id == Participant.player_id)
         .where(Participant.deck_id == StatsDeck.id)
         .where(Participant.player_id == player_id)
+        .where(_mode_filter(cedh))
         .correlate(StatsDeck)
         .scalar_subquery()
     )
@@ -268,10 +280,11 @@ def get_user_decks_archive(session: Session, player_id: int) -> list[UserDeckArc
         .join(Participant, Participant.game_id == Game.id)
         .where(Participant.deck_id == StatsDeck.id)
         .where(Participant.player_id == player_id)
+        .where(_mode_filter(cedh))
         .correlate(StatsDeck)
         .scalar_subquery()
     )
-    avg_win_turns, win_turns_count = _player_win_turn_subqueries(player_id)
+    avg_win_turns, win_turns_count = _player_win_turn_subqueries(player_id, cedh)
 
     # Main query: inactive decks for the specified player
     stmt = (
@@ -292,6 +305,7 @@ def get_user_decks_archive(session: Session, player_id: int) -> list[UserDeckArc
         )
         .where(StatsDeck.player_id == player_id)
         .where(StatsDeck.active == False)  # noqa: E712
+        .where(in_mode_clause(StatsDeck.id, cedh))
         .order_by(StatsDeck.name)
     )
 
@@ -325,7 +339,7 @@ def get_user_decks_archive(session: Session, player_id: int) -> list[UserDeckArc
                 win_turns_count=row.win_turns_count or 0,
                 decklist=row.decklist,
                 image_uri=row.image_uri,
-                elo=float(row.elo) if row.elo is not None else None,
+                elo=float(row.elo) if row.elo is not None and not cedh else None,   # cEDH games are not rated
                 color_imgs=color_imgs,
                 tags=_get_tags_for_deck(session, row.id),
             )
@@ -829,7 +843,7 @@ def get_game_years(session: Session) -> list[int]:
     return [row.year for row in rows]
 
 
-def get_user_decks(session: Session, player_id: int) -> list[UserDeckResult]:
+def get_user_decks(session: Session, player_id: int, cedh: bool = False) -> list[UserDeckResult]:
     """Return active deck statistics for a specific player.
 
     Replicates the raw SQL from the /api/userdecks/<spieler> endpoint.
@@ -837,25 +851,31 @@ def get_user_decks(session: Session, player_id: int) -> list[UserDeckResult]:
     date, win count, winrate, decklist URL, color images, and tags.
 
     Results are ordered by deck name ascending.
+
+    ``cedh`` picks the mode (deck_mode_service): the deck list and every number use only the games of that mode.
     """
+    from app.services.deck_mode_service import in_mode_clause
 
     # Correlated subquery: game count for this player+deck combination
     game_count = (
         select(func.count())
         .select_from(Participant)
+        .join(Game, Game.id == Participant.game_id)
         .where(Participant.deck_id == StatsDeck.id)
         .where(Participant.player_id == player_id)
+        .where(_mode_filter(cedh))
         .correlate(StatsDeck)
         .scalar_subquery()
     )
 
     # Correlated subquery: last played date (MAX of game dates across ALL
-    # participants for that deck, not just this player)
+    # participants for that deck, not just this player), in this mode
     last_played = (
         select(func.max(Game.date))
         .select_from(Game)
         .join(Participant, Participant.game_id == Game.id)
         .where(Participant.deck_id == StatsDeck.id)
+        .where(_mode_filter(cedh))
         .correlate(StatsDeck)
         .scalar_subquery()
     )
@@ -868,6 +888,7 @@ def get_user_decks(session: Session, player_id: int) -> list[UserDeckResult]:
         .where(Game.winner_id == Participant.player_id)
         .where(Participant.deck_id == StatsDeck.id)
         .where(Participant.player_id == player_id)
+        .where(_mode_filter(cedh))
         .correlate(StatsDeck)
         .scalar_subquery()
     )
@@ -880,7 +901,7 @@ def get_user_decks(session: Session, player_id: int) -> list[UserDeckResult]:
         Numeric(10, 2),
     )
 
-    avg_win_turns, win_turns_count = _player_win_turn_subqueries(player_id)
+    avg_win_turns, win_turns_count = _player_win_turn_subqueries(player_id, cedh)
 
     # Main query: active decks belonging to the specified player
     stmt = (
@@ -901,6 +922,7 @@ def get_user_decks(session: Session, player_id: int) -> list[UserDeckResult]:
         )
         .where(StatsDeck.player_id == player_id)
         .where(StatsDeck.active == True)  # noqa: E712
+        .where(in_mode_clause(StatsDeck.id, cedh))
         .order_by(StatsDeck.name)
     )
 
@@ -926,7 +948,7 @@ def get_user_decks(session: Session, player_id: int) -> list[UserDeckResult]:
                 win_turns_count=row.win_turns_count or 0,
                 decklist=row.decklist,
                 image_uri=row.image_uri,
-                elo=float(row.elo) if row.elo is not None else None,
+                elo=float(row.elo) if row.elo is not None and not cedh else None,   # cEDH games are not rated
                 color_imgs=color_imgs,
                 tags=tags,
             )

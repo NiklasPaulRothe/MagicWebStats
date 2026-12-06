@@ -124,7 +124,8 @@ def test_other_formats_do_not_follow_the_board(app, base):
     assert _deck().commander == "Leader"
 
 
-def test_a_new_commander_with_games_spawns_a_new_statistics_deck(app, base):
+def test_a_new_commander_with_games_only_unlinks_the_statistics_deck(app, base):
+    # Owner decision (6.12.2026): nothing is renamed, archived or created; the owner decides on the Settings tab.
     _add_game()
     old_id = _stats().id
     line = _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == "Leader"))
@@ -134,13 +135,66 @@ def test_a_new_commander_with_games_spawns_a_new_statistics_deck(app, base):
     from app.models import StatsDeck
     from app.services.deck_link_service import stats_deck_of
     old = _db.session.get(StatsDeck, old_id)
-    new = stats_deck_of(_deck())
-    assert old.decklist_id is None and old.commander == "Leader" and old.name == "Elves (Leader)"
-    assert new.id != old_id and new.name == "Elves" and new.commander == "Other Boss"
+    assert stats_deck_of(_deck()) is None
+    assert old.decklist_id is None and old.commander == "Leader" and old.name == "Elves" and old.active
+    assert _db.session.scalar(sa.select(sa.func.count()).select_from(StatsDeck)
+                              .where(StatsDeck.player_id == 1, StatsDeck.commander == "Other Boss")) == 0
     assert _db.session.scalar(sa.select(sa.func.count()).select_from(Participant)
                               .where(Participant.deck_id == old_id)) == 1           # the games stay
-    assert _db.session.scalar(sa.select(sa.func.count()).select_from(Participant)
-                              .where(Participant.deck_id == new.id)) == 0
+
+
+def test_the_owner_links_an_unlinked_statistics_deck_with_the_same_commander(app, base):
+    """After a commander change and back, the old statistics deck is offered and linked again (reactivated)."""
+    _add_game()
+    old_id = _stats().id
+    line = _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == "Leader"))
+    svc.remove_lines(_deck(), _alice(), [line.id])
+    svc.add_card(_deck(), _alice(), "Other Boss", board=_board(1, "commander"))
+    _db.session.commit()
+    from app.models import StatsDeck
+    from app.services.deck_link_service import link, stats_link_candidates
+    _db.session.get(StatsDeck, old_id).active = False                     # the owner archived it meanwhile
+    boss = _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == "Other Boss"))
+    svc.remove_lines(_deck(), _alice(), [boss.id])
+    svc.add_card(_deck(), _alice(), "Leader", board=_board(1, "commander"))
+    _db.session.commit()
+    assert [s.id for s in stats_link_candidates(_deck())] == [old_id]
+    link(_deck(), _db.session.get(StatsDeck, old_id))
+    _db.session.commit()
+    old = _db.session.get(StatsDeck, old_id)
+    assert old.decklist_id == 1 and old.active
+
+
+def test_a_new_statistics_deck_asks_about_the_old_one_with_the_same_name(app, base):
+    _add_game()
+    old_id = _stats().id
+    line = _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == "Leader"))
+    svc.remove_lines(_deck(), _alice(), [line.id])
+    svc.add_card(_deck(), _alice(), "Other Boss", board=_board(1, "commander"))
+    _db.session.commit()
+    client = _client(app, 1)
+    r = client.post("/decks/1/statistics-deck", follow_redirects=True)
+    assert b"Choose what happens to it" in r.data
+    from app.models import StatsDeck
+    from app.services.deck_link_service import stats_deck_of
+    assert stats_deck_of(_deck()) is None
+    client.post("/decks/1/statistics-deck", data={"old_action": "archive"})
+    old = _db.session.get(StatsDeck, old_id)
+    new = stats_deck_of(_deck())
+    assert old.name == "Elves (Leader)" and not old.active and old.decklist_id is None
+    assert new is not None and new.id != old_id and new.name == "Elves" and new.commander == "Other Boss"
+
+
+def test_a_reload_from_the_source_only_unlinks(app, base):
+    from tests.split_helpers import link_stats_decks
+    from app.services.deck_edit_service import follow_commander_board
+    link_stats_decks(1)
+    line = _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == "Leader"))
+    line.name = "Other Boss"                                               # the source brought a new commander
+    _db.session.flush()
+    assert follow_commander_board(_deck(), automatic=True)
+    _db.session.commit()
+    assert _stats().decklist_id is None and _stats().commander == "Leader"
 
 
 def test_a_new_commander_without_games_changes_the_statistics_deck(app, base):
@@ -161,7 +215,7 @@ def test_the_route_tells_the_user_about_the_new_statistics_deck(app, base):
     board_id = _board(1, "commander").id
     r = _client(app, 1).post("/decks/1/cards", data={"name": "Other Boss", "board_id": board_id},
                              follow_redirects=True)
-    assert r.status_code == 200 and b"new statistics deck" in r.data
+    assert r.status_code == 200 and b"no longer linked to its statistics deck" in r.data
 
 
 def test_the_new_commander_page_is_gone(app, base):

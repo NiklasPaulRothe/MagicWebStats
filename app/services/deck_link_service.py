@@ -83,6 +83,24 @@ def stats_name_taken(player_id: int, name: str, decklist_id: Optional[int] = Non
 
 # --- creating and linking -------------------------------------------------------------------------
 
+def stats_name_clash(decklist: Deck) -> Optional[StatsDeck]:
+    """The unlinked statistics deck of the owner that has the list's name (it blocks a new statistics deck), or None."""
+    with db.session.no_autoflush:
+        return db.session.scalar(sa.select(StatsDeck).where(
+            StatsDeck.player_id == decklist.player_id, StatsDeck.name == decklist.name,
+            StatsDeck.decklist_id.is_(None)))
+
+
+def make_name_free(stats: StatsDeck, archive: bool) -> None:
+    """Rename an unlinked statistics deck to "Name (Commander)" (a free variant) so a new one may take its name, and
+    archive it when asked. Its games stay; past games show the new name. Does not commit."""
+    label = stats.commander + (f' + {stats.partner}' if stats.partner else '')
+    stats.name = _free_stats_name(stats.player_id, f'{stats.name} ({label})')
+    if archive:
+        stats.active = False
+    db.session.flush()
+
+
 def create_stats_deck(decklist: Deck) -> Optional[StatsDeck]:
     """A statistics deck for a decklist that has none, linked to it (QOL action, and step 3a for every new deck).
 
@@ -214,13 +232,14 @@ def _free_stats_name(player_id: int, base: str) -> str:
     return candidate
 
 
-def commander_changed(decklist: Deck) -> Optional[StatsDeck]:
-    """The decklist's commander changed (it follows the Commander board). Returns its statistics deck afterwards.
+def commander_changed(decklist: Deck, automatic: bool = False) -> Optional[StatsDeck]:
+    """The decklist's commander changed (it follows the Commander board). Returns its statistics deck afterwards
+    (None when the link broke).
 
-    The statistics deck is never changed to another commander (owner, round 7). With games, the link breaks: the
-    old statistics deck keeps its games and is renamed "Name (Old Commander)", and a new statistics deck with the
-    list's name and new commander is linked (round 8). A statistics deck without games has nothing to keep, so it
-    simply takes the new commander. The user is told what happened. Does not commit.
+    The statistics deck is never changed to another commander with games (owner, round 7). With games, or when
+    ``automatic`` (a reload from the source site, which nobody watches), the link only breaks; the user decides what
+    happens next (link another statistics deck with this commander, create a new one, archive the old one). A
+    statistics deck without games, changed by the user, simply takes the new commander. Does not commit.
     """
     from app.i18n import _
     stats = stats_deck_of(decklist)
@@ -229,18 +248,21 @@ def commander_changed(decklist: Deck) -> Optional[StatsDeck]:
     if (stats.commander, stats.partner) == (decklist.commander, decklist.partner):
         return stats
     games = game_count(decklist.id)
-    if not games:
+    if not games and not automatic:
         stats.commander, stats.partner, stats.color_identity = (
             decklist.commander, decklist.partner, decklist.color_identity)
         return stats
-    old_label = stats.commander + (f' + {stats.partner}' if stats.partner else '')
-    stats.name = _free_stats_name(stats.player_id, f'{stats.name} ({old_label})')
+    # The link breaks and nothing else happens: the old statistics deck keeps its name, its games and its active
+    # state, and no new one is made. The owner decides on the list's Settings tab (link a statistics deck with
+    # this commander, or create a new one, and what happens to the old one).
     stats.decklist_id = None
+    if stats.decklist == site_link(decklist.id):
+        stats.decklist = None
     db.session.flush()
-    new = create_stats_deck(decklist)
-    notify(_('The commander changed, so this list now has a new statistics deck. The old one keeps its %(games)s '
-             'games and is now called "%(name)s".', games=games, name=stats.name))
-    return new
+    notify(_('The commander changed, so this list is no longer linked to its statistics deck "%(name)s" (%(games)s '
+             'games). Open the list\'s Settings to link another statistics deck or create a new one.',
+             name=stats.name, games=games))
+    return None
 
 
 def release_stats_deck(decklist: Deck, action: str) -> None:
@@ -328,6 +350,7 @@ def link(decklist: Deck, stats: StatsDeck) -> Optional[StatsDeck]:
         if clash is None:
             stats.name = decklist.name
     stats.decklist_id = decklist.id
+    stats.active = bool(decklist.active)        # an archived statistics deck comes back with its active list
     stats.image_uri = decklist.image_uri or stats.image_uri
     if decklist.decklist or decklist.archidekt_id or not stats.decklist:
         _copy_source(decklist, stats)       # its own external link stays when the list was built here (11.1.2)

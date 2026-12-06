@@ -298,17 +298,25 @@ def _add_game(deck_id):
                                          ParticipantInput(player_id=2, deck_id=deck_id)])
 
 
-def test_a_deck_with_games_is_overridden_only_by_the_same_deck(app, base):
+def test_another_commander_warns_and_unlinks_the_statistics_deck(app, base):
+    # Owner decision (6.12.2026): the override is allowed with a warning; the list is unlinked and its statistics
+    # deck keeps its games, name and commander. A restore never changes or deletes statistics.
+    from app.models import StatsDeck
     data = _backup()
     _add_game(1)
     plan = {r['name']: r for r in restore_service.deck_plan(1, data, 'merge')}
-    assert plan['Elves']['override_allowed'] and plan['Elves']['games'] >= 1
+    assert plan['Elves']['override_allowed'] and plan['Elves']['games'] >= 1 and not plan['Elves']['warning']
     data['decks'][0]['commander'] = 'Someone Else'
     plan = {r['name']: r for r in restore_service.deck_plan(1, data, 'merge')}
-    assert not plan['Elves']['override_allowed'] and plan['Elves']['reason']
+    assert plan['Elves']['override_allowed'] and plan['Elves']['warning']
+    stats = _db.session.scalar(sa.select(StatsDeck).where(StatsDeck.decklist_id == 1))
+    assert stats is not None
     report = restore_service.apply(_user(1), data, 'merge', {'0': 'override'})
-    assert report['overridden'] == [] and 'Elves' in {s['name'] for s in report['skipped']}
-    assert _db.session.get(Deck, 1).commander == 'Leader'
+    _db.session.commit()
+    assert report['overridden'] == ['Elves'] and [w['name'] for w in report['warnings']] == ['Elves']
+    assert _db.session.get(Deck, 1).commander == 'Someone Else'
+    stats = _db.session.get(StatsDeck, stats.id)
+    assert stats.decklist_id is None and stats.commander == 'Leader'
 
 
 def test_override_of_a_deck_with_games_keeps_its_identity(app, base):

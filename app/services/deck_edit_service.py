@@ -413,10 +413,11 @@ def commander_board_names(deck_id: int) -> list[str]:
     return out
 
 
-def follow_commander_board(deck: Deck) -> bool:
+def follow_commander_board(deck: Deck, automatic: bool = False) -> bool:
     """Take the commander, partner and colour identity from the Commander board. Returns True on a change.
 
-    Only for formats with Commander rules and a non-empty board. Does not commit."""
+    Only for formats with Commander rules and a non-empty board. ``automatic``: the board came from a source site
+    (a reload, possibly the nightly one); a new commander then only unlinks the statistics deck. Does not commit."""
     from app.models import COMMANDER_RULE_FORMATS
     from app.services.deck_view_service import name_keys
     if deck.format not in COMMANDER_RULE_FORMATS:
@@ -445,7 +446,7 @@ def follow_commander_board(deck: Deck) -> bool:
     # Its own kind: an undo of the board edit changes the board back, and the commander follows it again.
     record_event(deck.id, 'commander', {k: [before[k], after[k]] for k in before if before[k] != after[k]})
     from app.services.deck_link_service import commander_changed
-    commander_changed(deck)
+    commander_changed(deck, automatic=automatic)
     return True
 
 

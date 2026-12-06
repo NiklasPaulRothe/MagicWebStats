@@ -18,6 +18,10 @@
         {% if report.removed %}<li>{{ _('Removed before the restore: %(decks)s decks, %(entries)s collection entries.', decks=report.removed.decks, entries=report.removed.entries) }}</li>{% endif %}
         {% if report.snapshots_skipped %}<li>{{ _('Snapshots left out (a deck has at most 50): %(n)s', n=report.snapshots_skipped) }}</li>{% endif %}
     </ul>
+    {% if report.warnings %}
+    <h2>{{ _('Warnings') }}</h2>
+    <ul>{% for w in report.warnings %}<li>{{ w.name }}: {{ w.reason }}</li>{% endfor %}</ul>
+    {% endif %}
     {% if report.skipped %}
     <h2>{{ _('Skipped decks') }}</h2>
     <ul>{% for s in report.skipped %}<li>{{ s.name }}: {{ s.reason }}</li>{% endfor %}</ul>

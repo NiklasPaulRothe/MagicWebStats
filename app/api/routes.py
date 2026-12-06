@@ -61,7 +61,7 @@ def deck_data():
 @bp.route('/userdecks/archive/<spieler>')
 @login_required
 def userdecks_archive(spieler):
-    results = queries.get_user_decks_archive(db.session, spieler)
+    results = queries.get_user_decks_archive(db.session, spieler, cedh=request.args.get('mode') == 'cedh')
     for r in results:
         if not r['color_imgs']:
             r['color_imgs'] = resolve_color_images(r['color_identity'])
@@ -71,7 +71,7 @@ def userdecks_archive(spieler):
 @bp.route('/userdecks/<spieler>')
 @login_required
 def userdecks(spieler):
-    results = queries.get_user_decks(db.session, spieler)
+    results = queries.get_user_decks(db.session, spieler, cedh=request.args.get('mode') == 'cedh')
     for r in results:
         if not r['color_imgs']:
             r['color_imgs'] = resolve_color_images(r['color_identity'])

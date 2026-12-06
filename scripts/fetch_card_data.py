@@ -247,6 +247,11 @@ def reload_all_decks():
                 # Same as "apply" after "Check for changes" (spec S8, owner decision Q6): the card
                 # list follows the source and the owner's collection marks are kept.
                 reload_keeping_marks(deck)
+                # The commander follows the board. Nobody watches the nightly run, so a new commander only
+                # unlinks the statistics deck (the owner decides on the list's Settings tab).
+                from app.services.deck_edit_service import follow_commander_board
+                follow_commander_board(deck, automatic=True)
+                _db.session.commit()
                 reloaded += 1
                 time.sleep(1)
             except Exception as e:

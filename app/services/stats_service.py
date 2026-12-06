@@ -18,7 +18,7 @@ from app.models import (
     Player, StatsDeck, Deck, ColorIdentity, ColorComponent, Color,
     Participant, Game, DeckComponent,
 )
-from app.services.deck_mode_service import cedh_deck_clause
+from app.services.deck_mode_service import in_mode_clause
 
 logger = logging.getLogger(__name__)
 
@@ -874,7 +874,7 @@ def get_deck_highlights(player_id: int, min_games_best: int = 5) -> dict:
         sa.select(StatsDeck.id, StatsDeck.name, StatsDeck.commander, StatsDeck.elo_rating)
         .where(StatsDeck.player_id == player_id)
         .where(StatsDeck.active == True)  # noqa: E712
-        .where(sa.not_(cedh_deck_clause(StatsDeck.id)))      # cEDH decks by their games (decks.cedh is gone)
+        .where(in_mode_clause(StatsDeck.id, False))          # casual mode (deck_mode_service)
         .where(StatsDeck.elo_rating.is_not(None))
         .where(StatsDeck.elo_games >= 5)
         .order_by(StatsDeck.elo_rating.desc(), StatsDeck.name)
@@ -1047,7 +1047,7 @@ def get_aggregate_elo(player_id: int) -> int | None:
         sa.select(func.avg(StatsDeck.elo_rating))
         .where(StatsDeck.player_id == player_id)
         .where(StatsDeck.active == True)  # noqa: E712
-        .where(sa.not_(cedh_deck_clause(StatsDeck.id)))      # cEDH decks by their games (decks.cedh is gone)
+        .where(in_mode_clause(StatsDeck.id, False))          # casual mode (deck_mode_service)
         .where(StatsDeck.elo_rating.is_not(None))  # exclude unrated decks (NULL)
         .where(StatsDeck.elo_games >= 5)  # and decks below the 5-game gate
     )
@@ -1657,7 +1657,7 @@ def compute_playgroup_dashboard(cedh: bool = False) -> dict:
     active_decks = db.session.scalar(
         sa.select(func.count()).select_from(StatsDeck)
         .where(StatsDeck.active.is_(True),
-               cedh_deck_clause(StatsDeck.id) if cedh else sa.not_(cedh_deck_clause(StatsDeck.id)))
+               in_mode_clause(StatsDeck.id, bool(cedh)))
     ) or 0
 
     if cedh:

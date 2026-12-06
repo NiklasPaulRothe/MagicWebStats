@@ -3,7 +3,7 @@
 Merge (the default) adds what is missing. Replace first removes the user's decks without games, the folders,
 the collection, the acquire lists and the settings (board templates, saved views and presets). Decks with games
 are never deleted. A deck whose name the user already has is skipped unless the user chose "override" for it;
-a deck with games can only be overridden by the same deck (same commander, partner and colour identity).
+overriding a deck with another commander unlinks it from its statistics deck. A restore never deletes statistics.
 Cards are found by Scryfall id, else by name (owned printing first); a card found neither way is reported.
 """
 from __future__ import annotations
@@ -154,17 +154,19 @@ def deck_plan(player_id: int, data: dict, mode: str) -> list[dict]:
         name = _str(backup.get('name')).strip()
         deck = existing.get(name)
         games = game_count(deck.id) if deck is not None else 0
+        from app.services.deck_link_service import stats_deck_of
+        linked = deck is not None and stats_deck_of(deck) is not None
         if deck is not None and mode == 'replace' and games == 0:
             deck = None                                  # replace deletes it first, so it is new again
         row = {'index': index, 'name': name, 'lines': len(_list(backup.get('lines'))), 'status': 'new',
-               'games': games, 'override_allowed': True, 'reason': None}
+               'games': games, 'override_allowed': True, 'reason': None, 'warning': None}
         if deck is not None:
             row['status'] = 'exists'
-            if games and not _same_deck(deck, backup):
-                row['override_allowed'] = False
-                row['reason'] = _t('The deck has games and the backup has another commander, partner or colour '
-                                   'identity.')
-            elif len(list(db.session.scalars(sa.select(DeckSnapshot.id).where(DeckSnapshot.deck_id == deck.id)))) \
+            if linked and not _same_deck(deck, backup):
+                # Allowed, with a warning: the list is unlinked from its statistics deck, which keeps its games.
+                row['warning'] = _t('The backup has another commander, partner or colour identity. The list will '
+                                    'be unlinked from its statistics deck (it keeps its games).')
+            if len(list(db.session.scalars(sa.select(DeckSnapshot.id).where(DeckSnapshot.deck_id == deck.id)))) \
                     >= MAX_SNAPSHOTS:
                 row['override_allowed'] = False
                 row['reason'] = _t('The deck already has %(max)s snapshots, so no safety copy can be made.',
@@ -258,7 +260,7 @@ def _purge_deck_rows(deck_id: int) -> None:
     snapshots = sa.select(DeckSnapshot.id).where(DeckSnapshot.deck_id == deck_id)
     db.session.execute(sa.delete(DeckSnapshotLine).where(DeckSnapshotLine.snapshot_id.in_(snapshots)))
     db.session.execute(sa.delete(DeckSnapshotBoard).where(DeckSnapshotBoard.snapshot_id.in_(snapshots)))
-    # Achievements belong to the statistics deck: delete_deck removes an unplayed one with its achievements.
+    # Achievements belong to the statistics deck, which a restore never deletes.
     for model in (DeckSnapshot, DeckBoard, DeckTag, CardTag, DeckViewSettings, SearchPreset,
                   AcquireItem, DeckEvent):
         db.session.execute(sa.delete(model).where(model.deck_id == deck_id))
@@ -274,7 +276,7 @@ def _clear(user) -> dict:
         if game_count(deck.id) == 0:
             _purge_deck_rows(deck.id)
             db.session.expire(deck)
-            delete_deck(deck, user, stats_action='delete')     # its unplayed statistics deck goes too
+            delete_deck(deck, user, stats_action='keep')       # a restore never deletes from the statistics
             removed['decks'] += 1
         else:
             deck.folder_id = None
@@ -568,7 +570,15 @@ def _restore_decks(user, data: dict, mode: str, choices: dict, finder: CardFinde
                 continue
             before = snapshot_lines(deck.id)
             create_snapshot(deck, user, _t('Before restore %(date)s', date=format_date(date.today())))
-            _details(deck, backup, keep_identity=row['games'] > 0)
+            other_identity = not _same_deck(deck, backup)
+            _details(deck, backup, keep_identity=False)
+            from app.services.deck_link_service import unlink
+            if other_identity and unlink(deck) is not None:
+                # Never touch the statistics: the link breaks, the statistics deck keeps its games, name and
+                # commander (the preview showed this as a warning).
+                report.setdefault('warnings', []).append(
+                    {'name': deck.name, 'reason': _t('Another commander: the list was unlinked from its '
+                                                     'statistics deck, which keeps its games.')})
             _played_version(deck, backup)
             if folder_id:
                 deck.folder_id = folder_id

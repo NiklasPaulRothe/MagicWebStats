@@ -29,8 +29,11 @@
     const search = document.getElementById('mds-search');
     const viewBtns = Array.from(root.querySelectorAll('.seg__btn[data-view]'));
 
-    const cache = { active: null, archived: null };
+    const modeBtns = Array.from(root.querySelectorAll('.seg__btn[data-mode]'));
+    const cache = {};   // keyed "<mode>:<view>"
     let view = root.dataset.view === 'archived' ? 'archived' : 'active';
+    let mode = root.dataset.mode === 'cedh' ? 'cedh' : 'casual';
+    const key = (which) => `${mode}:${which}`;
 
     /* ── Helpers ─────────────────────────────────────────────────────────── */
     function esc(v) {
@@ -126,7 +129,7 @@
                       </form>`;
         }
 
-        const elo = d.elo == null
+        const elo = mode === 'cedh' ? '' : d.elo == null
             ? `<span class="mds-elo mds-elo--unrated" title="${esc(t('Unrated: fewer than 5 counted games'))}">
                    <span class="mds-elo__label">${esc(t('Elo'))}</span><span class="mds-elo__value">${dash}</span></span>`
             : `<span class="mds-elo" title="${esc(t('Current deck Elo'))}">
@@ -165,7 +168,7 @@
     }
 
     function render() {
-        const all = cache[view];
+        const all = cache[key(view)];
         if (!all) return;
         renderSummary(all);
         // Share is relative to ALL decks in this view, not just the search hits.
@@ -184,17 +187,24 @@
 
     /* ── Data loading ────────────────────────────────────────────────────── */
     async function load(which) {
-        if (cache[which]) return;
-        const url = which === 'archived'
+        const k = key(which);
+        if (cache[k]) return;
+        const base = which === 'archived'
             ? `/api/userdecks/archive/${encodeURIComponent(playerId)}`
             : `/api/userdecks/${encodeURIComponent(playerId)}`;
-        const resp = await fetch(url, { credentials: 'same-origin' });
+        const resp = await fetch(`${base}?mode=${mode}`, { credentials: 'same-origin' });
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        cache[which] = await resp.json();
+        cache[k] = await resp.json();
     }
 
-    async function show(which) {
+    async function show(which, newMode) {
         view = which;
+        if (newMode) mode = newMode;
+        modeBtns.forEach((b) => {
+            const on = b.dataset.mode === mode;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', String(on));
+        });
         viewBtns.forEach((b) => {
             const on = b.dataset.view === which;
             b.classList.toggle('active', on);
@@ -204,16 +214,18 @@
         const u = new URL(window.location.href);
         if (which === 'archived') u.searchParams.set('view', 'archived');
         else u.searchParams.delete('view');
+        if (mode === 'cedh') u.searchParams.set('mode', 'cedh');
+        else u.searchParams.delete('mode');
         history.replaceState(null, '', u);
 
-        if (!cache[which]) {
+        if (!cache[key(which)]) {
             summary.textContent = 'Loading\u2026';
             grid.innerHTML = '';
             empty.hidden = true;
         }
         try {
             await load(which);
-            if (view === which) render();   // ignore stale responses
+            if (view === which && (!newMode || mode === newMode)) render();   // ignore stale responses
         } catch (err) {
             console.error('Failed to load decks:', err);
             summary.textContent = '';
@@ -224,6 +236,7 @@
     }
 
     viewBtns.forEach((b) => b.addEventListener('click', () => { if (b.dataset.view !== view) show(b.dataset.view); }));
+    modeBtns.forEach((b) => b.addEventListener('click', () => { if (b.dataset.mode !== mode) show(view, b.dataset.mode); }));
     sortSelect.addEventListener('change', render);
     search.addEventListener('input', render);
 

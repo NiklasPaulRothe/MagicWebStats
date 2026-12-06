@@ -108,7 +108,7 @@
             <section class="ds-card" id="ds-stats-deck">
                 <h2 class="ds-h2">{{ _('Statistics deck') }}</h2>
                 {% if stats_deck %}
-                <p class="ds-text">{{ _('Games are recorded with the statistics deck "%(name)s" (%(games)s games). Its name and picture follow this list. A new commander on the Commander board gives the list a new statistics deck; the old one keeps its games.', name=stats_deck.name, games=stats_games) }}</p>
+                <p class="ds-text">{{ _('Games are recorded with the statistics deck "%(name)s" (%(games)s games). Its name and picture follow this list. A new commander on the Commander board unlinks it; its games stay with it, and you choose here what happens next.', name=stats_deck.name, games=stats_games) }}</p>
                 <div class="ds-buttons">
                     <a class="ds-btn" href="{{ url_for('decks.deck_show', deck_id=stats_deck.id) }}">{{ _('Statistics') }}</a>
                     <a class="ds-btn" href="{{ url_for('decks.stats_deck_settings', deck_id=stats_deck.id) }}">{{ _('Settings of the statistics deck') }}</a>
@@ -120,9 +120,19 @@
                 </div>
                 {% else %}
                 <p class="ds-text">{{ _('This list has no statistics deck, so no games can be recorded with it.') }}</p>
-                <form action="{{ url_for('decks.deck_create_stats_deck', deck_id=deck.id) }}" method="post">
+                {% if stats_candidates %}
+                <p class="ds-text" id="ds-link-hint">{{ _('You have a statistics deck with this commander and no list. Link it below to keep playing its games with this list, or create a new one.') }}</p>
+                {% endif %}
+                <form action="{{ url_for('decks.deck_create_stats_deck', deck_id=deck.id) }}" method="post" class="ds-stack">
                     {{ form.hidden_tag() }}
-                    <button type="submit" class="ds-btn ds-primary">{{ _('Create statistics deck') }}</button>
+                    {% if stats_name_clash %}
+                    <fieldset class="ds-stack" id="ds-name-clash">
+                        <legend class="ds-label">{{ _('The statistics deck "%(name)s" has this name. What happens to it?', name=stats_name_clash.name) }}</legend>
+                        <label class="ds-check"><input type="radio" name="old_action" value="rename" checked> <span>{{ _('It stays active and is renamed with its commander') }}</span></label>
+                        <label class="ds-check"><input type="radio" name="old_action" value="archive"> <span>{{ _('It is renamed with its commander and archived') }}</span></label>
+                    </fieldset>
+                    {% endif %}
+                    <div><button type="submit" class="ds-btn ds-primary">{{ _('Create statistics deck') }}</button></div>
                 </form>
                 {% endif %}
                 {% if stats_candidates %}
@@ -132,7 +142,7 @@
                     <label class="ds-field">
                         <span class="ds-label">{{ _('Link to another statistics deck with the same commander') }}</span>
                         <select name="stats_id" class="ds-input">
-                            {% for s in stats_candidates %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+                            {% for s in stats_candidates %}<option value="{{ s.id }}">{{ s.name }}{% if not s.active %} ({{ _('archived') }}){% endif %}</option>{% endfor %}
                         </select>
                     </label>
                     <div><button type="submit" class="ds-btn">{{ _('Link') }}</button></div>
