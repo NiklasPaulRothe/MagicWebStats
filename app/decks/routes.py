@@ -186,10 +186,9 @@ def deck_edit(deck_id):
     form.primer.default = deck.primer or ''
     form.process()
 
-    current_version = f"{deck.version}.{deck.patch}.{deck.change}"
-
-    return render_template('decks/edit.html', form=form, deckname=deckname, current_version=current_version,
-                           deck=deck, has_games=game_count(deck.id) > 0)
+    from app.services.deck_version_service import current_label, played_label
+    return render_template('decks/edit.html', form=form, deckname=deckname, current_version=current_label(deck),
+                           played_version=played_label(deck), deck=deck, has_games=game_count(deck.id) > 0)
 
 
 # --- Create, clone, detach and delete (spec S6a). Every route is login-protected and

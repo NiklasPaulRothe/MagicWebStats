@@ -1,132 +1,143 @@
 {% extends "base.html" %}
+{# The Settings tab of a deck (design pass): the look of the History tab and the collection entry page. Left the deck
+   details (one form, one Save), right the version, the deck actions and the danger zone (each its own form).
+   Variables: deck, form (DeckEditForm), current_version, played_version, has_games. #}
 
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gamead.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_settings.css') }}">{% endblock %}
+
+{% macro field(f, hint=None, extra_class='') %}
+<label class="ds-field {{ extra_class }}">
+    <span class="ds-label">{{ f.label.text }}</span>
+    {{ f(class_='ds-input', **kwargs) }}
+    {% if hint %}<span class="ds-hint">{{ hint }}</span>{% endif %}
+    {% for error in f.errors %}<span class="ds-error">{{ error }}</span>{% endfor %}
+</label>
+{% endmacro %}
 
 {% block content %}
-    {% set deck_id = deck.id %}{% set hub_tab = 'settings' %}
-    {% include 'decks/_hub.html' %}
-    <p style="color: #f4c430; font-size: 0.9em; margin-top: 0; margin-bottom: 30px;">
-        {{ _('Version %(version)s', version=current_version) }}
-    </p>
-    
-    <div style="display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap;">
-        <!-- Main Edit Form -->
-        <div style="flex: 1; min-width: 300px;">
-            <form action="" method="post">
-                {{ form.hidden_tag() }}
+{% set deck_id = deck.id %}{% set hub_tab = 'settings' %}
+{% include 'decks/_hub.html' %}
+<div class="ds-page" id="ds-page">
+    <header class="ds-head">
+        <h1 class="ds-h1">{{ _('Settings of %(name)s', name=deck.name) }}</h1>
+        <p class="ds-sub">
+            <span class="ds-pill is-gold">{{ _('Version %(version)s', version=current_version) }}</span>
+            {% if played_version != current_version %}<span class="ds-pill">{{ _('played %(version)s', version=played_version) }}</span>{% endif %}
+            <span class="ds-pill">{{ deck.format }}</span>
+        </p>
+    </header>
 
-                <p>{{ form.name.label }} {{ form.name() }}</p>
-                    {% for error in form.name.errors %}
-                    <span style="color: red;">[{{ error }}]</span>
-                    {% endfor %}
-                <p>{{ form.decklist.label }} {{ form.decklist() }}</p>
-                <p>{{ form.visibility.label }} {{ form.visibility() }}</p>
-                <p>{{ form.status.label }} {{ form.status() }}</p>
-                <p>{{ form.format.label }} {{ form.format() }}</p>
-                <p>{{ form.budget_eur.label }} {{ form.budget_eur(size=10, inputmode="decimal") }}</p>
-                {% for error in form.budget_eur.errors %}<span style="color: red;">[{{ error }}]</span>{% endfor %}
-                <p>{{ form.notes.label }}<br>{{ form.notes(rows="4", style="width: 100%; max-width: 600px;") }}</p>
-                <p class="field-hint">{{ _('The notes are private: only you see them.') }}</p>
-                <p>{{ form.primer.label }}<br>{{ form.primer(rows="12", style="width: 100%; max-width: 800px;") }}</p>
-                <p class="field-hint">{{ _('Markdown: # heading, **bold**, *italic*, lists with -, [text](https://...) for a link, [[Card name]] for a card that opens its popup.') }}</p>
+    <div class="ds-grid">
+        {# ── Left: the deck details, saved together ───────────────────────────────────────────────── #}
+        <form action="" method="post" class="ds-main" id="ds-details">
+            {{ form.hidden_tag() }}
+            <section class="ds-card">
+                <h2 class="ds-h2">{{ _('Details') }}</h2>
+                {{ field(form.name, autocomplete='off') }}
+                <div class="ds-row">
+                    {{ field(form.format) }}
+                    {{ field(form.status) }}
+                </div>
+                <div class="ds-row">
+                    {{ field(form.visibility) }}
+                    {{ field(form.budget_eur, inputmode='decimal') }}
+                </div>
+            </section>
 
-                <p style="margin-top: 20px;">{{ form.submit }}</p>
-            </form>
-        </div>
+            <section class="ds-card">
+                <h2 class="ds-h2">{{ _('Source') }}</h2>
+                {{ field(form.decklist, hint=_('An Archidekt, Moxfield or ManaBox link. The cards are loaded from it, and the deck is locked for card edits until you detach it.'), inputmode='url') }}
+            </section>
 
-        <!-- Deck Actions Box -->
-        <div class="form-section" style="flex: 0 0 auto; min-width: 250px;">
-            <h2 class="section-header">{{ _('Deck Actions') }}</h2>
-            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                <form action="" method="post" style="display: inline;">
+            <section class="ds-card">
+                <h2 class="ds-h2">{{ _('Notes and primer') }}</h2>
+                {{ field(form.notes, hint=_('The notes are private: only you see them.'), rows='4') }}
+                {{ field(form.primer, hint=_('Markdown: # heading, **bold**, *italic*, lists with -, [text](https://...) for a link, [[Card name]] for a card that opens its popup.'), rows='12') }}
+            </section>
+
+            <div class="ds-save">
+                {{ form.submit(class_='ds-btn ds-primary') }}
+                <a class="ds-btn" href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('Back to the cards') }}</a>
+            </div>
+        </form>
+
+        {# ── Right: version, actions, danger zone ─────────────────────────────────────────────────── #}
+        <aside class="ds-side">
+            <section class="ds-card" id="version-form-card">
+                <h2 class="ds-h2">{{ _('Create version') }}</h2>
+                <form action="" method="post" id="version-form" class="ds-stack">
                     {{ form.hidden_tag() }}
-                    {{ form.archive_button(class="btn-danger", style="background-color: #dc3545; border-color: #dc3545; color: white; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px;") }}
+                    <label class="ds-field">
+                        <span class="ds-label">{{ _('Version Change Comment (optional)') }}</span>
+                        {{ form.version_comment(id='version_comment', class_='ds-input', rows='3',
+                                                placeholder=_('Describe what changed in this version...')) }}
+                    </label>
+                    <label class="ds-check">{{ form.keep_played_version(id='keep_played_version') }} <span>{{ form.keep_played_version.label.text }}</span></label>
+                    <div class="ds-buttons">
+                        {{ form.version_reworked(class_='ds-btn') }}
+                        {{ form.version_patched(class_='ds-btn') }}
+                        {{ form.version_changed(class_='ds-btn') }}
+                    </div>
                 </form>
-                <form action="{{ url_for('decks.deck_clone', deck_id=deck.id) }}" method="post" style="display: inline;">
-                    {{ form.hidden_tag() }}
-                    <button type="submit" class="btn">{{ _('Copy deck') }}</button>
-                </form>
-                {% if deck.decklist or deck.archidekt_id %}
-                <form action="{{ url_for('decks.deck_detach', deck_id=deck.id) }}" method="post" style="display: inline;"
-                      onsubmit="return confirm({{ _('Detach this deck from its source? The cards stay.')|tojson }});">
-                    {{ form.hidden_tag() }}
-                    <button type="submit" class="btn">{{ _('Detach from source') }}</button>
-                </form>
+                <ul class="ds-explain">
+                    <li><span class="ds-type is-rework">{{ _('Rework') }}</span> {{ _('Raises the major version (X.0.0). Meant for conceptual reworks of the deck or power-level changes.') }}</li>
+                    <li><span class="ds-type is-patch">{{ _('Patch') }}</span> {{ _('Raises the patch version (X.Y.0). Meant for adjustments that fix problems of the deck or noticeable changes that do not change the deck conceptually.') }}</li>
+                    <li><span class="ds-type is-change">{{ _('Change') }}</span> {{ _('Raises the change version (X.Y.Z). Meant for single swapped cards, for example from new sets.') }}</li>
+                </ul>
+            </section>
+
+            <section class="ds-card">
+                <h2 class="ds-h2">{{ _('Deck Actions') }}</h2>
+                <div class="ds-buttons">
+                    <form action="{{ url_for('decks.deck_clone', deck_id=deck.id) }}" method="post">
+                        {{ form.hidden_tag() }}
+                        <button type="submit" class="ds-btn">{{ _('Copy deck') }}</button>
+                    </form>
+                    {% if deck.decklist or deck.archidekt_id %}
+                    <form action="{{ url_for('decks.deck_detach', deck_id=deck.id) }}" method="post"
+                          onsubmit="return confirm({{ _('Detach this deck from its source? The cards stay.')|tojson }});">
+                        {{ form.hidden_tag() }}
+                        <button type="submit" class="ds-btn">{{ _('Detach from source') }}</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% if deck.format in ['Commander', 'EDH Lingen'] %}
+                <div class="ds-sub-block">
+                    <h3 class="ds-h3">{{ _('Different commander') }}</h3>
+                    <p class="ds-text">
+                        {% if has_games %}{{ _('This deck has recorded games, so its commander cannot be changed. You can create a new deck with another commander.') }}
+                        {% else %}{{ _('A different commander normally means a new deck, so the statistics stay separate.') }}{% endif %}
+                    </p>
+                    <a class="ds-btn" href="{{ url_for('decks.deck_new_commander', deck_id=deck.id) }}">{{ _('Create a new deck with another commander') }}</a>
+                </div>
                 {% endif %}
-            </div>
-        </div>
-    </div>
+            </section>
 
-    {% if deck.format in ['Commander', 'EDH Lingen'] %}
-    <div class="form-section" style="margin-top: 30px;">
-        <h2 class="section-header">{{ _('Different commander') }}</h2>
-        {% if has_games %}
-        <p>{{ _('This deck has recorded games, so its commander cannot be changed. You can create a new deck with another commander.') }}</p>
-        {% else %}
-        <p>{{ _('A different commander normally means a new deck, so the statistics stay separate.') }}</p>
-        {% endif %}
-        <a class="btn" href="{{ url_for('decks.deck_new_commander', deck_id=deck.id) }}">{{ _('Create a new deck with another commander') }}</a>
+            <section class="ds-card is-danger">
+                <h2 class="ds-h2">{{ _('Danger zone') }}</h2>
+                <form action="" method="post" class="ds-stack">
+                    {{ form.hidden_tag() }}
+                    <p class="ds-text">{{ _('Archiving removes the deck from your active list.') }}</p>
+                    <div>{{ form.archive_button(class_='ds-btn ds-danger') }}</div>
+                </form>
+                <div class="ds-sub-block">
+                    <h3 class="ds-h3">{{ _('Delete deck') }}</h3>
+                    {% if has_games %}
+                    <p class="ds-text">{{ _('This deck has recorded games and cannot be deleted. Archive it instead.') }}</p>
+                    {% else %}
+                    <form action="{{ url_for('decks.deck_delete', deck_id=deck.id) }}" method="post" class="ds-stack">
+                        {{ form.hidden_tag() }}
+                        <p class="ds-text">{{ _('This removes the deck and its cards for good. Type the deck name to confirm.') }}</p>
+                        <div class="ds-row-inline">
+                            <input type="text" name="confirm_name" class="ds-input" autocomplete="off" required
+                                   placeholder="{{ deck.name }}" aria-label="{{ _('Deck name') }}">
+                            <button type="submit" class="ds-btn ds-danger">{{ _('Delete deck') }}</button>
+                        </div>
+                    </form>
+                    {% endif %}
+                </div>
+            </section>
+        </aside>
     </div>
-    {% endif %}
-
-    <div class="form-section" style="margin-top: 30px;">
-        <h2 class="section-header">{{ _('Delete deck') }}</h2>
-        {% if has_games %}
-        <p>{{ _('This deck has recorded games and cannot be deleted. Archive it instead.') }}</p>
-        {% else %}
-        <form action="{{ url_for('decks.deck_delete', deck_id=deck.id) }}" method="post">
-            {{ form.hidden_tag() }}
-            <p>{{ _('This removes the deck and its cards for good. Type the deck name to confirm.') }}</p>
-            <input type="text" name="confirm_name" autocomplete="off" required>
-            <button type="submit" class="btn-danger" style="background-color: #dc3545; border-color: #dc3545; color: white; padding: 8px 16px; border-radius: 6px; cursor: pointer;">{{ _('Delete deck') }}</button>
-        </form>
-        {% endif %}
-    </div>
-
-    <div class="form-section" style="margin-top: 30px;">
-        <h2 class="section-header" style="display: flex; align-items: center; gap: 8px;">
-            {{ _('Version Update') }}
-            <span class="info-icon" style="position: relative; display: inline-block;">
-                <span style="display: inline-block; width: 18px; height: 18px; border-radius: 50%; background-color: #f4c430; color: #1e1e1e; text-align: center; line-height: 18px; font-size: 12px; font-weight: bold; cursor: pointer;">?</span>
-                <span class="info-tooltip" style="visibility: hidden; opacity: 0; position: absolute; left: 25px; top: -10px; background-color: #2a2a2a; color: #f4c430; padding: 8px 10px; border-radius: 4px; border: 1px solid #f4c430; width: 250px; font-size: 0.75em; font-weight: normal; line-height: 1.4; z-index: 1000; transition: opacity 0.3s, visibility 0.3s; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); white-space: normal;">
-                    <strong>{{ _('Version update explained:') }}</strong><br><br>
-                    <strong>{{ _('Deck Reworked:') }}</strong> {{ _('Raises the major version (X.0.0). Meant for conceptual reworks of the deck or power-level changes.') }}<br><br>
-                    <strong>{{ _('Deck Patched:') }}</strong> {{ _('Raises the patch version (X.Y.0). Meant for adjustments that fix problems of the deck or noticeable changes that do not change the deck conceptually.') }}<br><br>
-                    <strong>{{ _('Deck Changed:') }}</strong> {{ _('Raises the change version (X.Y.Z). Meant for single swapped cards, for example from new sets.') }}
-                </span>
-            </span>
-        </h2>
-        
-        <form action="" method="post" id="version-form">
-            {{ form.hidden_tag() }}
-            
-            <div style="margin-bottom: 15px;">
-                <label for="version_comment" style="display: block; margin-bottom: 5px; color: #f4c430; font-size: 0.9em;">
-                    {{ _('Version Change Comment (optional)') }}
-                </label>
-                {{ form.version_comment(
-                    id="version_comment",
-                    rows="3",
-                    style="width: 100%; max-width: 600px; padding: 8px; background-color: #2a2a2a; color: antiquewhite; border: 1px solid #3a3f4b; border-radius: 6px; font-family: inherit; font-size: 0.9em;",
-                    placeholder="{{ _('Describe what changed in this version...') }}"
-                ) }}
-            </div>
-            
-            <p style="margin: 0 0 12px;">
-                <label>{{ form.keep_played_version(id="keep_played_version") }} {{ form.keep_played_version.label.text }}</label>
-            </p>
-            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                {{ form.version_reworked(class="btn") }}
-                {{ form.version_patched(class="btn") }}
-                {{ form.version_changed(class="btn") }}
-            </div>
-        </form>
-    </div>
-    
-    <style>
-        .info-icon:hover .info-tooltip {
-            visibility: visible !important;
-            opacity: 1 !important;
-        }
-    </style>
-{%  endblock %}
+</div>
+{% endblock %}
