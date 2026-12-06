@@ -619,11 +619,16 @@ body.modal-open {
 .cc-marker.cc-editable:focus-visible .cc-dot { filter: brightness(1.25); }
 
 /* Status colours: green, purple, grey (the default above). */
-/* Saturated and bright so they stand out on dark card borders and light art alike. */
+/* The owner's colours (taken from Archidekt's corners). */
 .cc-in_deck_ok .cc-dot,
-.cc-in_deck_faulty .cc-dot   { background: #22e05f; }  /* green: in the deck */
+.cc-in_deck_faulty .cc-dot   { background: #1fc45a; }  /* green: in the deck */
 .cc-proxy .cc-dot,
-.cc-paper_proxy .cc-dot      { background: #b65cff; }  /* purple: proxy, paper proxy */
+.cc-paper_proxy .cc-dot      { background: #9b2ef0; }  /* purple: proxy, paper proxy */
+
+/* The corner keeps its full colour on a card shown again in a secondary category: it lies above that card's white
+   layer, and the layer leaves the corner out (below). */
+.stack-card > .cc-marker,
+.dv-board-strip-card > .cc-marker { z-index: 3; }
 
 /* In the deck, but the collection has fewer matching copies than the decks claim: still green, with a "!" in
    the corner. */
@@ -1011,9 +1016,9 @@ textarea.edit-deck-input {
 /* The same three colours as the markers: green in the deck, purple proxies, grey the rest. */
 .cc-deck-status                        { background: #9aa0a6; }
 .cc-deck-status.cc-coll-in_deck_ok,
-.cc-deck-status.cc-coll-in_deck_faulty { background: #3fb950; }
+.cc-deck-status.cc-coll-in_deck_faulty { background: #1fc45a; }
 .cc-deck-status.cc-coll-proxy,
-.cc-deck-status.cc-coll-paper_proxy    { background: #b083f0; }
+.cc-deck-status.cc-coll-paper_proxy    { background: #9b2ef0; color: #fff; }
 
 /* ---------------------------------------------------------------------------
    S4a: toolbar, filter, table, compact list, highlight
@@ -1379,7 +1384,11 @@ textarea.edit-deck-input {
 .stack-card.is-secondary .stack-card-btn::after {
     content: '';
     position: absolute;
+    z-index: 1;                 /* under the collection corner (z-index 3) */
     inset: 0;
+    /* Leave the collection corner (26px legs, its edge ~18.4px from the card's corner) out of the white layer. */
+    -webkit-mask-image: linear-gradient(135deg, transparent 0 19px, #000 19px);
+    mask-image: linear-gradient(135deg, transparent 0 19px, #000 19px);
     border-radius: 4.75% / 3.5%;
     background: rgba(255, 255, 255, 0.55);
     pointer-events: none;

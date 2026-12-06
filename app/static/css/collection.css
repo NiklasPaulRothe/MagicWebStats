@@ -733,9 +733,9 @@
 /* The same three colours as the deck markers: green in the deck, purple proxies, grey the rest. */
 .cc-deck-status                        { background: #9aa0a6; }
 .cc-deck-status.cc-coll-in_deck_ok,
-.cc-deck-status.cc-coll-in_deck_faulty { background: #3fb950; }
+.cc-deck-status.cc-coll-in_deck_faulty { background: #1fc45a; }
 .cc-deck-status.cc-coll-proxy,
-.cc-deck-status.cc-coll-paper_proxy    { background: #b083f0; }
+.cc-deck-status.cc-coll-paper_proxy    { background: #9b2ef0; color: #fff; }
 
 
 /* Card oracle text in the popup (single- or double-faced). */
