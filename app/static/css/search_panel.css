@@ -1,0 +1,252 @@
+/* The card search beside the deck's cards (design: filter tabs, a dense result list, "View all" as tiles in a
+   popup). Theme tokens only. The site-wide form rules of basic.css (padding, gold block labels, full-width
+   inputs, black buttons) are reset inside the panel and the popup. */
+
+/* ── resets ───────────────────────────────────────────────────────────────────────────────────── */
+.sp-panel form, #sp-all-modal form {
+    max-width: none; margin: 0; padding: 0; background: none; border-radius: 0; box-shadow: none;
+}
+.sp-panel form label, #sp-all-modal form label {
+    display: inline-flex; align-items: center; gap: 4px; margin: 0; font-weight: var(--fw-normal); color: inherit;
+}
+.sp-panel form input[type="text"], .sp-panel form input[type="number"], .sp-panel form input[type="search"],
+.sp-panel form select, #sp-all-modal form input[type="number"], #sp-all-modal form select {
+    width: auto; margin: 0;
+}
+.sp-panel form button, #sp-all-modal form button {
+    margin: 0; padding: 0; font-size: inherit; background: none; border: none; color: inherit; border-radius: 0;
+    transition: none;
+}
+.sp-panel form button:hover, #sp-all-modal form button:hover { background: none; color: inherit; }
+
+/* ── the panel ────────────────────────────────────────────────────────────────────────────────── */
+.dv-side.sp-panel { padding: var(--space-3) var(--space-3) var(--space-4); background: var(--color-surface); font-size: var(--fs-sm); }
+.sp-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+.sp-title {
+    flex: 1; margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--color-accent);
+    text-transform: uppercase; letter-spacing: var(--letter-tracked);
+}
+.sp-btn, .sp-panel form button.sp-btn, #sp-all-modal button.sp-btn, .sp-panel summary.sp-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    height: 26px; padding: 0 10px; box-sizing: border-box;
+    background: var(--color-surface-2); border: 1px solid var(--accent-border); border-radius: 6px;
+    color: var(--color-muted); font: inherit; font-size: var(--fs-xs); cursor: pointer; list-style: none;
+}
+.sp-btn::-webkit-details-marker { display: none; }
+.sp-btn:hover, .sp-btn:focus-visible, .sp-panel form button.sp-btn:hover { color: var(--color-accent); border-color: var(--color-accent); background: var(--color-surface-2); }
+.sp-btn[disabled] { opacity: .4; cursor: default; }
+.sp-icon { width: 26px; padding: 0; }
+.sp-primary, .sp-panel form button.sp-primary, #sp-all-modal form button.sp-primary {
+    background: var(--color-accent); border-color: var(--color-accent); color: #141414; font-weight: var(--fw-semibold);
+}
+.sp-primary:hover, .sp-panel form button.sp-primary:hover, #sp-all-modal form button.sp-primary:hover {
+    background: var(--color-accent-strong, #ffd75a); color: #141414;
+}
+.sp-link, .sp-panel form button.sp-link {
+    color: var(--color-muted); font-size: var(--fs-xs); text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.sp-link:hover, .sp-panel form button.sp-link:hover { color: var(--color-accent); }
+.sp-muted { color: var(--color-faint); font-size: var(--fs-xs); }
+.sp-input, .sp-panel form .sp-input {
+    box-sizing: border-box; height: 28px; padding: 0 8px;
+    background: #141414; border: 1px solid #2e2e2e; border-radius: 5px; color: var(--color-text-strong);
+    font: inherit; font-size: var(--fs-xs);
+}
+.sp-input:focus-visible { outline: none; border-color: var(--color-accent); }
+.sp-input-small, .sp-panel form .sp-input-small { height: 24px; padding: 0 4px; }
+
+/* Menus that hang from a button (presets, help, the board menu of a result). */
+.sp-presets, .sp-help, .sp-more { position: relative; }
+.sp-menu {
+    position: absolute; z-index: 1200; top: calc(100% + 4px); right: 0; width: max-content; max-width: 340px;
+    padding: var(--space-2); background: var(--color-elevated); border: 1px solid var(--accent-border-strong);
+    border-radius: var(--radius-md); box-shadow: var(--shadow-md); font-size: var(--fs-xs); color: var(--color-text-strong);
+}
+.sp-menu-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 4px 0; border-bottom: 1px solid #2e2e2e; }
+.sp-menu-row a { color: var(--color-accent); }
+.sp-menu-row small { color: var(--color-faint); }
+.sp-inline { display: inline; }
+.sp-preset-save { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--space-2); }
+.sp-preset-save .sp-input { flex: 1 1 140px; }
+.sp-check { font-size: var(--fs-xs); }
+.sp-help-box { width: 300px; }
+.sp-help-box p { margin: 0 0 6px; color: var(--color-muted); }
+.sp-help-box dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; }
+.sp-help-box dt { font-family: var(--font-mono); color: var(--color-accent); white-space: nowrap; }
+.sp-help-box dd { margin: 0; color: var(--color-muted); }
+
+/* The search line */
+.sp-line { display: flex; gap: 6px; margin-bottom: var(--space-3); }
+.sp-panel form .sp-query { flex: 1; height: 32px; padding: 0 10px; font-size: var(--fs-sm); border-color: var(--accent-border); }
+
+/* Tabs: radio buttons and labels; the pane of the checked tab shows. */
+.sp-tabs { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px; }
+.sp-tab-radio { position: absolute; opacity: 0; pointer-events: none; }
+.sp-panel form label.sp-tab {
+    order: 0; display: inline-flex; padding: 5px 12px; border: 1px solid transparent; border-bottom: none;
+    border-radius: 6px 6px 0 0; color: var(--color-muted); font-size: var(--fs-xs); cursor: pointer;
+}
+.sp-panel form label.sp-tab:hover { color: var(--color-text-strong); }
+.sp-tab-radio:checked + label.sp-tab, .sp-panel form .sp-tab-radio:checked + label.sp-tab {
+    color: var(--color-accent); border-color: var(--accent-border); background: #1e1e1e; font-weight: var(--fw-semibold);
+}
+.sp-tab-radio:focus-visible + label.sp-tab { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.sp-badge {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px;
+    margin-left: 4px; border-radius: 8px; background: var(--color-accent); color: #141414; font-size: 10px; font-weight: 700;
+}
+.sp-pane {
+    order: 1; display: none; flex: 1 1 100%; flex-direction: column; gap: 8px;
+    padding: var(--space-3); background: #1e1e1e; border: 1px solid var(--accent-border); border-radius: 0 6px 6px 6px;
+}
+#sp-tab-basics:checked ~ .sp-pane[data-pane="basics"],
+#sp-tab-numbers:checked ~ .sp-pane[data-pane="numbers"],
+#sp-tab-printing:checked ~ .sp-pane[data-pane="printing"],
+#sp-tab-mine:checked ~ .sp-pane[data-pane="mine"] { display: flex; }
+.sp-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sp-panel form label.sp-field { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; }
+.sp-panel form .sp-field .sp-input { width: 100%; }
+.sp-label { color: var(--color-muted); font-size: var(--fs-xs); margin-bottom: -4px; }
+
+/* Color pips: a checkbox each, the circle shows the state. */
+.sp-pips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sp-panel form label.sp-pip { position: relative; cursor: pointer; }
+.sp-pip input, .sp-chip input, .sp-seg3-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.sp-pip span[aria-hidden] {
+    display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+    font-size: 11px; font-weight: 700; color: #141414; opacity: .35; border: 2px solid transparent; transition: opacity .1s;
+}
+.sp-pip-W span[aria-hidden] { background: var(--mtg-white); }
+.sp-pip-U span[aria-hidden] { background: var(--mtg-blue); color: #fff; }
+.sp-pip-B span[aria-hidden] { background: var(--mtg-black); }
+.sp-pip-R span[aria-hidden] { background: var(--mtg-red); color: #fff; }
+.sp-pip-G span[aria-hidden] { background: var(--mtg-green); color: #fff; }
+.sp-pip-C span[aria-hidden] { background: var(--color-faint); color: #fff; }
+.sp-pip:hover span[aria-hidden] { opacity: .7; }
+.sp-pip input:checked + span[aria-hidden] { opacity: 1; border-color: var(--color-accent); box-shadow: 0 0 0 2px #141414 inset; }
+.sp-pip input:focus-visible + span[aria-hidden] { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.sp-pips .sp-input-small { margin-left: auto; }
+
+/* Rarity chips */
+.sp-chips { display: flex; gap: 4px; }
+.sp-panel form label.sp-chip { cursor: pointer; }
+.sp-chip span[aria-hidden] {
+    display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 22px; border-radius: 4px;
+    background: var(--color-surface-2); border: 1px solid var(--accent-border); color: var(--color-text-strong); font-size: var(--fs-xs);
+}
+.sp-chip input:checked + span[aria-hidden] { background: #2a2210; border-color: var(--color-accent); color: var(--color-accent); }
+.sp-chip input:focus-visible + span[aria-hidden] { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+/* any / only / without */
+.sp-seg3, .sp-valued { display: flex; align-items: center; gap: 0; }
+.sp-seg3-label { flex: 1; color: var(--color-text-strong); font-size: var(--fs-xs); padding-right: 8px; }
+.sp-valued { gap: 4px; }
+.sp-panel form label.sp-seg3-opt { cursor: pointer; }
+.sp-seg3-opt span {
+    display: inline-block; padding: 2px 8px; background: var(--color-surface-2); border: 1px solid var(--accent-border);
+    margin-left: -1px; color: var(--color-muted); font-size: 11px;
+}
+.sp-seg3-opt:first-of-type span { border-radius: 4px 0 0 4px; }
+.sp-seg3-opt:last-of-type span { border-radius: 0 4px 4px 0; }
+.sp-seg3-opt input:checked + span { background: #2a2210; border-color: var(--color-accent); color: var(--color-accent); position: relative; }
+.sp-seg3-opt input:focus-visible + span { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+/* from – to */
+.sp-range { display: grid; grid-template-columns: 1fr 72px auto 72px; align-items: center; gap: 6px; }
+.sp-range .sp-label { margin: 0; color: var(--color-text-strong); }
+.sp-panel form .sp-range .sp-input { width: 100%; }
+.sp-dash { color: var(--color-faint); }
+
+/* Search, clear, sort */
+.sp-actions { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-3) 0 var(--space-2); }
+.sp-panel form button.sp-primary { height: 30px; padding: 0 22px; }
+.sp-sort { margin-left: auto; display: inline-flex; gap: 4px; }
+
+/* ── results ──────────────────────────────────────────────────────────────────────────────────── */
+.sp-results-head {
+    display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-2) 0;
+    border-top: 1px solid var(--accent-border); color: var(--color-text-strong);
+}
+.sp-panel .sp-results { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sp-panel .sp-row {
+    display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: center; gap: 8px;
+    padding: 6px 8px; background: var(--color-surface-2); border: 1px solid transparent; border-radius: 7px; cursor: grab;
+}
+.sp-panel .sp-row:hover { border-color: var(--accent-border-strong); background: #2a2a2a; }
+.sp-thumb { width: 32px; height: 44px; object-fit: cover; border-radius: 3px; background: #2c3a28; display: block; }
+.sp-row-main { min-width: 0; }
+.sp-row-name { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+.sp-row-name strong { overflow: hidden; text-overflow: ellipsis; color: var(--color-text-strong); font-size: var(--fs-sm); }
+.sp-row-sub { color: var(--color-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-row-badges { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.sp-badge-ok, .sp-badge-warn, .sp-badge-deck { padding: 1px 6px; border-radius: 8px; font-size: 10px; white-space: nowrap; }
+.sp-badge-ok { background: #1e2a1e; color: var(--color-win); }
+.sp-badge-warn { background: #2a2210; color: var(--color-warn); }
+.sp-badge-deck { background: #2a2210; color: var(--color-warn); }
+.sp-warn { color: var(--color-warn); }
+.sp-ok { color: var(--color-win); }
+.sp-empty { color: var(--color-faint); padding: var(--space-2); }
+
+/* Mana symbols as small coins */
+.sp-cost { display: inline-flex; gap: 1px; flex: none; }
+.sp-sym {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 13px; height: 13px; padding: 0 1px;
+    border-radius: 7px; background: #9aa0a6; color: #141414; font-size: 8px; font-weight: 700; line-height: 1;
+}
+.sp-sym-W { background: var(--mtg-white); }
+.sp-sym-U { background: var(--mtg-blue); color: #fff; }
+.sp-sym-B { background: var(--mtg-black); }
+.sp-sym-R { background: var(--mtg-red); color: #fff; }
+.sp-sym-G { background: var(--mtg-green); color: #fff; }
+.sp-sym-C { background: #c9c3b6; }
+
+/* "+" and the ▾ board menu */
+.sp-add { display: flex; align-items: center; }
+.sp-plus, .sp-panel form button.sp-plus, .sp-panel summary.sp-plus {
+    display: inline-flex; align-items: center; justify-content: center; height: 30px; min-width: 30px; box-sizing: border-box;
+    background: #2a2210; border: 1px solid var(--accent-border-strong); color: var(--color-accent);
+    font-size: 16px; line-height: 1; cursor: pointer; list-style: none;
+}
+.sp-panel form button.sp-plus { border-radius: 6px 0 0 6px; }
+.sp-panel summary.sp-caret { min-width: 20px; font-size: 10px; border-left: none; border-radius: 0 6px 6px 0; }
+.sp-panel summary.sp-caret::-webkit-details-marker { display: none; }
+.sp-panel form button.sp-plus:hover, .sp-panel summary.sp-plus:hover { background: var(--color-accent); color: #141414; }
+.sp-menu-right { right: 0; min-width: 160px; display: flex; flex-direction: column; }
+.sp-panel form button.sp-menu-item { display: block; width: 100%; padding: 5px 10px; text-align: left; border-radius: 4px; color: var(--color-text-strong); cursor: pointer; }
+.sp-panel form button.sp-menu-item:hover { background: var(--color-surface-3); color: var(--color-accent); }
+
+.sp-panel .sp-all { width: 100%; height: 32px; margin-top: var(--space-3); color: var(--color-accent); border-color: var(--accent-border-strong); font-size: var(--fs-sm); }
+
+/* ── "View all": tiles in the popup ───────────────────────────────────────────────────────────── */
+.sp-all-dialog { width: min(1280px, 100%); max-height: 90vh; }
+.sa-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); color: var(--color-text-strong); }
+.sa-paging { margin-left: auto; display: inline-flex; gap: 6px; }
+/* Mockup C: a gallery of whole cards, the name and one line of facts underneath. */
+.sa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-5) var(--space-4); margin: 0; padding: 0; list-style: none; }
+.sa-tile { display: block; min-width: 0; margin: 0; padding: 0; background: none; border: none; }
+.sa-art { position: relative; width: 100%; aspect-ratio: 63 / 88; border-radius: 4.75% / 3.5%; overflow: hidden; background: linear-gradient(#2c3a28, #121a11); box-shadow: 0 4px 12px rgba(0, 0, 0, .5); }
+.sa-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sa-noimg { display: flex; align-items: center; justify-content: center; height: 100%; padding: 8px; text-align: center; color: var(--color-text-strong); }
+.sa-tile:hover .sa-art, .sa-tile:focus-within .sa-art { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.sa-art .sa-flag { position: absolute; top: 8px; right: 8px; margin: 0; padding: 1px 6px; border-radius: 4px; background: rgba(20, 20, 20, .85); font-size: 13px; line-height: 1.3; }
+/* The add bar covers the lower part of the card on hover or focus. */
+#sp-all-modal form.sa-add {
+    position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px;
+    padding: 8px; background: rgba(0, 0, 0, .72); opacity: 0; transform: translateY(8px); transition: opacity .12s, transform .12s;
+}
+.sa-tile:hover form.sa-add, .sa-tile:focus-within form.sa-add, #sp-all-modal .sa-tile:hover form.sa-add,
+#sp-all-modal .sa-tile:focus-within form.sa-add { opacity: 1; transform: none; }
+.sa-qty { display: inline-flex; align-items: center; background: #141414; border: 1px solid var(--accent-border); border-radius: 13px; }
+#sp-all-modal form button.sa-step { width: 22px; height: 24px; color: var(--color-text-strong); cursor: pointer; }
+#sp-all-modal form button.sa-step:hover { color: var(--color-accent); }
+#sp-all-modal .sa-qty input { width: 30px; height: 24px; padding: 0; border: none; background: none; color: var(--color-text-strong); text-align: center; font-size: var(--fs-xs); -moz-appearance: textfield; }
+#sp-all-modal .sa-qty input::-webkit-inner-spin-button, #sp-all-modal .sa-qty input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+#sp-all-modal form select { height: 26px; min-width: 0; padding: 0 4px; background: #141414; border: 1px solid var(--accent-border); border-radius: 6px; color: var(--color-text-strong); font-size: var(--fs-xs); }
+#sp-all-modal form button.sa-go { grid-column: 1 / -1; height: 28px; border-radius: 6px; }
+.sa-name { margin-top: 8px; color: var(--color-text-strong); font-weight: var(--fw-semibold); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sa-sub { margin-top: 2px; color: var(--color-muted); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 640px) {
+    .sp-grid2 { grid-template-columns: 1fr; }
+    #sp-all-modal form.sa-add { opacity: 1; transform: none; }
+}

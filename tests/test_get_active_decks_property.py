@@ -9,7 +9,7 @@ that queries each deck's player individually.
 from hypothesis import given, settings, HealthCheck
 from hypothesis import strategies as st
 
-from app.models import Player, Deck, ColorIdentity
+from app.models import Player, StatsDeck, ColorIdentity
 from app.services.stats_service import get_active_decks
 
 
@@ -44,12 +44,15 @@ def deck_and_player_data(draw):
     )
     players = [{'id': i + 1, 'name': name} for i, name in enumerate(player_names)]
 
-    # Generate 0-10 decks, each assigned to a random player
+    # Generate 0-10 decks, each assigned to a random player. Deck names are
+    # unique (spec S5a: unique per player; unique overall is the simple way
+    # to satisfy that).
     num_decks = draw(st.integers(min_value=0, max_value=10))
+    deck_names = draw(st.lists(name_strategy, min_size=num_decks, max_size=num_decks, unique=True))
     decks = []
     for i in range(num_decks):
         player_id = draw(st.sampled_from([p['id'] for p in players]))
-        deck_name = draw(name_strategy)
+        deck_name = deck_names[i]
         commander = draw(name_strategy)
         active = draw(st.booleans())
         decks.append({
@@ -70,7 +73,7 @@ def reference_get_decks():
     This reproduces the exact behavior of the original code for equivalence testing.
     """
     deck_list = []
-    decks = Deck.query.order_by(Deck.commander).all()
+    decks = StatsDeck.query.order_by(StatsDeck.commander).all()
     for deck in decks:
         player = Player.query.filter_by(id=deck.player_id).first()
         if deck.active:
@@ -89,7 +92,7 @@ def test_get_active_decks_equivalence(app, db_session, data):
     """
     with app.app_context():
         # Clear existing data (order matters for FK constraints)
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -107,7 +110,7 @@ def test_get_active_decks_equivalence(app, db_session, data):
 
         # Insert decks
         for deck_data in data['decks']:
-            deck = Deck(
+            deck = StatsDeck(
                 id=deck_data['id'],
                 name=deck_data['name'],
                 commander=deck_data['commander'],

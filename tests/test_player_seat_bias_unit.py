@@ -9,14 +9,14 @@ from datetime import date
 
 import pytest
 
-from app.models import Player, Deck, Game, Participant, ColorIdentity
+from app.models import Player, StatsDeck, Game, Participant, ColorIdentity
 from app.services.stats_service import get_player_seat_bias
 
 
 @pytest.fixture()
 def seeded(app, db_session):
     with app.app_context():
-        for model in (Participant, Game, Deck, Player, ColorIdentity):
+        for model in (Participant, Game, StatsDeck, Player, ColorIdentity):
             db_session.query(model).delete()
         db_session.flush()
         db_session.add(ColorIdentity(name="TestColor", amount=1))
@@ -24,7 +24,7 @@ def seeded(app, db_session):
             db_session.add(Player(id=pid, name=f"P{pid}"))
         db_session.flush()
         for pid in range(1, 7):
-            db_session.add(Deck(id=pid, name=f"D{pid}", commander="C", player_id=pid,
+            db_session.add(StatsDeck(id=pid, name=f"D{pid}", commander="C", player_id=pid,
                                 active=True, color_identity="TestColor"))
         db_session.flush()
 

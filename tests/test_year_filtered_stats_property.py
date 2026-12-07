@@ -13,7 +13,7 @@ from datetime import date
 from hypothesis import given, settings, HealthCheck
 from hypothesis import strategies as st
 
-from app.models import Player, Game, Participant, Deck, ColorIdentity
+from app.models import Player, Game, Participant, StatsDeck, ColorIdentity
 from app.api.queries import get_player_stats_by_year
 
 
@@ -274,7 +274,7 @@ def test_year_filtered_stats(app, db_session, data):
         # Clean existing data (order matters for FK constraints)
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -292,7 +292,7 @@ def test_year_filtered_stats(app, db_session, data):
 
         # Insert decks (one per player, needed for Participant FK)
         for p in data["players"]:
-            deck = Deck(
+            deck = StatsDeck(
                 id=p["id"],
                 name=f"Deck_{p['name']}",
                 commander=f"Commander_{p['name']}",

@@ -96,7 +96,7 @@
 {% endblock %}
 
 {% block content %}
-    <h1>Add Deck</h1>
+    <h1>{{ _('Add Deck') }}</h1>
     <form action="" method="post">
         {{ form.hidden_tag() }}
 
@@ -135,7 +135,7 @@
             <div class="ci-picker" id="ci-picker">
                 <div class="ci-trigger" id="ci-trigger">
                     <span class="ci-icons" id="ci-trigger-icons"></span>
-                    <span class="ci-label" id="ci-trigger-label">— select —</span>
+                    <span class="ci-label" id="ci-trigger-label">{{ _('— select —') }}</span>
                 </div>
                 <div class="ci-dropdown" id="ci-dropdown"></div>
             </div>
@@ -145,7 +145,6 @@
             {% endfor %}
         </p>
 
-        <p>{{ form.cedh.label }} {{ form.cedh() }}</p>
         <p>{{ form.submit() }}</p>
     </form>
 

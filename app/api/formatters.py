@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Optional
 
+from app.formatting import format_date
 from app.api.queries import (
     DeckDataResult,
     PlayerStatsResult,
@@ -26,9 +27,7 @@ def format_date_german(d: date | None) -> str:
         date(2024, 12, 25) -> "25.12.2024"
         None -> "-"
     """
-    if d is None:
-        return "-"
-    return f"{d.day}.{d.month}.{d.year}"
+    return format_date(d)
 
 
 def format_player_stats(r: PlayerStatsResult) -> dict:
@@ -59,6 +58,7 @@ def format_deck_data(r: DeckDataResult) -> dict:
     None winrate is preserved as None (serializes to JSON null).
     """
     return {
+        "deck_id": r.get("deck_id"),
         "deck_name": r["deck_name"],
         "player_name": r["player_name"],
         "commander": r["commander"],

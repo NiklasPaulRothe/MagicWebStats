@@ -1,0 +1,13 @@
+/* Card search (spec S7). */
+.cs-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.cs-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; border: 0; padding: 0; margin: 0; }
+.cs-row legend { font-weight: 600; margin-right: 8px; }
+.cs-tri, .cs-check { white-space: nowrap; }
+.cs-results { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.cs-result { display: flex; gap: 10px; background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 8px; }
+.cs-img { width: 90px; height: auto; border-radius: 5px; flex: 0 0 auto; }
+.cs-info { min-width: 0; }
+.cs-cost { color: #aaa; font-size: 0.9em; }
+.cs-add { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.cs-pages { display: flex; gap: 18px; }
+.cs-presets { margin: 8px 0 14px; }

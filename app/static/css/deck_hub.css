@@ -1,0 +1,698 @@
+/* Deck hub (design pass after the mockups A, B and C).
+   One header with art, name, pills, version and actions, and one row of tabs, shared by every deck page.
+   Only theme tokens are used (theme.css). Rules that restyle older deck pages are scoped by their
+   page class so they win over the page's own stylesheet without !important. */
+
+.hub {
+    max-width: 1600px;
+    margin: 0 auto 16px;
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+}
+
+.hub-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    background: linear-gradient(90deg, #1b1508, var(--color-surface) 60%);
+}
+
+.hub-art {
+    flex: none;
+    width: 88px;
+    height: 64px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--accent-border);
+    background: linear-gradient(135deg, #2c3a1c, #0e1a12 55%, #3a2f10) center / cover no-repeat;
+}
+
+.hub-title { flex: 1; min-width: 0; }
+
+.hub-title h1 {
+    margin: 0;
+    font-size: var(--fs-lg);
+    font-weight: var(--fw-semibold);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.hub-sub {
+    margin: 2px 0 0;
+    color: var(--color-muted);
+    font-size: var(--fs-xs);
+}
+
+.hub-linked { color: var(--color-accent); }
+
+.hub-pill {
+    display: inline-block;
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-pill);
+    padding: 1px 9px;
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-normal);
+    color: var(--color-muted);
+    background: var(--color-surface-2);
+}
+.hub-pill.is-gold { color: var(--color-accent); border-color: var(--color-accent); }
+.hub-pill.is-ok { color: var(--color-win); border-color: #3d6b3d; }
+.hub-pill.is-warn { color: var(--color-warn); border-color: #7a6226; }
+
+.hub-side { flex: none; text-align: right; }
+.hub-version { margin-bottom: var(--space-2); }
+.hub-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.hub-inline { display: inline; margin: 0; }
+
+.hub-btn {
+    display: inline-block;
+    background: var(--color-surface-3);
+    border: 1px solid #3b4049;
+    color: var(--color-text);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: var(--fs-xs);
+    text-decoration: none;
+    cursor: pointer;
+}
+.hub-btn:hover, .hub-btn:focus-visible { border-color: var(--color-accent); color: var(--color-text-strong); outline: none; }
+.hub-btn.is-primary {
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    border-color: var(--color-accent);
+    font-weight: var(--fw-semibold);
+}
+.hub-btn.is-primary:hover, .hub-btn.is-primary:focus-visible { background: var(--color-accent-strong); }
+
+.hub-tabs {
+    display: flex;
+    gap: 6px;
+    padding: var(--space-2) var(--space-4) 0;
+    border-bottom: 1px solid var(--accent-border);
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.hub-tab {
+    flex: none;
+    padding: 6px 12px;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    color: var(--color-muted);
+    background: var(--color-surface);
+    font-size: var(--fs-sm);
+    text-decoration: none;
+}
+.hub-tab small { color: var(--color-faint); }
+.hub-tab:hover, .hub-tab:focus-visible { color: var(--color-text-strong); outline: none; }
+.hub-tab.is-active {
+    color: var(--color-accent);
+    border-color: var(--accent-border);
+    background: var(--color-surface-2);
+}
+
+/* ── The cards page (deck overview) in the same language ─────────────────── */
+
+.deck-overview .deck-overview-header { margin-bottom: var(--space-3); }
+.deck-overview .deck-overview-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-nav);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+    color: var(--color-muted);
+    font-size: var(--fs-xs);
+}
+.deck-overview .deck-overview-sub .edit-deck-btn { margin-left: auto; }
+
+/* Board tabs: the boards of the deck as a tab strip with counts, as in the workbench mockup. */
+.deck-overview #dv-boards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    border: none;
+    border-bottom: 1px solid var(--accent-border);
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+}
+.deck-overview #dv-boards .dv-seg-btn {
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    background: var(--color-surface);
+    color: var(--color-muted);
+    padding: 5px 11px;
+    text-decoration: none;
+}
+.deck-overview #dv-boards .dv-seg-btn small { color: var(--color-faint); }
+.deck-overview #dv-boards .dv-seg-btn.is-active {
+    color: var(--color-accent);
+    border-color: var(--accent-border);
+    background: var(--color-surface-2);
+}
+.deck-overview #dv-boards .dv-export { margin-left: auto; }
+
+/* The view options as one tool bar under the tabs. */
+.deck-overview .dv-toolbar {
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface-2);
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    margin-bottom: var(--space-3);
+}
+.deck-overview .dv-undo-redo { margin: var(--space-2) 0; }
+
+/* ── Phones ─────────────────────────────────────────────────────────────── */
+
+@media (max-width: 720px) {
+    .hub-head { flex-wrap: wrap; gap: var(--space-3); }
+    .hub-art { width: 64px; height: 48px; }
+    .hub-side { flex: 1 1 100%; text-align: left; }
+    .hub-actions { justify-content: flex-start; }
+    .hub-tabs { padding-inline: var(--space-2); }
+}
+
+/* ── Collection page in the same language (mockup B) ───────────────────────── */
+
+.collection .collection-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.collection .collection-header h1 { margin: 0; font-size: var(--fs-xl); }
+.collection .collection-header .collection-sub { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.collection .collection-header #collection-visibility { flex: 1 1 100%; }
+
+.cv-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-2) 0;
+}
+.cv-label { color: var(--color-faint); font-size: var(--fs-xs); }
+.cv-chip-form { display: inline; margin: 0; }
+.cv-chip {
+    display: inline-block;
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-pill);
+    padding: 2px 12px;
+    background: var(--color-surface-2);
+    color: var(--color-muted);
+    font-size: var(--fs-xs);
+    text-decoration: none;
+    cursor: pointer;
+}
+.cv-chip:hover, .cv-chip:focus-visible { color: var(--color-text-strong); border-color: var(--color-accent); outline: none; }
+.cv-chip.is-active, .cv-chip.is-default { color: var(--color-accent); border-color: var(--color-accent); }
+.cv-chip-add { border-style: dashed; }
+
+/* Trade, packages and backup pages share the collection page header: title first, notes below it. */
+.collection .collection-header > p:not(.collection-sub) { flex: 1 1 100%; margin: 0; color: var(--color-muted); }
+.collection section > h2 { color: var(--color-accent); font-size: var(--fs-md); text-transform: uppercase; letter-spacing: var(--letter-tracked); border-bottom: 1px solid var(--accent-border); padding-bottom: var(--space-1); }
+
+/* ── The cards page: full width, tight stacks in lanes, search panel and strip ─────────────────── */
+
+.deck-overview { max-width: none; padding-inline: clamp(8px, 1.5vw, 24px); }
+.hub { max-width: none; }
+
+.dv-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.dv-main { min-width: 0; }
+.dv-workspace.has-search { grid-template-columns: minmax(0, 1fr) 380px; }
+.dv-workspace.has-search.is-search-collapsed { grid-template-columns: minmax(0, 1fr); }
+.dv-workspace.is-search-collapsed .dv-side { display: none; }
+
+/* Stacks: lanes next to each other, each lane a column of stacks that start right under the one above. */
+.deck-overview .stack-board { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: var(--stack-gap); }
+.deck-overview .stack-lane { flex: 0 0 var(--card-width); display: flex; flex-direction: column; gap: 18px; }
+.deck-overview .stack-column { flex: none; width: var(--card-width); }
+.deck-overview .stack-column-commander { margin-right: 0; }
+.deck-overview .stack-heading { margin: 0 0 8px; padding-bottom: 4px; font-size: var(--fs-sm); }
+
+.dv-search-toggle { margin-left: var(--space-2); }
+.dv-search-toggle[aria-pressed="true"] { border-color: var(--color-accent); color: var(--color-accent); }
+
+/* The search panel stays in view while the stacks scroll. */
+.dv-side {
+    position: sticky;
+    top: var(--space-3);
+    max-height: calc(100vh - var(--space-5));
+    overflow-y: auto;
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+}
+.dv-side-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
+.dv-side-head h2 { margin: 0; font-size: var(--fs-md); color: var(--color-accent); }
+.dv-side .cs-form .cs-row { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: flex-end; margin-bottom: var(--space-2); }
+.dv-side .cs-form input[type="search"], .dv-side .cs-form input[type="text"] { max-width: 100%; }
+.dv-side .cs-results { display: flex; flex-direction: column; gap: var(--space-2); padding: 0; list-style: none; }
+.dv-side .cs-result { display: flex; gap: var(--space-2); padding: var(--space-2); background: var(--color-surface-2); border-radius: var(--radius-md); }
+.dv-side .cs-img { width: 56px; height: auto; flex: none; }
+.dv-side .cs-info { min-width: 0; }
+
+/* Below the desktop width the search panel goes under the cards. */
+@media (max-width: 1099px) {
+    .dv-workspace.has-search { grid-template-columns: minmax(0, 1fr); }
+    .dv-side { position: static; max-height: none; }
+}
+
+/* ── Design pass 5: real full width with a border, one-line stack headings, small rules, black button text ── */
+
+/* The global `main` is a centered flex column that shrinks a page to its content; stretch it (as My Decks does). */
+.deck-overview {
+    align-self: stretch;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: var(--space-3) clamp(8px, 1.2vw, 20px) var(--space-6);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-bg);
+    box-shadow: var(--shadow-sm);
+}
+
+/* The heading line runs over the whole card width; name, count and price stay on one line. */
+.deck-overview .stack-heading {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    box-sizing: border-box;
+    white-space: nowrap;
+}
+.deck-overview .stack-heading-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.deck-overview .stack-heading .stack-count { flex: none; }
+.deck-overview .stack-heading .dv-group-price { flex: none; margin-left: auto; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--color-muted); }
+
+/* The format rules belong to the header: small, under the sub line. */
+.hub .dv-rules { margin: var(--space-1) 0 0; }
+.hub .dv-rules .dv-rules-summary { font-size: var(--fs-xs); color: var(--color-muted); padding: 0; min-height: 0; cursor: pointer; }
+.hub .dv-rules .dv-rules-summary.has-problems { color: var(--color-warn); }
+.hub .dv-rules .dv-rules-list { margin: var(--space-1) 0 0; padding-left: var(--space-5); font-size: var(--fs-xs); }
+.hub .dv-rules .dv-muted { font-size: var(--fs-xs); }
+
+/* Buttons that are gold use dark text, whatever the link colour of the page is. */
+.hub a.hub-btn.is-primary,
+.hub a.hub-btn.is-primary:visited,
+.hub a.hub-btn.is-primary:hover,
+.hub a.hub-btn.is-primary:focus-visible { color: var(--color-accent-ink); text-decoration: none; }
+
+/* Version bar: the version, how many cards changed since it, and the button to create the next one. */
+.hub-version { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.hub-changed { margin: 0; }
+
+/* ── Design pass 6: the heading of a stack is a small header card, as wide as the cards below it ── */
+
+.deck-overview .stack-heading {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 8px;
+    padding: 5px 10px 6px;
+    background: var(--color-surface-2);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    line-height: 1.25;
+    white-space: normal;
+}
+/* Line one: the name of the stack, cut with "…" when it is longer than the card. */
+.deck-overview .stack-heading-name {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--fw-semibold);
+    color: var(--color-text-strong);
+}
+.deck-overview .stack-heading-name .dv-cat-link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Line two: the number of cards on the left, the value on the right. */
+.deck-overview .stack-heading-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-top: 2px;
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+}
+.deck-overview .stack-heading .stack-count {
+    min-width: 0;
+    padding: 0;
+    background: none;
+    color: var(--color-accent);
+    font-size: var(--fs-xs);
+    text-align: left;
+}
+.deck-overview .stack-heading .dv-group-price { margin-left: auto; color: var(--color-muted); font-weight: var(--fw-normal); }
+
+/* The site-wide `section` rule (basic.css) adds 20 px padding, a 10 px margin and a shadow to every <section>.
+   A stack column is a <section>, so its header card was 40 px narrower than the cards below it. Reset it. */
+.deck-overview .stack-column {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+}
+.hub { margin: 0 auto var(--space-4); padding: 0; box-shadow: none; }
+
+/* ── Board tabs: Main, custom boards; sideboard and maybeboard as lists above the stacks ──────────── */
+
+.deck-overview .stack-lane-companion { margin-left: auto; }
+
+.deck-overview #dv-boards .dv-board-toggle {
+    border-radius: 6px;
+    padding: 4px 11px;
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border);
+    color: var(--color-muted);
+    cursor: pointer;
+}
+.deck-overview #dv-boards .dv-board-toggle small { color: var(--color-faint); }
+.deck-overview #dv-boards .dv-board-toggle[aria-pressed="true"] {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+    background: var(--color-surface-2);
+}
+
+.dv-strips:empty { display: none; }
+.dv-board-strip {
+    margin: 0 0 var(--space-3);
+    padding: var(--space-2) var(--space-3) var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+}
+.dv-board-strip-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+.dv-board-strip-head h2 { margin: 0; font-size: var(--fs-sm); color: var(--color-accent); text-transform: uppercase; letter-spacing: var(--letter-tracked); }
+.dv-board-strip-head .stack-count { background: none; padding: 0; font-size: var(--fs-xs); color: var(--color-muted); }
+.dv-board-strip-close { margin-left: auto; padding: 0 var(--space-2); line-height: 1.4; }
+.dv-board-strip-head { flex-wrap: wrap; }
+
+/* Own sort and filter of the sideboard and maybeboard (copied from #dv-strip-tools-tpl by deck_view.js). */
+.dv-strip-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: var(--space-3); }
+.dv-strip-tools .dv-input { height: 26px; padding: 0 8px; font-size: var(--fs-xs); }
+.dv-strip-tools .dv-strip-search { width: 11rem; }
+.dv-strip-tools .dv-strip-sort { width: auto; }
+.dv-strip-tools .dv-dir { height: 26px; width: 26px; }
+.dv-strip-colors { display: inline-flex; gap: 3px; }
+.dv-strip-color {
+    display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; margin: 0;
+    border-radius: 50%; border: 1px solid rgba(0, 0, 0, .45); font-size: 9px; font-weight: 700; line-height: 1; cursor: pointer;
+    color: #141414; opacity: .4; transition: none;
+}
+.dv-strip-color.is-on { opacity: 1; box-shadow: 0 0 0 2px var(--color-accent); }
+.dv-strip-color:hover { opacity: .85; }
+.dv-strip-color-W { background: var(--mtg-white); }
+.dv-strip-color-U { background: var(--mtg-blue); color: #fff; }
+.dv-strip-color-B { background: var(--mtg-black); color: #eee; }
+.dv-strip-color-R { background: var(--mtg-red); color: #fff; }
+.dv-strip-color-G { background: var(--mtg-green); color: #fff; }
+.dv-strip-color-C { background: #c9c3b6; }
+.dv-strip-color-M { background: linear-gradient(135deg, var(--mtg-white), var(--mtg-blue), var(--mtg-black), var(--mtg-red), var(--mtg-green)); color: #fff; }
+.dv-strip-clear[hidden] { display: none; }
+.dv-strip-tools .dv-strip-clear { height: 26px; padding: 0 10px; font-size: var(--fs-xs); }
+
+/* Side-scrolling row of whole cards. */
+.dv-board-strip-list {
+    display: flex;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0 0 var(--space-2);
+    list-style: none;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+}
+.dv-board-strip-card { flex: 0 0 calc(var(--card-width) * 0.7); width: calc(var(--card-width) * 0.7); aspect-ratio: 63 / 88; position: relative; scroll-snap-align: start; }
+.dv-board-strip-card .stack-card-btn { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: none; background: none; cursor: pointer; border-radius: 4.75% / 3.5%; }
+.dv-board-strip-card .stack-card-img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 4.75% / 3.5%; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
+.dv-board-strip-card .stack-card-btn:hover .stack-card-img,
+.dv-board-strip-card .stack-card-btn:focus-visible .stack-card-img { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+/* Manage boards, check for changes and export: actions on the deck, on the right of the board bar, set apart
+   from the boards. */
+.deck-overview #dv-boards .dv-boards-right {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 6px;
+    padding-left: var(--space-3);
+    border-left: 1px solid var(--accent-border);
+}
+.deck-overview #dv-boards .dv-boards-right .dv-seg-btn { background: transparent; color: var(--color-muted); }
+.deck-overview #dv-boards .dv-boards-right .dv-seg-btn:hover,
+.deck-overview #dv-boards .dv-boards-right .dv-seg-btn:focus-visible { color: var(--color-accent); }
+.deck-overview #dv-boards .dv-boards-right .dv-export { margin-left: 0; }
+/* The three actions (a form button, a link, the Export summary) are different elements; they get one box so
+   they share the text size, the height and the line of the board tabs. */
+.deck-overview #dv-boards .dv-boards-right .dv-inline-form { margin: 0; display: contents; }
+.deck-overview #dv-boards .dv-boards-right .dv-seg-btn {
+    display: inline-flex;
+    align-items: flex-start;   /* text at the same height as in the board tabs (5px from the top) */
+    box-sizing: border-box;
+    min-height: 0;
+    margin: 0;
+    padding: 5px 11px;
+    border: 0;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: inherit;
+    line-height: 1.3;
+    cursor: pointer;
+    list-style: none;          /* the Export summary: no disclosure triangle */
+}
+.deck-overview #dv-boards .dv-boards-right summary.dv-seg-btn::-webkit-details-marker { display: none; }
+
+/* ── Change history: a tab-like button and its popup ───────────────────────────────────────────── */
+
+.hub-tab-button { font: inherit; cursor: pointer; border-bottom: none; margin-left: auto; }
+.hub-tab-button:hover, .hub-tab-button:focus-visible { color: var(--color-accent); }
+
+.ch-modal { position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center; padding: var(--space-4); }
+.ch-modal[hidden] { display: none; }
+.ch-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .65); }
+.ch-dialog {
+    position: relative;
+    width: min(640px, 100%);
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: var(--space-4) var(--space-5);
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+}
+.ch-close { position: absolute; top: var(--space-2); right: var(--space-3); background: none; border: none; color: var(--color-muted); font-size: 1.6rem; cursor: pointer; }
+.ch-close:hover { color: var(--color-accent); }
+.ch-title { margin: 0 0 var(--space-2); font-size: var(--fs-lg); color: var(--color-accent); }
+.ch-status { min-height: 1.2em; margin: 0 0 var(--space-2); color: var(--color-muted); font-size: var(--fs-xs); }
+.ch-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.ch-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); background: var(--color-surface-2); border: 1px solid var(--accent-border); border-radius: var(--radius-md); }
+.ch-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ch-meta { color: var(--color-faint); }
+.ch-row.is-deprecated { opacity: .7; border-style: dashed; }
+.ch-row.is-deprecated .ch-what { text-decoration: line-through; color: var(--color-muted); }
+.ch-badge { color: var(--color-warn); }
+.ch-row.is-barrier { border-color: var(--color-warn); }
+.ch-empty, .ch-hint { color: var(--color-muted); font-size: var(--fs-xs); }
+.ch-hint { margin: var(--space-3) 0 0; }
+
+/* ── Analysis popup ────────────────────────────────────────────────────────────────────────────── */
+
+.hub-tab-popup { font: inherit; font-size: var(--fs-sm); cursor: pointer; border-bottom: none; }
+.hub-tab-popup:hover, .hub-tab-popup:focus-visible { color: var(--color-accent); }
+.ch-dialog-wide { width: min(1180px, 100%); }
+
+.da-body { display: flex; flex-direction: column; gap: var(--space-3); font-size: var(--fs-sm); }
+.da-body section { margin: 0; box-shadow: none; }
+.da-card-full { height: 250px; }
+.da-pair-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); grid-auto-rows: 250px; }
+.da-title-note { margin-left: var(--space-3); color: var(--color-faint); font-size: var(--fs-xs); font-weight: normal; text-transform: none; letter-spacing: normal; }
+.da-title-note strong { color: var(--color-accent); }
+@media (max-width: 760px) {
+    .da-pair-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Drag and drop on the cards page ───────────────────────────────────────────────────────────── */
+
+.deck-overview .stack-card[draggable="true"], .dv-board-strip-card[draggable="true"],
+.cs-result[draggable="true"] { cursor: grab; }
+.deck-overview .stack-heading.is-draggable { cursor: grab; }
+.deck-overview .stack-heading.is-draggable:active { cursor: grabbing; }
+.is-drop-target { outline: 2px dashed var(--color-accent); outline-offset: 3px; border-radius: var(--radius-md); }
+.deck-overview .stack-column.is-drop-target .stack-heading { background: var(--color-surface-2); }
+/* An empty lane is invisible, except while a stack is dragged: then it shows where it can go. */
+.deck-overview .stack-lane.is-empty { min-height: 1px; }
+.is-dragging-stack .deck-overview .stack-lane.is-empty,
+.is-dragging-stack .stack-lane.is-empty { min-height: 160px; border: 1px dashed var(--accent-border); border-radius: var(--radius-md); }
+.stack-drop-marker { height: 4px; margin: -2px 0; border-radius: 2px; background: var(--color-accent); }
+.dv-drop-status {
+    position: fixed; bottom: var(--space-4); left: 50%; transform: translateX(-50%); z-index: 1400;
+    padding: var(--space-2) var(--space-4); border-radius: var(--radius-md);
+    background: var(--color-surface-2); border: 1px solid var(--accent-border-strong); color: var(--color-text-strong);
+    box-shadow: var(--shadow-md); font-size: var(--fs-sm);
+}
+.dv-drop-status[hidden] { display: none; }
+.dv-drop-status.is-error { border-color: var(--color-warn); color: var(--color-warn); }
+
+/* ── "Add a card" in the board bar, next to "Search cards": name with suggestions, count, Add ─────── */
+
+/* The site-wide `form` rule (basic.css: 20 px padding, background, shadow, centred, inputs 100 % wide) is reset,
+   so the box is no taller than the tabs beside it and does not stretch them. */
+.deck-overview #dv-boards form.dv-add-card {
+    display: flex;
+    align-items: center;
+    align-self: center;
+    gap: 4px;
+    max-width: none;
+    margin: 0 0 0 var(--space-3);
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+.deck-overview #dv-boards form.dv-add-card input[type="text"],
+.deck-overview #dv-boards form.dv-add-card input[type="number"] {
+    box-sizing: border-box;
+    height: 24px;
+    margin: 0;
+    padding: 0 8px;
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: 6px;
+    color: var(--color-text-strong);
+    font: inherit;
+    font-size: var(--fs-xs);
+    line-height: 22px;
+}
+.deck-overview #dv-boards form.dv-add-card input[type="text"] { width: 13rem; }
+.deck-overview #dv-boards form.dv-add-card input[type="number"] { width: 3.4rem; padding: 0 4px 0 8px; }
+.deck-overview #dv-boards form.dv-add-card input:focus-visible { outline: none; border-color: var(--color-accent); }
+.dv-sr-only {
+    position: absolute !important;
+    width: 1px; height: 1px; margin: -1px; padding: 0 !important; border: 0 !important;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+.dv-ac { position: relative; }
+.dv-ac-list {
+    position: absolute;
+    top: calc(100% + 3px);
+    left: 0;
+    z-index: 1200;
+    min-width: 100%;
+    width: max-content;
+    max-width: 26rem;
+    max-height: 18rem;
+    overflow-y: auto;
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    background: var(--color-elevated);
+    border: 1px solid var(--accent-border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+}
+.dv-ac-list[hidden] { display: none; }
+.dv-ac-option {
+    padding: 5px 12px;
+    color: var(--color-text-strong);
+    font-size: var(--fs-sm);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dv-ac-option mark { background: none; color: var(--color-accent); font-weight: var(--fw-semibold); }
+.dv-ac-option[aria-selected="true"], .dv-ac-option:hover { background: var(--color-surface-3); }
+.dv-ac-empty { padding: 5px 12px; color: var(--color-faint); font-size: var(--fs-xs); }
+.dv-add-status {
+    position: fixed; bottom: var(--space-4); left: 50%; transform: translateX(-50%); z-index: 1400;
+    padding: var(--space-2) var(--space-4); border-radius: var(--radius-md);
+    background: var(--color-surface-2); border: 1px solid var(--accent-border-strong); color: var(--color-text-strong);
+    box-shadow: var(--shadow-md); font-size: var(--fs-sm);
+}
+.dv-add-status[hidden] { display: none; }
+.dv-add-status.is-error { border-color: var(--color-warn); color: var(--color-warn); }
+
+/* ── − / + for the copies of a line ────────────────────────────────────────────────────────────── */
+
+.dv-step { display: inline-flex; align-items: center; gap: 0; user-select: none; }
+.dv-step-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
+    background: none; border: none; color: var(--color-muted); font: inherit; font-size: 15px; line-height: 1;
+    cursor: pointer; border-radius: 50%;
+}
+.dv-step-btn:hover, .dv-step-btn:focus-visible { color: #141414; background: var(--color-accent); outline: none; }
+.dv-step-btn.is-remove:hover, .dv-step-btn.is-remove:focus-visible { background: var(--color-loss); color: #fff; }
+.dv-step-n { min-width: 1.6em; text-align: center; font-weight: var(--fw-semibold); color: var(--color-text-strong); }
+.dv-step.is-busy { opacity: .6; pointer-events: none; }
+
+/* On a card: a small pill at the bottom, shown while the card is hovered or focused (the hovered card of a
+   stack is uncovered completely). */
+.dv-step-card {
+    position: absolute; left: 50%; bottom: 8px; z-index: 3; transform: translate(-50%, 4px);
+    padding: 2px; background: rgba(20, 20, 20, .9); border: 1px solid var(--accent-border-strong);
+    border-radius: 999px; box-shadow: 0 2px 8px rgba(0, 0, 0, .6); font-size: var(--fs-xs);
+    opacity: 0; pointer-events: none; transition: opacity .12s ease, transform .12s ease;
+}
+.dv-step-card .dv-step-btn { color: var(--color-text-strong); }
+.stack-card:hover > .dv-step-card, .stack-card:focus-within > .dv-step-card,
+.dv-board-strip-card:hover > .dv-step-card, .dv-board-strip-card:focus-within > .dv-step-card {
+    opacity: 1; pointer-events: auto; transform: translate(-50%, 0);
+}
+/* Touch screens have no hover: the pill stays visible. */
+@media (hover: none) {
+    .dv-step-card { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+}
+
+/* In the table and the list: in place of the count, the buttons faint until the row is hovered. */
+.dv-step-inline .dv-step-btn { width: 20px; height: 20px; font-size: 14px; opacity: .35; }
+.dv-table tr:hover .dv-step-inline .dv-step-btn, .dv-list-item:hover .dv-step-inline .dv-step-btn,
+.dv-step-inline .dv-step-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .dv-step-inline .dv-step-btn { opacity: 1; } }
+.dv-list-item .dv-step-inline { flex: none; }
+
+/* The + next to the maybeboard: a small popup with the name of a new board (design pass). */
+.dv-new-board { position: relative; display: inline-block; }
+.dv-new-board > summary { list-style: none; cursor: pointer; font-weight: 700; min-width: 2rem; text-align: center; }
+.dv-new-board > summary::-webkit-details-marker { display: none; }
+.dv-new-board[open] > summary { border-color: var(--color-accent); color: var(--color-accent); }
+.dv-new-board-form {
+    position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: 18rem;
+    display: flex; flex-wrap: wrap; gap: 6px; padding: var(--space-2);
+    background: var(--color-surface, #1e1e24); border: 1px solid var(--color-border, #3a3a44); border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+}
+.dv-new-board-form .dv-input { flex: 1 1 10rem; height: 28px; }
+.dv-new-board-form .dv-muted { flex-basis: 100%; margin: 0; font-size: var(--fs-xs); }
+
+/* Rename and delete in a custom board's list. */
+.dv-strip-manage { position: relative; }
+.dv-strip-manage > summary { list-style: none; cursor: pointer; padding: 0 var(--space-2); line-height: 1.4; }
+.dv-strip-manage > summary::-webkit-details-marker { display: none; }
+.dv-strip-manage-menu {
+    position: absolute; z-index: 30; top: calc(100% + 4px); right: 0; width: 17rem;
+    display: grid; gap: var(--space-2); padding: var(--space-2);
+    background: var(--color-surface, #1e1e24); border: 1px solid var(--color-border, #3a3a44); border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+}
+.dv-strip-rename { display: flex; gap: 6px; }
+.dv-strip-rename .dv-input { flex: 1; height: 28px; }
+.dv-btn--danger { color: #ff8a8a; border-color: rgba(255, 110, 110, .5); }
+.dv-btn--danger:hover { background: rgba(220, 53, 69, .18); }
+.dv-board-strip-head .dv-strip-manage + .dv-board-strip-close { margin-left: 0; }
+.dv-board-strip-head .dv-strip-manage { margin-left: auto; }

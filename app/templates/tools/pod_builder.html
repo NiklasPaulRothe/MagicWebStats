@@ -7,34 +7,34 @@
 {% block content %}
 <div class="pb" id="pb" data-data-url="{{ url_for('tools.pod_data') }}"
      data-suggest-url="{{ url_for('tools.pod_suggest') }}">
-    <h1 class="pb__title">Pod Builder</h1>
-    <p class="pb__lead">Left: who plays and what they bring. Right: every pod, deck by deck, on one Elo scale.</p>
+    <h1 class="pb__title">{{ _('Pod Builder') }}</h1>
+    <p class="pb__lead">{{ _('Left: who plays and what they bring. Right: every pod, deck by deck, on one Elo scale.') }}</p>
 
     <div class="pb__layout">
         <!-- ── Setup ─────────────────────────────────────────────────── -->
         <section class="pb-panel pb-setup" aria-labelledby="pb-players-h">
             <header class="pb-panel__head">
-                <h2 id="pb-players-h">Players</h2>
+                <h2 id="pb-players-h">{{ _('Players') }}</h2>
                 <span class="pb-muted" id="pb-seat-count"></span>
             </header>
             <div class="pb-seats" id="pb-seats"></div>
             <button type="button" class="pb-add" id="pb-add"></button>
             <div class="pb-warn" id="pb-warn" role="status" hidden></div>
             <div class="pb-pref">
-                <span class="pb-pref__label" id="pb-pref-label">Power</span>
+                <span class="pb-pref__label" id="pb-pref-label">{{ _('Power') }}</span>
                 <div class="pb-seg" id="pb-pref" role="group" aria-labelledby="pb-pref-label">
                     <button type="button" class="pb-seg__btn" data-pref="low" aria-pressed="false"
-                            title="Within the spread limit, prefer weaker decks">Lower</button>
+                            title="{{ _('Within the spread limit, prefer weaker decks') }}">{{ _('Lower') }}</button>
                     <button type="button" class="pb-seg__btn is-active" data-pref="balanced" aria-pressed="true"
-                            title="Pods as close in Elo as possible">Balanced</button>
+                            title="{{ _('Pods as close in Elo as possible') }}">{{ _('Balanced') }}</button>
                     <button type="button" class="pb-seg__btn" data-pref="high" aria-pressed="false"
-                            title="Within the spread limit, prefer stronger decks">Higher</button>
+                            title="{{ _('Within the spread limit, prefer stronger decks') }}">{{ _('Higher') }}</button>
                 </div>
             </div>
             <div class="pb-actions">
-                <button type="button" class="pb-btn pb-btn--primary" id="pb-create" disabled>Create pods</button>
+                <button type="button" class="pb-btn pb-btn--primary" id="pb-create" disabled>{{ _('Create pods') }}</button>
                 <label class="pb-select pb-select--count">
-                    <span class="visually-hidden">Number of pods</span>
+                    <span class="visually-hidden">{{ _('Number of pods') }}</span>
                     <select id="pb-count"></select>
                 </label>
             </div>
@@ -43,17 +43,17 @@
         <!-- ── Results ───────────────────────────────────────────────── -->
         <section class="pb-panel pb-results" aria-labelledby="pb-results-h">
             <header class="pb-panel__head">
-                <h2 id="pb-results-h">Suggested pods</h2>
-                <span class="pb-muted">shaded band = spread · red above <span id="pb-max-spread">100</span></span>
+                <h2 id="pb-results-h">{{ _('Suggested pods') }}</h2>
+                <span class="pb-muted">{{ _('shaded band = spread · red above') }} <span id="pb-max-spread">100</span></span>
             </header>
             <div class="pb-error" id="pb-error" role="alert" hidden></div>
             <div class="pb-empty" id="pb-empty">
-                Choose at least 3 players and press <strong>Create pods</strong>.
+                {{ _('Choose at least 3 players and press') }} <strong>{{ _('Create pods') }}</strong>.
             </div>
             <div id="pb-pods"></div>
             <footer class="pb-results__foot" id="pb-foot" hidden>
-                <p class="pb-legend">📌 chosen deck &nbsp;·&nbsp; borrowed = deck of another player</p>
-                <button type="button" class="pb-btn" id="pb-copy">Copy as text</button>
+                <p class="pb-legend">{{ _('📌 chosen deck &nbsp;·&nbsp; borrowed = deck of another player') }}</p>
+                <button type="button" class="pb-btn" id="pb-copy">{{ _('Copy as text') }}</button>
             </footer>
         </section>
     </div>

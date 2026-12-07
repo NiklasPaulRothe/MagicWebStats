@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from hypothesis import given, settings, HealthCheck
 from hypothesis import strategies as st
 
-from app.models import Player, Game, Participant, Deck, ColorIdentity
+from app.models import Player, Game, Participant, StatsDeck, ColorIdentity
 from app.api.queries import get_player_stats
 
 
@@ -91,7 +91,7 @@ def test_precons_excluded_from_player_stats(app, db_session, data):
         # Clear existing data (order matters for FK constraints)
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -109,7 +109,7 @@ def test_precons_excluded_from_player_stats(app, db_session, data):
 
         # Insert decks (one per player, needed for Participant FK)
         for player_data in data["players"]:
-            deck = Deck(
+            deck = StatsDeck(
                 id=player_data["id"],
                 name=f"Deck_{player_data['name']}",
                 commander=f"Commander_{player_data['name']}",

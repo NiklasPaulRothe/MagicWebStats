@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main>
+    <h1>{{ _('This deck changed elsewhere') }}</h1>
+    <p class="flash" id="stale-warning">
+        {{ _('This deck was changed in another tab or session after you opened this page. If you save anyway, your change is applied on top of the current deck and may overwrite what was changed there. To see the current deck first, reload.') }}
+    </p>
+    <form method="post" action="{{ action }}" id="stale-save-form" style="display: inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="rev" value="{{ rev }}">
+        <input type="hidden" name="force" value="1">
+        {% for name, value in fields %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}">
+        {% endfor %}
+        <button type="submit" class="btn-danger" style="background-color: #dc3545; color: white; border-radius: 6px; padding: 8px 16px;">{{ _('Save anyway') }}</button>
+    </form>
+    <a class="btn" href="{{ back }}" id="stale-reload" style="margin-left: 12px;">{{ _('Reload the deck') }}</a>
+</main>
+{% endblock %}

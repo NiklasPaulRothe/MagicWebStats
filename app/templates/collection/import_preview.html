@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection collection-page-narrow" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Import preview') }}</h1>
+        <p>{{ _('Nothing has been saved yet. Check what the import would do, then confirm.') }}</p>
+    </header>
+
+    <ul class="collection-preview" id="import-preview">
+        <li>{{ _('Format: %(format)s', format=fmt) }}</li>
+        <li>{{ ngettext('%(num)s line read', '%(num)s lines read', result.rows) }}, {{ ngettext('%(num)s matches a printing', '%(num)s match a printing', result.matched) }}</li>
+        <li>{{ _('%(new)s new entries, %(merged)s added to existing entries, %(cards)s cards in total', new=result.entries_new, merged=result.entries_merged, cards=result.cards) }}</li>
+        {% if result.with_location or result.with_tags or result.with_price %}
+        <li>{{ _('From the file: %(loc)s lines with a location, %(tags)s with tags, %(price)s with a purchase price', loc=result.with_location, tags=result.with_tags, price=result.with_price) }}</li>
+        {% endif %}
+        {% if result.foreign_prices %}<li>{{ _('%(n)s purchase prices are not in euro and will not be imported.', n=result.foreign_prices) }}</li>{% endif %}
+        {% if mode == 'replace' %}
+        <li class="collection-warning"><strong>{{ _('Replace: your %(entries)s entries (%(cards)s cards) will be removed first.', entries=result.removed_entries, cards=result.removed_cards) }}</strong>
+            <a href="{{ url_for('collection.collection_export') }}?preset=site&download=1">{{ _('Download a backup of your collection first') }}</a></li>
+        {% endif %}
+    </ul>
+
+    {% if result.problem_count %}
+    <h2>{{ ngettext('%(num)s line will be skipped', '%(num)s lines will be skipped', result.problem_count) }}</h2>
+    <table class="collection-table" id="import-problems">
+        <thead><tr><th>{{ _('Line') }}</th><th>{{ _('Card') }}</th><th>{{ _('Set') }}</th><th>#</th><th>{{ _('Reason') }}</th></tr></thead>
+        <tbody>
+        {% for row in sample %}
+        <tr><td>{{ row.line }}</td><td>{{ row.name or row.scryfall_id }}</td><td>{{ row.set_text }}</td><td>{{ row.number }}</td><td>{{ row.error }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if result.problem_count > sample|length %}<p>{{ _('…and %(n)s more.', n=result.problem_count - sample|length) }}</p>{% endif %}
+    {% endif %}
+
+    <div class="cf-bar">
+        {% if result.matched %}
+        <form method="post" action="{{ url_for('collection.import_apply', token=token) }}" class="cf-plain">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn">{{ _('Import') }}</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('collection.import_cancel', token=token) }}" class="cf-plain">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn">{{ _('Cancel') }}</button>
+        </form>
+    </div>
+</main>
+{% endblock %}

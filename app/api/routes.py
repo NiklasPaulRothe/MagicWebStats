@@ -8,9 +8,11 @@ from sqlalchemy import func
 import sqlalchemy as sa
 
 from app.auth import min_role_required, ROLE_MAINTAINER
-from app.models import Player, User, Color, ColorComponent, Deck, Card, ColorIdentity, AuditLog
+from app.models import Player, User, Color, ColorComponent, StatsDeck, Card, ColorIdentity, AuditLog
 from app.services.audit import write_audit_log
 from app.services.color_service import resolve_color_images
+from app.i18n import _
+from app.decks.legacy import deck_id_for_name, redirect_to
 
 # --- CSRF Audit (Requirement 16.1) ---
 # All POST endpoints in this module are protected by Flask-WTF CSRFProtect (init'd in app/__init__.py).
@@ -59,7 +61,7 @@ def deck_data():
 @bp.route('/userdecks/archive/<spieler>')
 @login_required
 def userdecks_archive(spieler):
-    results = queries.get_user_decks_archive(db.session, spieler)
+    results = queries.get_user_decks_archive(db.session, spieler, cedh=request.args.get('mode') == 'cedh')
     for r in results:
         if not r['color_imgs']:
             r['color_imgs'] = resolve_color_images(r['color_identity'])
@@ -69,7 +71,7 @@ def userdecks_archive(spieler):
 @bp.route('/userdecks/<spieler>')
 @login_required
 def userdecks(spieler):
-    results = queries.get_user_decks(db.session, spieler)
+    results = queries.get_user_decks(db.session, spieler, cedh=request.args.get('mode') == 'cedh')
     for r in results:
         if not r['color_imgs']:
             r['color_imgs'] = resolve_color_images(r['color_identity'])
@@ -83,16 +85,16 @@ def quick_add_player():
     """Add a new player via AJAX. Returns the new player name on success."""
     data = request.get_json()
     if not data or not data.get('name'):
-        return jsonify({'error': 'Name is required'}), 400
+        return jsonify({'error': _('Name is required')}), 400
 
     name = data['name'].strip()
     if not name:
-        return jsonify({'error': 'Name is required'}), 400
+        return jsonify({'error': _('Name is required')}), 400
 
     # Check if player already exists
     existing = db.session.scalar(sa.select(Player).where(Player.name == name))
     if existing:
-        return jsonify({'error': 'Ein Spieler mit diesem Namen existiert bereits.'}), 409
+        return jsonify({'error': _('A player with this name already exists.')}), 409
 
     player = Player(name=name)
     db.session.add(player)
@@ -109,57 +111,57 @@ def quick_add_deck():
     """Add a new deck via AJAX. Returns deck info on success."""
     data = request.get_json()
     if not data:
-        return jsonify({'error': 'Request body is required'}), 400
+        return jsonify({'error': _('Request body is required')}), 400
 
     name = (data.get('name') or '').strip()
     commander = (data.get('commander') or '').strip()
     player_name = (data.get('player') or '').strip()
     color_identity = (data.get('color_identity') or '').strip()
     partner = (data.get('partner') or '').strip() or None
-    cedh = bool(data.get('cedh', False))
+    # A 'cedh' value is ignored: a deck is cEDH by its games (the deck flag is gone).
 
     # Validate required fields
     if not name:
-        return jsonify({'error': 'Name is required'}), 400
+        return jsonify({'error': _('Name is required')}), 400
     if not commander:
-        return jsonify({'error': 'Commander is required'}), 400
+        return jsonify({'error': _('Commander is required')}), 400
     if not player_name:
-        return jsonify({'error': 'Player is required'}), 400
+        return jsonify({'error': _('Player is required')}), 400
     if not color_identity:
-        return jsonify({'error': 'Color Identity is required'}), 400
-
-    # Check deck name uniqueness
-    existing_deck = db.session.scalar(sa.select(Deck).where(Deck.name == name))
-    if existing_deck:
-        return jsonify({'error': 'Es gibt schon ein Deck mit diesem Namen.'}), 409
+        return jsonify({'error': _('Color Identity is required')}), 400
 
     # Validate commander exists in card database
     card = db.session.scalar(sa.select(Card).where(Card.name == commander))
     if not card:
-        return jsonify({'error': 'Der Commander existiert nicht in der Datenbank.'}), 400
+        return jsonify({'error': _('The commander does not exist in the database.')}), 400
 
     # Validate player exists
     player = db.session.scalar(sa.select(Player).where(Player.name == player_name))
     if not player:
-        return jsonify({'error': 'Spieler existiert nicht.'}), 400
+        return jsonify({'error': _('Player does not exist.')}), 400
+
+    # Deck names are unique per player (spec S5a).
+    existing_deck = db.session.scalar(
+        sa.select(StatsDeck.id).where(StatsDeck.name == name, StatsDeck.player_id == player.id))
+    if existing_deck:
+        return jsonify({'error': _('This player already has a deck with this name.')}), 409
 
     # Validate color identity exists
     ci = db.session.scalar(sa.select(ColorIdentity).where(ColorIdentity.name == color_identity))
     if not ci:
-        return jsonify({'error': 'Color Identity existiert nicht.'}), 400
+        return jsonify({'error': _('Color identity does not exist.')}), 400
 
     # Get commander image from front face
     front_face = next((f for f in card.faces if f.face_index == 0), None)
     img = front_face.image_uri if front_face else None
 
-    deck = Deck(
+    deck = StatsDeck(
         name=name,
         commander=commander,
         player_id=player.id,
         color_identity=color_identity,
         partner=partner,
         image_uri=img,
-        cedh=cedh,
         version=1,
         patch=0,
         change=0,
@@ -172,6 +174,7 @@ def quick_add_deck():
     db.session.commit()
 
     return jsonify({
+        'id': deck.id,
         'name': deck.name,
         'commander': deck.commander,
         'player': player_name
@@ -181,14 +184,29 @@ def quick_add_deck():
 @bp.route('/deck-participant-averages/<deckname>')
 @min_role_required(ROLE_MAINTAINER)
 @login_required
-def deck_participant_averages(deckname):
+def deck_participant_averages_by_name(deckname):
+    """Old name URL (spec S3): redirect to the id route."""
+    return redirect_to('api.deck_participant_averages', deck_id=deck_id_for_name(deckname, stats=True))
+
+
+@bp.route('/deck-performance/<deckname>')
+@login_required
+def deck_performance_by_name(deckname):
+    """Old name URL (spec S3): redirect to the id route."""
+    return redirect_to('api.deck_performance', deck_id=deck_id_for_name(deckname, stats=True))
+
+
+@bp.route('/decks/<int:deck_id>/participant-averages')
+@min_role_required(ROLE_MAINTAINER)
+@login_required
+def deck_participant_averages(deck_id):
     """Return participant averages for a deck, optionally filtered by a 'since' date."""
-    from app.models import Deck, Participant, Game
+    from app.models import StatsDeck, Participant, Game
     import statistics
 
-    deck = Deck.query.filter_by(name=deckname).first()
+    deck = db.session.get(StatsDeck, deck_id)
     if not deck:
-        return jsonify({'error': 'Deck not found'}), 404
+        return jsonify({'error': _('Deck not found')}), 404
 
     since = request.args.get('since')  # ISO date string e.g. '2024-06-01'
 
@@ -211,7 +229,7 @@ def deck_participant_averages(deckname):
     participants = db.session.scalars(query).all()
 
     if not participants:
-        return jsonify({'empty': True, 'message': 'No games found for this filter'})
+        return jsonify({'empty': True, 'message': _('No games found for this filter')})
 
     # Also need games lookup for win/loss analysis
     game_ids = [p.game_id for p in participants]
@@ -297,18 +315,18 @@ def deck_participant_averages(deckname):
     return jsonify(result)
 
 
-@bp.route('/deck-performance/<deckname>')
+@bp.route('/decks/<int:deck_id>/performance')
 @login_required
-def deck_performance(deckname):
+def deck_performance(deck_id):
     """Return deck performance stats (games, wins, winrate, turn stats, pod size breakdown), optionally filtered by a 'since' date."""
     from collections import defaultdict
-    from app.models import Deck, Participant, Game
+    from app.models import StatsDeck, Participant, Game
     from app.services.elo_service import DECK_OWNER_OVERRIDE_PLAYER_ID
     from app.services.stats_service import compute_deck_performance
 
-    deck = Deck.query.filter_by(name=deckname).first()
+    deck = db.session.get(StatsDeck, deck_id)
     if not deck:
-        return jsonify({'error': 'Deck not found'}), 404
+        return jsonify({'error': _('Deck not found')}), 404
 
     since = request.args.get('since')
 
@@ -336,7 +354,7 @@ def deck_performance(deckname):
     participants = db.session.scalars(query).all()
 
     if not participants:
-        return jsonify({'empty': True, 'message': 'No games found for this filter'})
+        return jsonify({'empty': True, 'message': _('No games found for this filter')})
 
     game_ids = [p.game_id for p in participants]
     games = {g.id: g for g in Game.query.filter(Game.id.in_(game_ids)).all()}

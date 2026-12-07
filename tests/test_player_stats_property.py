@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from hypothesis import given, settings, HealthCheck
 from hypothesis import strategies as st
 
-from app.models import Player, Deck, Game, Participant, ColorIdentity
+from app.models import Player, StatsDeck, Game, Participant, ColorIdentity
 from app.api.queries import get_player_stats
 
 
@@ -238,7 +238,7 @@ def test_player_stats_aggregation_correctness(app, db_session, data):
         # Clean existing data
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -257,7 +257,7 @@ def test_player_stats_aggregation_correctness(app, db_session, data):
         # We need a Deck per player to satisfy the Participant.deck_id FK
         deck_map = {}  # player_id -> deck_id
         for i, p in enumerate(data["players"]):
-            deck = Deck(
+            deck = StatsDeck(
                 id=i + 1,
                 name=f"Deck_{p['name']}",
                 commander=f"Commander_{p['name']}",

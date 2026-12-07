@@ -17,6 +17,7 @@ import sqlalchemy as sa
 from app import db, third_party_data
 from app.auth import min_role_required, ROLE_MAINTAINER
 from app.models import DeckComponent, DeckComponentCategory, Deck, DeckTag, Card
+from app.services.deck_history import records_import
 from app.third_party_data import bp
 
 logger = logging.getLogger(__name__)
@@ -81,9 +82,8 @@ def moxfield_entry_finish(entry: dict) -> str:
     return _FINISH_NORMAL
 
 
-# Archidekt primary category whose cards are not imported (compared
-# lower-case). Sideboard cards are skipped until the deckbuilder feature
-# brings them back.
+# Archidekt primary category of sideboard cards (compared lower-case). Since
+# S5b these are imported onto the sideboard board instead of being skipped.
 SKIPPED_ARCHIDEKT_CATEGORY = 'sideboard'
 
 
@@ -155,240 +155,96 @@ def get_id_from_url(url):
 
     return None
 
-def load_cards_from_archidekt(archidekt_id, deck_id):
-    logger.info('load cards...')
-    logger.info(archidekt_id)
-    try:
-        deck = pyrchidekt.api.getDeckById(archidekt_id.strip())
-    except Exception as e:
-        logger.error("Failed to load deck %s: %s", archidekt_id, e)
-        return
-    deck_categories = deck.categories
+# --- Boards (spec S5b) -------------------------------------------------------
+# Each source's own grouping is mapped to a board kind; custom boards are
+# (kind 'custom', name). Mapping helpers are pure so they can be tested.
 
-    Cards = DeckComponent.query.filter(DeckComponent.deck_id == deck_id).all()
-    for card in Cards:
-        db.session.delete(card)
+def archidekt_board(primary_category, included: bool):
+    """Board for an Archidekt card from its primary category and inclusion flag."""
+    from app.models import BOARD_COMMANDER, BOARD_MAIN, BOARD_MAYBE, BOARD_SIDE
+    cat = (primary_category or '').strip().lower()
+    if cat == 'commander':
+        return BOARD_COMMANDER, None
+    if cat == SKIPPED_ARCHIDEKT_CATEGORY:
+        return BOARD_SIDE, None
+    return (BOARD_MAIN if included else BOARD_MAYBE), None
 
-    # Which category names count as "in deck". A card's inclusion is decided by
-    # its PRIMARY (first) category only — Archidekt lets a card carry several
-    # categories (e.g. "Considered,Burn"), but the first one is authoritative.
-    included_categories = {
-        dc.name for dc in deck_categories if dc.included_in_deck
-    }
 
-    for card in deck.cards:
-        try:
-            name = card.card.oracle_card.name
-            # De-duplicate while keeping order: Archidekt can list the same
-            # category twice on one card (e.g. ['Removal (Artifact)',
-            # 'Removal (Artifact)']), which would violate the
-            # (deck_component_id, category) primary key and abort the import.
-            categories = list(dict.fromkeys(card.categories))
-            primary_category = categories[0] if categories else None
-            # Sideboard cards are not imported for now (they confuse the
-            # current deck view; Archidekt may even mark the Sideboard
-            # category as "included in deck"). To be reintroduced with the
-            # deckbuilder feature.
-            if (primary_category or '').strip().lower() == SKIPPED_ARCHIDEKT_CATEGORY:
-                continue
-            in_deck = primary_category in included_categories
+MOXFIELD_BOARDS = {
+    'commanders': ('commander', None),
+    'companions': ('companion', None),
+    'mainboard': ('main', None),
+    'signatureSpells': ('main', None),
+    'sideboard': ('side', None),
+    'maybeboard': ('maybe', None),
+    'attractions': ('custom', 'Attractions'),
+    'stickers': ('custom', 'Stickers'),
+    'tokens': ('custom', 'Tokens'),
+}
 
-            # Resolve to a card_id that exists in our DB (falls back to another
-            # printing by name when the exact printing isn't stored).
-            card_id = resolve_card_id(card.card.uid, name)
 
-            # Import all non-sideboard cards (in-deck and excluded alike); the in_deck flag
-            # records which ones are part of the actual deck. The finish comes
-            # from Archidekt's per-card `modifier` (Normal/Foil/Etched); set it
-            # so the collection match targets the right printing+finish.
-            # Each card gets its own SAVEPOINT: if this card fails to save, only
-            # it is rolled back and the rest of the import (and the deck link,
-            # which is in the same transaction) still commits.
-            with db.session.begin_nested():
-                component = DeckComponent(
-                    deck_id=deck_id,
-                    card_id=card_id,
-                    name=name,
-                    count=card.quantity,
-                    in_deck=in_deck,
-                    physical_finish=normalize_finish(getattr(card, 'modifier', None)),
-                )
-                db.session.add(component)
-                # Persist every category (ordered) in the normalized child table.
-                # position 0 = primary/main; position >= 1 = secondary (for later).
-                # Flush first so the component has an id to reference.
-                db.session.flush()
-                for position, category in enumerate(categories):
-                    db.session.add(DeckComponentCategory(
-                        deck_component_id=component.id,
-                        category=category,
-                        position=position,
-                    ))
-                db.session.flush()
-        except Exception:
-            name = getattr(getattr(getattr(card, 'card', None), 'oracle_card', None), 'name', '?')
-            logger.error('%s could not be processed: %s', name, traceback.format_exc())
+def manabox_board(code):
+    """Board for a ManaBox boardCategory code, or None for an unknown code."""
+    return {0: ('commander', None), 1: ('commander', None), 2: ('main', None), 3: ('main', None),
+            MANABOX_SIDEBOARD: ('side', None), MANABOX_MAYBEBOARD: ('maybe', None)}.get(code)
+
+
+def board_for(deck_id, kind, name=None):
+    """The DeckBoard of this kind (custom: by name), created when missing."""
+    from app.models import BOARD_CUSTOM, DeckBoard, _create_default_boards
+    if kind == BOARD_CUSTOM:
+        board = db.session.scalar(sa.select(DeckBoard).where(
+            DeckBoard.deck_id == deck_id, DeckBoard.kind == BOARD_CUSTOM, DeckBoard.name == name))
+        if board is None:
+            last = db.session.scalar(
+                sa.select(sa.func.max(DeckBoard.position)).where(DeckBoard.deck_id == deck_id)) or 0
+            board = DeckBoard(deck_id=deck_id, name=name, kind=BOARD_CUSTOM, position=last + 1,
+                              counts_deck=False, counts_price=False)
+            db.session.add(board)
+            db.session.flush()
+        return board
+    board = db.session.scalar(sa.select(DeckBoard).where(
+        DeckBoard.deck_id == deck_id, DeckBoard.kind == kind))
+    if board is None:
+        _create_default_boards(db.session.connection(), deck_id)
+        board = db.session.scalar(sa.select(DeckBoard).where(
+            DeckBoard.deck_id == deck_id, DeckBoard.kind == kind))
+    return board
+
+
+def replace_import_tags(deck_id, names) -> int:
+    """Replace the deck's imported tags with ``names`` (S4b, Requirement 15.2).
+
+    Only rows with source 'import' are deleted; tags the owner added on the
+    site (source 'user') are kept. An imported name that equals a user tag is
+    skipped, so it stays a single 'user' row. Names are stripped and
+    de-duplicated in order. Returns the number of imported tags written.
+    The caller owns the transaction (savepoint) and the commit.
+    """
+    from app.models import TAG_SOURCE_IMPORT, TAG_SOURCE_USER
+
+    # DELETE before INSERT, flushed: the unit of work would otherwise order the
+    # INSERTs first and violate the (deck_id, tag) unique constraint.
+    DeckTag.query.filter(
+        DeckTag.deck_id == deck_id, DeckTag.source == TAG_SOURCE_IMPORT
+    ).delete(synchronize_session=False)
+    db.session.flush()
+
+    user_tags = set(db.session.scalars(
+        sa.select(DeckTag.tag).where(DeckTag.deck_id == deck_id, DeckTag.source == TAG_SOURCE_USER)
+    ).all())
+    seen = set()
+    for raw in names or []:
+        name = str(raw).strip()
+        if not name or name in seen or name in user_tags:
             continue
-    
-    # Handle deck tags inside a SAVEPOINT so a tag error rolls back only the
-    # tag changes, not the cards or the deck link.
-    tag_savepoint = db.session.begin_nested()
-    try:
-        # Get tags from the Archidekt deck object
-        deck_tags = getattr(deck, 'deck_tags', [])
-        logger.info(deck_tags)
-
-        # Delete all existing tags for this deck, then FLUSH so the DELETEs hit
-        # the DB before the new INSERTs. Without this, SQLAlchemy's unit of work
-        # orders INSERTs before DELETEs within a single flush, so re-adding the
-        # same (deck_id, tag) pairs violates the unique constraint.
-        DeckTag.query.filter(DeckTag.deck_id == deck_id).delete(synchronize_session=False)
-        db.session.flush()
-
-        # Add new tags, de-duplicated (the source payload may repeat a name).
-        if deck_tags:
-            seen = set()
-            for tag in deck_tags:
-                name = tag['name'].strip()
-                if not name or name in seen:
-                    continue
-                seen.add(name)
-                db.session.add(DeckTag(deck_id=deck_id, tag=name))
-            logger.info('Saved %d tags for deck %s', len(seen), deck_id)
-        db.session.flush()
-        tag_savepoint.commit()
-    except Exception as e:
-        tag_savepoint.rollback()
-        logger.error('Error saving tags for deck %s: %s%s', deck_id, str(e), traceback.format_exc())
-    
-    try:
-        db.session.commit()
-    except Exception as e:
-        logger.error("Something went wrong while committing to the database for %s: %s", deck.name, e)
-        db.session.rollback()
-    logger.info('end load cards....')
-
-
-def load_cards_from_moxfield(moxfield_id, deck_id):
-    logger.info('load cards...')
-    logger.info(moxfield_id)
-    try:
-        response = requests.get(
-            '%s/decks/all/%s' % (MOXFIELD_API_BASE, moxfield_id.strip()),
-            headers=MOXFIELD_HEADERS,
-            timeout=30,
-        )
-        response.raise_for_status()
-        deck = response.json()
-    except Exception as e:
-        logger.error("Failed to load deck %s: %s", moxfield_id, e)
-        return
-
-    Cards = DeckComponent.query.filter(DeckComponent.deck_id == deck_id).all()
-    for card in Cards:
-        db.session.delete(card)
-
-    # Moxfield splits a deck into several named "boards", each a dict keyed by
-    # card name whose value holds `quantity` and a nested `card` object. The
-    # boards that make up the actual deck are commanders, mainboard, companions
-    # and signatureSpells; sideboard, maybeboard, attractions, stickers and
-    # tokens are NOT part of the deck. We import every board except the
-    # sideboard (so other excluded cards still land in the DB for later
-    # features) and record which ones are in the deck via the in_deck flag.
-    # The sideboard is skipped for now; it returns with the deckbuilder feature.
-    in_deck_boards = {'commanders', 'mainboard', 'companions', 'signatureSpells'}
-    other_boards = {'maybeboard', 'attractions', 'stickers', 'tokens'}
-
-    for board_name in in_deck_boards | other_boards:
-        board = deck.get(board_name) or {}
-        is_in_deck = board_name in in_deck_boards
-        for card_name, entry in board.items():
-            try:
-                card = entry.get('card', {})
-                name = card.get('name', card_name)
-                card_id = resolve_card_id(card.get('scryfall_id'), name)
-                # Own SAVEPOINT per card (see load_cards_from_archidekt).
-                with db.session.begin_nested():
-                    component = DeckComponent(
-                        deck_id=deck_id,
-                        card_id=card_id,
-                        name=name,
-                        count=entry.get('quantity', 1),
-                        in_deck=is_in_deck,
-                        physical_finish=moxfield_entry_finish(entry),
-                    )
-                    db.session.add(component)
-                    db.session.flush()
-            except Exception:
-                logger.error('%s could not be processed: %s', card_name, traceback.format_exc())
-                continue
-
-    # Handle deck tags inside a SAVEPOINT so a tag error rolls back only the
-    # tag changes, not the cards or the deck link.
-    tag_savepoint = db.session.begin_nested()
-    try:
-        # Moxfield has no single flat "tags" list like Archidekt's deck_tags.
-        # User-applied tags live in `authorTags`, which is an object/map of
-        # category -> list of tag strings (e.g. {"Archetype": ["Combo"]}).
-        # Moxfield's curated categories live in `hubs`, a list of objects with
-        # a `name`. We flatten both into individual tag strings. The parsing is
-        # defensive because an empty deck returns authorTags={} and hubs=[], and
-        # the populated shape is only loosely documented.
-        deck_tags = []
-
-        author_tags = deck.get('authorTags') or {}
-        if isinstance(author_tags, dict):
-            for values in author_tags.values():
-                if isinstance(values, (list, tuple)):
-                    deck_tags.extend(str(v) for v in values)
-                else:
-                    deck_tags.append(str(values))
-        elif isinstance(author_tags, (list, tuple)):
-            deck_tags.extend(str(v) for v in author_tags)
-
-        for hub in deck.get('hubs') or []:
-            if isinstance(hub, dict):
-                name = hub.get('name')
-                if name:
-                    deck_tags.append(str(name))
-            elif hub:
-                deck_tags.append(str(hub))
-
-        logger.info(deck_tags)
-
-        # Delete all existing tags for this deck, then FLUSH so the DELETEs hit
-        # the DB before the new INSERTs (otherwise re-adding the same
-        # (deck_id, tag) pairs violates the unique constraint).
-        DeckTag.query.filter(DeckTag.deck_id == deck_id).delete(synchronize_session=False)
-        db.session.flush()
-
-        # Add new tags (de-duplicated, preserving order)
-        seen = set()
-        for tag in deck_tags:
-            tag = tag.strip()
-            if not tag or tag in seen:
-                continue
-            seen.add(tag)
-            logger.info(tag)
-            deck_tag = DeckTag(
-                deck_id=deck_id,
-                tag=tag
-            )
-            db.session.add(deck_tag)
-        if seen:
-            logger.info('Saved %d tags for deck %s', len(seen), deck_id)
-        db.session.flush()
-        tag_savepoint.commit()
-    except Exception as e:
-        tag_savepoint.rollback()
-        logger.error('Error saving tags for deck %s: %s%s', deck_id, str(e), traceback.format_exc())
-
-    try:
-        db.session.commit()
-    except Exception as e:
-        logger.error("Something went wrong while committing to the database for %s: %s", deck.get('name'), e)
-        db.session.rollback()
-    logger.info('end load cards....')
+        seen.add(name)
+        db.session.add(DeckTag(deck_id=deck_id, tag=name, source=TAG_SOURCE_IMPORT))
+    db.session.flush()
+    # The linked statistics deck keeps a copy of the list's tags (decoupling plan 11.3).
+    from app.services.deck_link_service import copy_tags
+    copy_tags(deck_id)
+    return len(seen)
 
 
 def _astro_value(value):
@@ -445,58 +301,223 @@ def manabox_scryfall_id(card: dict):
     return None
 
 
-def load_cards_from_manabox(manabox_id, deck_id):
-    """Replace the deck's cards with the ManaBox deck's cards.
+# --- Source decks (spec S8): fetching is separate from writing ---------------
+# ``fetch_*_source`` reads a deck from its site and returns plain data, without touching the
+# database, so the sync can show a preview before anything changes (I7). ``write_source``
+# replaces a deck's cards with such data; the ``load_cards_from_*`` loaders are the two steps.
+#
+# A source is {'name': str, 'tags': list[str] | None, 'lines': [line, ...]} with
+# line = {'name', 'uid', 'quantity', 'kind', 'board_name', 'categories', 'finish'}.
+# ``tags`` None means "leave the deck's imported tags as they are" (ManaBox, or a tag error).
 
-    Mirrors load_cards_from_moxfield: commander, oathbreaker, signature spell
-    and mainboard cards are in the deck, the maybeboard is imported with
-    in_deck=False, the sideboard is skipped. The finish comes from ManaBox's
-    `variant` ('Normal'/'Foil'/'Etched'). ManaBox decks have no deck tags, so
-    the deck's existing tags are left as they are.
-    """
-    logger.info('load cards...')
-    logger.info(manabox_id)
+
+def fetch_archidekt_source(archidekt_id):
+    deck = pyrchidekt.api.getDeckById(archidekt_id.strip())
+    # Which category names count as "in deck". A card's inclusion is decided by
+    # its PRIMARY (first) category only — Archidekt lets a card carry several
+    # categories (e.g. "Considered,Burn"), but the first one is authoritative.
+    included_categories = {dc.name for dc in deck.categories if dc.included_in_deck}
+    lines = []
+    for card in deck.cards:
+        try:
+            name = card.card.oracle_card.name
+            # De-duplicate while keeping order: Archidekt can list the same
+            # category twice on one card (e.g. ['Removal (Artifact)',
+            # 'Removal (Artifact)']), which would violate the
+            # (deck_component_id, category) primary key and abort the import.
+            categories = list(dict.fromkeys(card.categories))
+            primary_category = categories[0] if categories else None
+            # Board by primary category (spec S5b). The sideboard is imported onto its
+            # own board, which does not count toward the deck, even when Archidekt
+            # marks it "included in deck".
+            kind, board_name = archidekt_board(primary_category, primary_category in included_categories)
+            lines.append({'name': name, 'uid': card.card.uid, 'quantity': card.quantity, 'kind': kind,
+                          'board_name': board_name, 'categories': categories,
+                          'finish': normalize_finish(getattr(card, 'modifier', None))})
+        except Exception:
+            name = getattr(getattr(getattr(card, 'card', None), 'oracle_card', None), 'name', '?')
+            logger.error('%s could not be processed: %s', name, traceback.format_exc())
+    tags = None
     try:
-        deck = fetch_manabox_deck(manabox_id)
+        deck_tags = getattr(deck, 'deck_tags', [])
+        logger.info(deck_tags)
+        tags = [tag['name'] for tag in deck_tags or []]
     except Exception as e:
-        logger.error("Failed to load deck %s: %s", manabox_id, e)
-        return
+        logger.error('Error reading tags of Archidekt deck %s: %s', archidekt_id, e)
+    return {'name': getattr(deck, 'name', ''), 'tags': tags, 'lines': lines}
 
-    Cards = DeckComponent.query.filter(DeckComponent.deck_id == deck_id).all()
-    for card in Cards:
-        db.session.delete(card)
 
+def _moxfield_tags(deck):
+    """Moxfield has no single flat "tags" list like Archidekt's deck_tags.
+
+    User-applied tags live in `authorTags`, an object/map of category -> list of tag strings
+    (e.g. {"Archetype": ["Combo"]}). Moxfield's curated categories live in `hubs`, a list of
+    objects with a `name`. Both are flattened into tag strings. The parsing is defensive
+    because an empty deck returns authorTags={} and hubs=[], and the populated shape is only
+    loosely documented.
+    """
+    deck_tags = []
+    author_tags = deck.get('authorTags') or {}
+    if isinstance(author_tags, dict):
+        for values in author_tags.values():
+            if isinstance(values, (list, tuple)):
+                deck_tags.extend(str(v) for v in values)
+            else:
+                deck_tags.append(str(values))
+    elif isinstance(author_tags, (list, tuple)):
+        deck_tags.extend(str(v) for v in author_tags)
+    for hub in deck.get('hubs') or []:
+        if isinstance(hub, dict):
+            name = hub.get('name')
+            if name:
+                deck_tags.append(str(name))
+        elif hub:
+            deck_tags.append(str(hub))
+    return deck_tags
+
+
+def fetch_moxfield_source(moxfield_id):
+    response = requests.get(
+        '%s/decks/all/%s' % (MOXFIELD_API_BASE, moxfield_id.strip()),
+        headers=MOXFIELD_HEADERS,
+        timeout=30,
+    )
+    response.raise_for_status()
+    deck = response.json()
+    # Moxfield splits a deck into several named "boards", each a dict keyed by card name whose
+    # value holds `quantity` and a nested `card` object. Every Moxfield board maps to one of
+    # ours (spec S5b), the sideboard and the attractions, stickers and tokens boards included.
+    lines = []
+    for source_board, (kind, custom_name) in MOXFIELD_BOARDS.items():
+        board = deck.get(source_board)
+        if not isinstance(board, dict):          # Moxfield sends "tokens" as a plain list: not a card board
+            continue
+        for card_name, entry in board.items():
+            try:
+                card = entry.get('card', {})
+                lines.append({'name': card.get('name', card_name), 'uid': card.get('scryfall_id'),
+                              'quantity': entry.get('quantity', 1), 'kind': kind, 'board_name': custom_name,
+                              'categories': [], 'finish': moxfield_entry_finish(entry)})
+            except Exception:
+                logger.error('%s could not be processed: %s', card_name, traceback.format_exc())
+    tags = None
+    try:
+        tags = _moxfield_tags(deck)
+        logger.info(tags)
+    except Exception as e:
+        logger.error('Error reading tags of Moxfield deck %s: %s', moxfield_id, e)
+    return {'name': deck.get('name', ''), 'tags': tags, 'lines': lines}
+
+
+def fetch_manabox_source(manabox_id):
+    """ManaBox: commander, oathbreaker, signature spell and mainboard cards are in the deck
+    (commander and oathbreaker on the commander zone); sideboard and maybeboard cards go to their
+    own boards. The finish comes from `variant`. ManaBox decks have no deck tags."""
+    deck = fetch_manabox_deck(manabox_id)
+    lines = []
     for card in deck['cards']:
         name = card.get('name') if isinstance(card, dict) else None
         try:
-            board = card.get('boardCategory')
-            if board == MANABOX_SIDEBOARD:
+            code = card.get('boardCategory')
+            mapped = manabox_board(code)
+            if mapped is None:
+                logger.warning('Skipping %s: unknown ManaBox board %r', name, code)
                 continue
-            if board not in MANABOX_IN_DECK_BOARDS and board != MANABOX_MAYBEBOARD:
-                logger.warning('Skipping %s: unknown ManaBox board %r', name, board)
-                continue
-            card_id = resolve_card_id(manabox_scryfall_id(card), name)
-            # Own SAVEPOINT per card (see load_cards_from_archidekt).
-            with db.session.begin_nested():
-                db.session.add(DeckComponent(
-                    deck_id=deck_id,
-                    card_id=card_id,
-                    name=name,
-                    count=card.get('quantity', 1),
-                    in_deck=board in MANABOX_IN_DECK_BOARDS,
-                    physical_finish=normalize_finish(card.get('variant')),
-                ))
-                db.session.flush()
+            lines.append({'name': name, 'uid': manabox_scryfall_id(card), 'quantity': card.get('quantity', 1),
+                          'kind': mapped[0], 'board_name': mapped[1], 'categories': [],
+                          'finish': normalize_finish(card.get('variant'))})
         except Exception:
             logger.error('%s could not be processed: %s', name, traceback.format_exc())
-            continue
+    return {'name': deck.get('name', ''), 'tags': None, 'lines': lines}
 
+
+SOURCE_FETCHERS = {
+    'archidekt': fetch_archidekt_source,
+    'moxfield': fetch_moxfield_source,
+    'manabox': fetch_manabox_source,
+}
+
+
+def fetch_source(decksite, site_id):
+    """The source deck for a deck's site and id; raises when the site is unknown or the fetch fails."""
+    for key, fetcher in SOURCE_FETCHERS.items():
+        if key in (decksite or ''):
+            return fetcher(site_id.strip())
+    raise ValueError('Unsupported deck source: %r' % decksite)
+
+
+def write_source(deck_id, source):
+    """Replace the deck's cards with the source's lines, then its imported tags. Commits."""
+    for component in DeckComponent.query.filter(DeckComponent.deck_id == deck_id).all():
+        db.session.delete(component)
+    for line in source['lines']:
+        try:
+            board = board_for(deck_id, line['kind'], line['board_name'])
+            # Resolve to a card_id that exists in our DB (falls back to another printing by
+            # name when the exact printing isn't stored).
+            card_id = resolve_card_id(line['uid'], line['name'])
+            # Each card gets its own SAVEPOINT: if this card fails to save, only it is rolled
+            # back and the rest of the import (and the deck link) still commits.
+            with db.session.begin_nested():
+                component = DeckComponent(
+                    deck_id=deck_id, card_id=card_id, name=line['name'], count=line['quantity'],
+                    board_id=board.id, in_deck=board.counts_deck, physical_finish=line['finish'])
+                db.session.add(component)
+                # Every category (ordered): position 0 = primary, >= 1 secondary. Flush first
+                # so the component has an id to reference.
+                db.session.flush()
+                for position, category in enumerate(line['categories']):
+                    db.session.add(DeckComponentCategory(
+                        deck_component_id=component.id, category=category, position=position))
+                db.session.flush()
+        except Exception:
+            logger.error('%s could not be processed: %s', line.get('name'), traceback.format_exc())
+            continue
+    if source.get('tags') is not None:
+        # Tags inside a SAVEPOINT so a tag error rolls back only the tag changes.
+        tag_savepoint = db.session.begin_nested()
+        try:
+            # Replace only the imported tags; tags the owner added stay.
+            saved = replace_import_tags(deck_id, source['tags'])
+            logger.info('Saved %d tags for deck %s', saved, deck_id)
+            tag_savepoint.commit()
+        except Exception as e:
+            tag_savepoint.rollback()
+            logger.error('Error saving tags for deck %s: %s%s', deck_id, str(e), traceback.format_exc())
     try:
         db.session.commit()
     except Exception as e:
-        logger.error("Something went wrong while committing to the database for %s: %s", deck.get('name'), e)
+        logger.error("Something went wrong while committing to the database for %s: %s",
+                     source.get('name'), e)
         db.session.rollback()
     logger.info('end load cards....')
+
+
+def _load(fetcher, site_id, deck_id):
+    logger.info('load cards...')
+    logger.info(site_id)
+    try:
+        source = fetcher(site_id)
+    except Exception as e:
+        logger.error("Failed to load deck %s: %s", site_id, e)
+        return
+    write_source(deck_id, source)
+
+
+@records_import
+def load_cards_from_archidekt(archidekt_id, deck_id):
+    _load(fetch_archidekt_source, archidekt_id, deck_id)
+
+
+@records_import
+def load_cards_from_moxfield(moxfield_id, deck_id):
+    _load(fetch_moxfield_source, moxfield_id, deck_id)
+
+
+@records_import
+def load_cards_from_manabox(manabox_id, deck_id):
+    """Replace the deck's cards with the ManaBox deck's cards (see fetch_manabox_source)."""
+    _load(fetch_manabox_source, manabox_id, deck_id)
 
 
 @bp.route('/LoadAllDecks', methods=['GET'])

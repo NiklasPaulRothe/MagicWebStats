@@ -14,8 +14,8 @@ import pytest
 from datetime import date
 
 from app.models import (
-    Player, Deck, Game, Participant, ColorIdentity,
-    Color, ColorComponent, DeckTag,
+    Player, StatsDeck, Game, Participant, ColorIdentity,
+    Color, ColorComponent, StatsDeckTag,
 )
 from app.api.queries import get_deck_data
 
@@ -33,11 +33,11 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            active_deck = Deck(
+            active_deck = StatsDeck(
                 id=1, name="Active Deck", commander="Xenagos",
                 player_id=1, active=True, color_identity="Gruul",
             )
-            inactive_deck = Deck(
+            inactive_deck = StatsDeck(
                 id=2, name="Inactive Deck", commander="Borborygmos",
                 player_id=1, active=False, color_identity="Gruul",
             )
@@ -58,7 +58,7 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(
+            deck = StatsDeck(
                 id=1, name="Test Deck", commander="Anowon",
                 player_id=1, active=True, color_identity="Dimir",
             )
@@ -91,7 +91,7 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(
+            deck = StatsDeck(
                 id=1, name="Test Deck", commander="Niv-Mizzet",
                 player_id=1, active=True, color_identity="Izzet",
             )
@@ -122,7 +122,7 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(
+            deck = StatsDeck(
                 id=1, name="No Games Deck", commander="Trostani",
                 player_id=1, active=True, color_identity="Selesnya",
             )
@@ -143,7 +143,7 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(
+            deck = StatsDeck(
                 id=1, name="Test Deck", commander="Mogis",
                 player_id=1, active=True, color_identity="Rakdos",
             )
@@ -177,7 +177,7 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(
+            deck = StatsDeck(
                 id=1, name="Loser Deck", commander="Athreos",
                 player_id=1, active=True, color_identity="Orzhov",
             )
@@ -209,7 +209,7 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(
+            deck = StatsDeck(
                 id=1, name="Partner Deck", commander="Thrasios",
                 partner="Tymna", player_id=1, active=True, color_identity="Esper",
             )
@@ -229,7 +229,7 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(
+            deck = StatsDeck(
                 id=1, name="Solo Deck", commander="Xenagos",
                 partner=None, player_id=1, active=True, color_identity="Gruul",
             )
@@ -261,7 +261,7 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(
+            deck = StatsDeck(
                 id=1, name="Izzet Deck", commander="Niv-Mizzet",
                 player_id=1, active=True, color_identity="Izzet",
             )
@@ -282,7 +282,7 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(
+            deck = StatsDeck(
                 id=1, name="Tagged Deck", commander="Xenagos",
                 player_id=1, active=True, color_identity="Gruul",
             )
@@ -290,9 +290,9 @@ class TestGetDeckData:
             db_session.flush()
 
             # Add tags out of order
-            tag1 = DeckTag(deck_id=1, tag="voltron")
-            tag2 = DeckTag(deck_id=1, tag="aggro")
-            tag3 = DeckTag(deck_id=1, tag="midrange")
+            tag1 = StatsDeckTag(deck_id=1, tag="voltron")
+            tag2 = StatsDeckTag(deck_id=1, tag="aggro")
+            tag3 = StatsDeckTag(deck_id=1, tag="midrange")
             db_session.add_all([tag1, tag2, tag3])
             db_session.flush()
 
@@ -309,15 +309,15 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            deck_a = Deck(
+            deck_a = StatsDeck(
                 id=1, name="Deck A", commander="Xenagos",
                 player_id=1, active=True, color_identity="Gruul",
             )
-            deck_b = Deck(
+            deck_b = StatsDeck(
                 id=2, name="Deck B", commander="Atarka",
                 player_id=1, active=True, color_identity="Gruul",
             )
-            deck_c = Deck(
+            deck_c = StatsDeck(
                 id=3, name="Deck C", commander="Mogis",
                 player_id=1, active=True, color_identity="Gruul",
             )
@@ -338,7 +338,7 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(
+            deck = StatsDeck(
                 id=1, name="My Deck", commander="Aesi",
                 player_id=1, active=True, color_identity="Simic",
                 decklist="https://example.com/deck", elo_rating=600.0,
@@ -363,7 +363,7 @@ class TestGetDeckData:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(
+            deck = StatsDeck(
                 id=1, name="Colorless Deck", commander="Kozilek",
                 player_id=1, active=True, color_identity="Colorless",
             )

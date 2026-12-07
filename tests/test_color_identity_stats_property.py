@@ -13,7 +13,7 @@ from datetime import date
 from hypothesis import given, settings, HealthCheck
 from hypothesis import strategies as st
 
-from app.models import Player, Deck, Game, Participant, ColorIdentity
+from app.models import Player, StatsDeck, Game, Participant, ColorIdentity
 from app.api.queries import get_color_data
 
 
@@ -36,7 +36,7 @@ def color_data_scenario(draw):
     - 2-4 color identities
     - 2-4 players
     - Each player has at least one deck; decks have various color identities
-    - Some decks have cedh=True, some have cedh=False
+    - Some games are cEDH games, some casual (the deck flag is gone)
     - Games with participants; some participants' player_id matches game.winner_id
     """
     # Generate 2-4 unique color identities
@@ -62,12 +62,10 @@ def color_data_scenario(draw):
         num_decks = draw(st.integers(min_value=1, max_value=2))
         for _ in range(num_decks):
             ci = draw(st.sampled_from(ci_names))
-            cedh = draw(st.booleans())
             decks.append({
                 "id": deck_id,
                 "player_id": player["id"],
                 "color_identity": ci,
-                "cedh": cedh,
             })
             deck_id += 1
 
@@ -80,6 +78,7 @@ def color_data_scenario(draw):
             "id": i + 1,
             "date": date(2024, 6, 15),
             "winner_id": winner_id,
+            "cedh": draw(st.booleans()),       # casual or cEDH is the game's flag (the deck flag is gone)
         })
 
     # Generate participations: each game has 2-4 participants
@@ -127,9 +126,9 @@ def reference_color_data(color_identities, decks, games, participations):
 
     Key semantics:
     - game_count per CI = count of participations where the participant's deck has
-      that color identity AND deck.cedh == False
+      that color identity AND game.cedh == False
     - win_count per CI = count of participations where the participant's deck has
-      that color identity AND deck.cedh == False AND game.winner_id == participant.player_id
+      that color identity AND game.cedh == False AND game.winner_id == participant.player_id
     - winrate = round((wins * 100) / games, 2)
     - CIs with 0 qualifying games are excluded
     """
@@ -144,11 +143,11 @@ def reference_color_data(color_identities, decks, games, participations):
 
         for part in participations:
             deck = deck_map[part["deck_id"]]
-            # Only count participations where deck's color identity matches and cedh is False
-            if deck["color_identity"] == ci_name and deck["cedh"] is False:
+            game = game_map[part["game_id"]]
+            # Only count participations where the deck's color identity matches in a casual game
+            if deck["color_identity"] == ci_name and game["cedh"] is False:
                 game_count += 1
                 # Check if this participant's player won the game
-                game = game_map[part["game_id"]]
                 if game["winner_id"] == part["player_id"]:
                     win_count += 1
 
@@ -181,7 +180,7 @@ def test_color_identity_stats_aggregation(app, db_session, data):
         # Clean existing data
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -200,14 +199,13 @@ def test_color_identity_stats_aggregation(app, db_session, data):
 
         # Insert decks
         for d in data["decks"]:
-            deck = Deck(
+            deck = StatsDeck(
                 id=d["id"],
                 name=f"Deck_{d['id']}",
                 commander=f"Commander_{d['id']}",
                 player_id=d["player_id"],
                 active=True,
                 color_identity=d["color_identity"],
-                cedh=d["cedh"],
             )
             db_session.add(deck)
         db_session.flush()
@@ -218,6 +216,7 @@ def test_color_identity_stats_aggregation(app, db_session, data):
                 id=g["id"],
                 date=g["date"],
                 winner_id=g["winner_id"],
+                cedh=g["cedh"],
             )
             db_session.add(game)
         db_session.flush()

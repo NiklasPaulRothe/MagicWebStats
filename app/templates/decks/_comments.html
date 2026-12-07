@@ -1,0 +1,78 @@
+{# Primer and comments of a deck (spec S12b). Expects deck_id, primer_html, comment_threads, comment_max. #}
+{% if primer_html %}
+<section class="dd-card dd-primer" id="primer" aria-label="{{ _('Primer') }}">
+    <h2 class="dd-card__title">{{ _('Primer') }}</h2>
+    <div class="dd-primer__body">{{ primer_html }}</div>
+</section>
+{% endif %}
+
+{% macro comment_form(parent_id=None) %}
+<form method="post" action="{{ url_for('decks.deck_comment_add', deck_id=deck_id) }}" class="dd-comment-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if parent_id %}<input type="hidden" name="parent_id" value="{{ parent_id }}">{% endif %}
+    <textarea name="body" rows="{{ 2 if parent_id else 3 }}" maxlength="{{ comment_max }}" required
+              aria-label="{{ _('Your reply') if parent_id else _('Your comment') }}"
+              placeholder="{{ _('Write a reply') if parent_id else _('Write a comment') }}"></textarea>
+    <button type="submit" class="dd-btn">{{ _('Reply') if parent_id else _('Comment') }}</button>
+</form>
+{% endmacro %}
+
+{% macro one_comment(c) %}
+<article class="dd-comment{% if c.deleted %} is-deleted{% endif %}" id="comment-{{ c.id }}">
+    <header class="dd-comment__head">
+        <strong>{% if c.deleted_user %}{{ _('deleted user') }}{% else %}{{ c.author }}{% endif %}</strong>
+        <span class="dd-muted">{{ c.created_at|datetime_de }}{% if c.edited %} &middot; {{ _('edited') }}{% endif %}</span>
+    </header>
+    {% if c.deleted %}
+    <p class="dd-muted">{{ _('deleted comment') }}</p>
+    {% else %}
+    <p class="dd-comment__body">{{ c.body }}</p>
+    {% endif %}
+    {% if c.can_edit or c.can_delete %}
+    <div class="dd-comment__actions">
+        {% if c.can_edit %}
+        <details>
+            <summary>{{ _('Edit') }}</summary>
+            <form method="post" action="{{ url_for('decks.deck_comment_edit', deck_id=deck_id, comment_id=c.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <textarea name="body" rows="3" maxlength="{{ comment_max }}" required aria-label="{{ _('Your comment') }}">{{ c.body }}</textarea>
+                <button type="submit" class="dd-btn">{{ _('Save') }}</button>
+            </form>
+        </details>
+        {% endif %}
+        {% if c.can_delete %}
+        <form method="post" action="{{ url_for('decks.deck_comment_delete', deck_id=deck_id, comment_id=c.id) }}"
+              onsubmit="return confirm({{ _('Delete this comment?')|tojson }});" class="dd-inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="dd-btn">{{ _('Delete') }}</button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
+</article>
+{% endmacro %}
+
+{# The comments are not shown for now (owner decision); the routes and the data stay. A page turns them on
+   again with `show_comments=True`. #}
+{% if show_comments or config.get('SHOW_COMMENTS') %}
+<section class="dd-card dd-comments" id="comments" aria-label="{{ _('Comments') }}">
+    <h2 class="dd-card__title">{{ _('Comments') }}</h2>
+    {% for thread in comment_threads %}
+    <div class="dd-thread">
+        {{ one_comment(thread) }}
+        {% if thread.replies %}
+        <div class="dd-replies">
+            {% for reply in thread.replies %}{{ one_comment(reply) }}{% endfor %}
+        </div>
+        {% endif %}
+        <details class="dd-reply">
+            <summary>{{ _('Reply') }}</summary>
+            {{ comment_form(thread.id) }}
+        </details>
+    </div>
+    {% else %}
+    <p class="dd-muted" id="comments-empty">{{ _('No comments yet.') }}</p>
+    {% endfor %}
+    {{ comment_form() }}
+</section>
+{% endif %}

@@ -10,7 +10,7 @@ from datetime import date
 
 import pytest
 
-from app.models import Player, Deck, Game, Participant, ColorIdentity
+from app.models import Player, StatsDeck, Game, Participant, ColorIdentity
 from app.services.stats_service import get_recent_games
 
 
@@ -30,7 +30,7 @@ def seeded(app, db_session):
     with app.app_context():
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -45,7 +45,7 @@ def seeded(app, db_session):
 
         # One deck per player; subject's deck has a recognizable name.
         for pid in (1, 2, 3, 4):
-            db_session.add(Deck(
+            db_session.add(StatsDeck(
                 id=pid,
                 name=f"Deck_{pid}",
                 commander=f"Cmd_{pid}",

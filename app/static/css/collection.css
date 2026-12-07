@@ -396,22 +396,25 @@
     border: 1px dashed rgba(255, 255, 255, 0.25);
 }
 
-/* Quantity badge (top-right). */
+/* Quantity badge (top-left, on every card, also for one copy): it covers the start of the name, which stays
+   readable, and not the mana cost on the right. */
 .collection-card-qty {
     position: absolute;
-    top: 6px;
-    right: 8px;
+    top: 5px;
+    left: 6px;
     z-index: 2;
-    min-width: 1.5em;
-    padding: 1px 6px;
+    min-width: 1.9em;
+    padding: 2px 8px;
+    box-sizing: border-box;
     border-radius: 999px;
-    background: rgba(0, 0, 0, 0.8);
-    color: #fff;
-    font-size: 0.8rem;
-    font-weight: 700;
+    background: rgba(12, 12, 12, 0.92);
+    border: 2px solid #d9a93b;
+    color: #f4c430;
+    font-size: 1rem;
+    font-weight: 800;
     text-align: center;
-    line-height: 1.4;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    line-height: 1.25;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
     pointer-events: none;
 }
 
@@ -727,13 +730,12 @@
     color: #0d1117;
     white-space: nowrap;
 }
-.cc-deck-status.cc-coll-in_deck_ok     { background: #3fb950; }
-.cc-deck-status.cc-coll-available      { background: #58a6ff; }
-.cc-deck-status.cc-coll-owned_other    { background: #a371f7; color: #fff; }
-.cc-deck-status.cc-coll-owned_no_copy  { background: #d29922; }
-.cc-deck-status.cc-coll-proxy          { background: #8b949e; }
-.cc-deck-status.cc-coll-not_owned      { background: #6e7681; color: #fff; }
-.cc-deck-status.cc-coll-in_deck_faulty { background: #f85149; color: #fff; }
+/* The same three colours as the deck markers: green in the deck, purple proxies, grey the rest. */
+.cc-deck-status                        { background: #9aa0a6; }
+.cc-deck-status.cc-coll-in_deck_ok,
+.cc-deck-status.cc-coll-in_deck_faulty { background: #1fc45a; }
+.cc-deck-status.cc-coll-proxy,
+.cc-deck-status.cc-coll-paper_proxy    { background: #9b2ef0; color: #fff; }
 
 
 /* Card oracle text in the popup (single- or double-faced). */
@@ -1011,6 +1013,24 @@ body.ca-open { overflow: hidden; }
 .cc-remove-btn[hidden] { display: none; }
 .cc-remove-error { margin: 0.6rem 0 0; font-size: 0.84rem; color: #e5686c; }
 
+/* ── Card popup: edit the entry, turn a two-picture card over ────────────── */
+.cc-modal-edit[hidden] { display: none; }
+.cc-modal-edit { margin-top: 1.1rem; padding-top: 0.9rem; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.app-main a.cc-edit-btn:link, .app-main a.cc-edit-btn:visited, a.cc-edit-btn {
+    display: inline-flex; align-items: center; padding: 0.45rem 1rem; border-radius: 6px;
+    background: #f4c430; color: #1b1b1f; font-size: 0.88rem; font-weight: 700; text-decoration: none;
+}
+.app-main a.cc-edit-btn:hover { filter: brightness(1.08); font-weight: 700; }
+.cc-flip-btn[hidden] { display: none; }
+/* All properties explicit to override basic.css `button`. */
+.cc-flip-btn {
+    position: absolute; right: 8px; top: 8px; z-index: 3; margin: 0; padding: 0.35rem 0.8rem;
+    border: 1px solid #f4c430; border-radius: 999px; background: rgba(12, 12, 12, 0.88); color: #f4c430;
+    font-size: 0.82rem; font-weight: 700; cursor: pointer; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+.cc-flip-btn:hover, .cc-flip-btn[aria-pressed="true"] { background: #f4c430; color: #1b1b1f; }
+.cc-flip-btn:focus-visible { outline: 2px solid #f4c430; outline-offset: 2px; }
+
 /* ── Pager (50 / 100 / 150 per page; top + bottom of the grid) ───────────── */
 .collection-pager[hidden] { display: none; }
 .collection-pager {
@@ -1046,3 +1066,143 @@ body.ca-open { overflow: hidden; }
     color: #9aa0a6;
 }
 .collection-pager-btn:focus-visible { outline: 2px solid #f4c430; outline-offset: 2px; }
+
+/* ── Collection filters (S10a): compact, so the cards start near the top of the page ───────────── */
+/* The global `form` and `form label` rules make every label a full-width block and every input 100% wide.
+   Everything below overrides that for the filter and saved-view forms only. */
+.collection-filters,
+.collection-views .cf-plain {
+    max-width: none;
+    margin: 0 0 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: rgba(255, 255, 255, 0.03);
+    box-shadow: none;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.collection-views .cf-plain { background: none; border: 0; padding: 0.25rem 0; display: inline; }
+.collection-views form.cf-bar { display: flex; }
+
+.collection-filters .cf-bar,
+.collection-views .cf-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.9rem;
+    margin: 0 0 0.35rem;
+}
+
+.collection-filters label,
+.collection-views label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.collection-filters input[type="text"],
+.collection-filters input[type="search"],
+.collection-filters input[type="number"],
+.collection-filters select,
+.collection-views input[type="text"] {
+    width: auto;
+    padding: 3px 6px;
+    font-size: 0.85rem;
+}
+
+.collection-filters input[type="number"] { width: 5.5em; }
+.collection-filters .cf-name { width: 14em; }
+.collection-filters input[type="checkbox"] { transform: none; }
+
+.collection-filters button,
+.collection-views button {
+    padding: 4px 12px;
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.collection-filters fieldset.cf-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.6rem;
+    margin: 0;
+    padding: 0.15rem 0.5rem 0.3rem;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 4px;
+}
+
+.collection-filters fieldset.cf-group legend {
+    padding: 0 0.3rem;
+    font-size: 0.75rem;
+    color: #a8a8b0;
+}
+
+.collection-filters label.cf-check { font-weight: 400; }
+
+.cf-more > summary,
+.collection-views > summary {
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #f4c430;
+    margin: 0.1rem 0 0.35rem;
+}
+
+.collection-views { margin: 0 0 0.5rem; }
+.collection-view-list { margin: 0.25rem 0 0; padding-left: 1.2rem; font-size: 0.85rem; }
+.collection-matches { margin: 0.25rem 0 0.5rem; font-size: 0.9rem; color: #cfcfd4; }
+
+/* The table views of the collection */
+.collection-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.collection-table th,
+.collection-table td { padding: 4px 8px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.collection-table th { color: #f4c430; position: sticky; top: 0; background: #151515; }
+.collection-table tr.collection-card { cursor: pointer; }
+.collection-table tr.collection-card:hover { background: rgba(244, 196, 48, 0.08); }
+
+/* Less space around the page header and the import row, so the list starts higher */
+.collection { padding-top: 0.75rem; }
+.collection-header { margin-bottom: 0.5rem; }
+.collection-toolbar { margin: 0 0 0.5rem; }
+
+/* ── Editing, bulk edit, import preview (S10b) ─────────────────────────────────────────────────── */
+.collection-page-narrow { max-width: 760px; align-self: center; }
+
+.collection-edit-form {
+    max-width: none;
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.collection-edit-form label { margin: 0; }
+.collection-edit-form select,
+.collection-edit-form input[type="text"],
+.collection-edit-form input[type="number"],
+.collection-edit-form textarea { width: 100%; max-width: 28rem; }
+.collection-edit-form label.cf-check { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 400; }
+.collection-hint { margin: 0; font-size: 0.82rem; color: #a8a8b0; }
+.collection-warning { color: #f4c430; }
+
+.collection-bulk {
+    max-width: none;
+    margin: 0 0 0.5rem;
+    padding: 0.4rem 0.75rem;
+    box-shadow: none;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.03);
+}
+.collection-bulk .cf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
+.collection-bulk label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; font-size: 0.85rem; }
+.collection-bulk input[type="text"], .collection-bulk select { width: auto; padding: 3px 6px; font-size: 0.85rem; }
+.collection-bulk input[type="checkbox"] { transform: none; }
+.collection-bulk button { padding: 4px 12px; margin: 0; font-size: 0.85rem; }
+
+.collection-links { margin: 0 0 0.5rem; font-size: 0.9rem; }
+.collection-preview { margin: 0 0 1rem; padding-left: 1.2rem; }
+.collection-card .cf-check { font-weight: 400; }

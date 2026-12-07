@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "trade/_read.html" import trade_table, want_table %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Trade lists of %(name)s', name=player.name) }}</h1>
+        <p><a href="{{ url_for('trade.index') }}">{{ _('Trading') }}</a>
+           &middot; <a href="{{ url_for('trade.matches') }}">{{ _('Trade matches') }}</a>
+           &middot; <a href="{{ url_for('main.user', identifier=player.id) }}">{{ _('Decks of %(name)s', name=player.name) }}</a></p>
+        {% if hidden %}<p class="dd-badge" id="trade-admin-badge">{{ _('These lists are private. You see them because you are an admin.') }}</p>{% endif %}
+    </header>
+
+    <section id="trade-of-list">
+        <h2>{{ _('For trade') }}</h2>
+        {% if rows %}
+        <p id="trade-of-totals">{{ ngettext('%(num)s copy', '%(num)s copies', totals.copies) }} &middot; {{ totals.total|eur }}
+            {% if totals.unpriced %}&middot; {{ ngettext('%(num)s line without a price', '%(num)s lines without a price', totals.unpriced) }}{% endif %}</p>
+        {{ trade_table(rows, 'trade-of-rows') }}
+        {% else %}<p class="collection-empty" id="trade-of-empty">{{ _('Nothing is offered for trade.') }}</p>{% endif %}
+    </section>
+
+    <section id="trade-of-wants">
+        <h2>{{ _('Looking for') }}</h2>
+        {% if wants %}{{ want_table(wants, 'trade-of-want-rows') }}
+        {% else %}<p class="collection-empty" id="trade-of-want-empty">{{ _('No cards are listed.') }}</p>{% endif %}
+    </section>
+</main>
+{% endblock %}

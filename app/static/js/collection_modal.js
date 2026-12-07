@@ -27,6 +27,10 @@
     var removeOneBtn = document.getElementById('cc-remove-one');
     var removeAllBtn = document.getElementById('cc-remove-all');
     var removeErrEl = document.getElementById('cc-remove-error');
+    var editEl = document.getElementById('cc-modal-edit');
+    var editLink = document.getElementById('cc-edit-link');
+    var flipBtn = document.getElementById('cc-modal-flip');
+    var showingBack = false;   // the other side of a card with two pictures is shown
 
     var lastFocused = null;
     // The exact collection stack (tile) that opened the popup.
@@ -79,6 +83,9 @@
         clearEl(textEl);
         clearEl(decksBody);
         if (removeEl) { removeEl.hidden = true; }
+        if (editEl) { editEl.hidden = true; }
+        if (flipBtn) { flipBtn.hidden = true; }
+        showingBack = false;
         artEl.removeAttribute('src');
         artEl.alt = '';
         flagEl.hidden = true;
@@ -105,10 +112,10 @@
         }
         if (faces.length === 1) {
             if (faces[0].type_line && faces[0].type_line !== fallbackType) {
-                var t = document.createElement('div');
-                t.className = 'cc-face-type';
-                t.textContent = faces[0].type_line;
-                textEl.appendChild(t);
+                var typeEl = document.createElement('div');
+                typeEl.className = 'cc-face-type';
+                typeEl.textContent = faces[0].type_line;
+                textEl.appendChild(typeEl);
             }
             renderOracleText(textEl, faces[0].oracle_text);
             return;
@@ -143,8 +150,16 @@
     function renderPrinting() {
         if (!printings.length) { return; }
         var p = printings[currentIndex];
-        if (p.image) {
-            artEl.src = p.image;
+        // A card with two pictures (MDFC, transform): the button turns it over; the other side stays chosen
+        // while browsing printings, as long as the printing has one.
+        if (!p.back) { showingBack = false; }
+        if (flipBtn) {
+            flipBtn.hidden = !p.back;
+            flipBtn.setAttribute('aria-pressed', showingBack ? 'true' : 'false');
+        }
+        var picture = showingBack && p.back ? p.back : p.image;
+        if (picture) {
+            artEl.src = picture;
             artEl.alt = (titleEl.textContent || '') + ' \u2014 ' + (p.set_name || p.set_code || '');
             artEl.style.display = '';
         } else {
@@ -174,7 +189,7 @@
         if (!decks || decks.length === 0) {
             var none = document.createElement('p');
             none.className = 'cc-modal-decks-empty';
-            none.textContent = 'This card is not in any of your decks.';
+            none.textContent = t('This card is not in any of your decks.');
             decksBody.appendChild(none);
             return;
         }
@@ -201,7 +216,7 @@
             meta.textContent = setText;
             if (!d.same_printing) {
                 meta.classList.add('is-other-printing');
-                meta.title = 'This deck uses a different printing';
+                meta.title = t('This deck uses a different printing');
             }
             li.appendChild(meta);
 
@@ -240,7 +255,23 @@
         }
 
         renderDecks(data.decks);
+        renderEdit();
         renderRemove(data.name);
+    }
+
+    /* ── Edit the clicked entry ──────────────────────────────────────────── */
+    function renderEdit() {
+        if (!editEl || !editLink) { return; }
+        if (!stack || !stack.entryId) { editEl.hidden = true; return; }
+        editLink.href = editEl.getAttribute('data-edit-url').replace('/entry/0/edit', '/entry/' + stack.entryId + '/edit');
+        editEl.hidden = false;
+    }
+
+    if (flipBtn) {
+        flipBtn.addEventListener('click', function () {
+            showingBack = !showingBack;
+            renderPrinting();
+        });
     }
 
     /* ── Remove from collection (one copy / whole stack) ─────────────────── */
@@ -258,8 +289,8 @@
             [stack.setLabel, stack.finish, stack.condition, stack.language].filter(Boolean).join(' \u00b7 ');
         removeWarnEl.hidden = !stack.claimed;
         removeAllBtn.textContent = stack.count > 1
-            ? 'Remove whole stack (\u00d7' + stack.count + ')'
-            : 'Remove whole stack';
+            ? t('Remove whole stack (\u00d7%(count)s)', {count: stack.count})
+            : t('Remove whole stack');
         // With a single copy both actions do the same; keep just one button.
         removeOneBtn.hidden = stack.count <= 1;
         removeOneBtn.disabled = false;
@@ -269,7 +300,7 @@
     function removeCopies(amount) {
         if (!stack || !stack.entryId) { return; }
         if (amount === 'all' && stack.count > 1 &&
-            !window.confirm('Remove all ' + stack.count + ' copies of this stack from your collection?')) {
+            !window.confirm(t('Remove all %(count)s copies of this stack from your collection?', {count: stack.count}))) {
             return;
         }
         removeOneBtn.disabled = true;
@@ -317,7 +348,7 @@
             .then(function (resp) {
                 var ctype = resp.headers.get('content-type') || '';
                 if (ctype.indexOf('application/json') === -1) {
-                    throw new Error('Unexpected server response (HTTP ' + resp.status + ').');
+                    throw new Error(t('Unexpected server response (HTTP %(status)s).', {status: resp.status}));
                 }
                 return resp.json().then(function (data) {
                     if (!resp.ok || !data.ok) {
@@ -328,7 +359,7 @@
             })
             .then(populate)
             .catch(function (err) {
-                titleEl.textContent = 'Could not load card';
+                titleEl.textContent = t('Could not load card');
                 typeEl.textContent = '';
                 clearEl(decksBody);
                 var p = document.createElement('p');

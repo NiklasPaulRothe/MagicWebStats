@@ -11,10 +11,12 @@ from app.auth import min_role_required, has_personal_stats_access, ROLE_MAINTAIN
 import sqlalchemy as sa
 
 from app.stats.forms import PlayerAddForm, DeckAddForm, GameAddForm, GameEditForm, ParticipantEditSubForm
-from app.models import Player, Deck, Game, Participant, Card, User, AuditLog
+from app.models import Player, StatsDeck, Game, Participant, Card, User, AuditLog
 from app.services.audit import write_audit_log
-from app.services.game_service import resolve_player_id, resolve_deck_id
+from app.services.game_service import resolve_player_id, resolve_deck_id, played_version_of
+from app.services.deck_version_service import GameVersionError, check_game_version, version_choices
 from app.services.stats_service import get_players, get_active_decks, get_color_identities, get_color_identity_detail
+from app.i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -72,16 +74,16 @@ def game_hub():
         
         # Query participants with their player and deck info
         participants_query = db.session.execute(
-            sa.select(Participant, Player, Deck)
+            sa.select(Participant, Player, StatsDeck)
             .join(Player, Player.id == Participant.player_id)
-            .join(Deck, Deck.id == Participant.deck_id)
+            .join(StatsDeck, StatsDeck.id == Participant.deck_id)
             .where(Participant.game_id == game.id)
         ).all()
         
         # Fall back to seat order: when no explicit first player is set but seats
         # were tracked, treat the player in seat 1 as the first player.
         if not first_player_name:
-            for participant, player, _ in participants_query:
+            for participant, player, _unused in participants_query:
                 if participant.seat == 1:
                     first_player_name = player.name
                     break
@@ -129,7 +131,7 @@ def game_delete(game_id):
     db.session.commit()
     
     # Flash success and redirect to hub
-    flash('Game deleted successfully!')
+    flash(_('Game deleted successfully!'))
     return redirect(url_for('stats.game_hub'))
 
 
@@ -145,9 +147,9 @@ def game_edit(game_id):
 
     # Load all participants with their player and deck info (SQLAlchemy 2.0)
     participants_query = db.session.execute(
-        sa.select(Participant, Player, Deck)
+        sa.select(Participant, Player, StatsDeck)
         .join(Player, Player.id == Participant.player_id)
-        .join(Deck, Deck.id == Participant.deck_id)
+        .join(StatsDeck, StatsDeck.id == Participant.deck_id)
         .where(Participant.game_id == game_id)
     ).all()
 
@@ -155,7 +157,7 @@ def game_edit(game_id):
     form = GameEditForm()
 
     # Build choices for winner from existing participants only
-    participant_names = [(p.name, p.name) for _, p, _ in participants_query]
+    participant_names = [(p.name, p.name) for _unused1, p, _unused2 in participants_query]
     form.winner.choices = participant_names
 
     # Lenders may be any player, including ones not in this game
@@ -222,6 +224,7 @@ def game_edit(game_id):
                     # Resolve the chosen deck. A failure aborts the whole save
                     # (caught below: rollback + error message) instead of
                     # silently keeping the old deck while reporting success.
+                    old_deck_id = participant.deck_id
                     try:
                         participant.deck_id = resolve_deck_id(pf.deck.data, deck_owner_name)
                     except ValueError as exc:
@@ -229,6 +232,14 @@ def game_edit(game_id):
                             f"Deck \u201c{pf.deck.data}\u201d of "
                             f"{deck_owner_name or 'unknown player'} not found."
                         ) from exc
+
+                    # Version played (S11b): a changed deck takes that deck's played version; the same
+                    # deck keeps its stored version unless the maintainer chose another one.
+                    if participant.deck_id != old_deck_id:
+                        participant.deck_version = played_version_of(participant.deck_id)
+                    elif pf.deck_version.data is not None:
+                        participant.deck_version = check_game_version(
+                            db.session.get(StatsDeck, participant.deck_id), pf.deck_version.data)
 
                     # Update other participant fields
                     participant.seat = pf.seat.data
@@ -273,17 +284,20 @@ def game_edit(game_id):
             db.session.commit()
 
             # Flash success and redirect to hub
-            flash('Game updated successfully!')
+            flash(_('Game updated successfully!'))
             return redirect(url_for('stats.game_hub'))
 
+        except GameVersionError as e:
+            db.session.rollback()
+            flash(_("%(error)s Nothing was saved.", error=e))
         except ValueError as e:
             db.session.rollback()
             logger.error("Validation error in game_edit: %s", e)
-            flash(f"Spieler oder Deck nicht gefunden: {e} Nichts wurde gespeichert.")
+            flash(_("Player or deck not found: %(error)s Nothing was saved.", error=e))
         except Exception:
             db.session.rollback()
             logger.exception("Failed to update game %d", game_id)
-            flash("Ein Fehler ist aufgetreten.")
+            flash(_("An error occurred."))
 
     # GET request or validation failed - pre-populate form
     # Pre-populate game-level fields
@@ -303,7 +317,7 @@ def game_edit(game_id):
         # Get active decks for the deck owner (lender if borrowed, player otherwise)
         deck_owner_id = deck.player_id
         player_decks = db.session.scalars(
-            sa.select(Deck).where(Deck.player_id == deck_owner_id, Deck.active == True)
+            sa.select(StatsDeck).where(StatsDeck.player_id == deck_owner_id, StatsDeck.active == True)
         ).all()
         # Use "Name (Commander)" format as value to match JS-built options
         deck_choices = [(f"{d.name} ({d.commander})", f"{d.name} ({d.commander})") for d in player_decks]
@@ -327,6 +341,7 @@ def game_edit(game_id):
             'player_name': player.name,
             'seat': participant.seat,
             'deck': f"{deck.name} ({deck.commander})",
+            'deck_version': participant.deck_version or '',
             'borrowed': is_borrowed,
             'lender': lender_name,
             'early_fast_mana': participant.early_sol_ring,
@@ -337,6 +352,7 @@ def game_edit(game_id):
 
         # Append entry to form.participants
         form.participants.append_entry(entry_data)
+        form.participants[-1].deck_version.choices = version_choices(deck, participant.deck_version)
 
         # Set deck choices for the newly added entry
         form.participants[-1].deck.choices = deck_choices
@@ -386,7 +402,7 @@ def player_add():
         db.session.add(player)
         write_audit_log('player_add', 'Player', player.id, f'Added player: {player.name}')
         db.session.commit()
-        flash('Player added!')
+        flash(_('Player added!'))
         return redirect(url_for('stats.game_hub'))
     return render_template('stats/PlayerAdd.html', form=form)
 
@@ -417,14 +433,13 @@ def deck_add():
             if front_face:
                 img = front_face.image_uri
 
-        deck = Deck(
+        deck = StatsDeck(
             name = form.name.data,
             commander = form.commander.data,
             player_id = player,
             color_identity = form.color_identity.data,
             partner = partner,
             image_uri = img,
-            cedh = form.cedh.data,
             version = 1,
             patch = 0,
             change = 0,
@@ -435,7 +450,7 @@ def deck_add():
         db.session.add(deck)
         write_audit_log('deck_add', 'Deck', deck.id, f'Added deck: {deck.name} ({deck.commander}) for {form.player.data}')
         db.session.commit()
-        flash('Deck added!')
+        flash(_('Deck added!'))
         return redirect(url_for('stats.game_hub'))
     else:
         logger.debug("Form validation errors: %s", form.errors)
@@ -560,17 +575,17 @@ def game_add():
                 cedh=form.cedh.data,
                 added_by_user_id=current_user.id,
             )
-            flash('Game added successfully!')
+            flash(_('Game added successfully!'))
             return redirect(url_for('stats.game_hub'))
 
         except ValueError as e:
             db.session.rollback()
             logger.error("Validation error in game_add: %s", e)
-            flash("Spieler oder Deck nicht gefunden.")
+            flash(_("Player or deck not found."))
         except Exception:
             db.session.rollback()
             logger.exception("Failed to add game")
-            flash("Ein Fehler ist aufgetreten.")
+            flash(_("An error occurred."))
 
     # Render the form normally
     return render_template('stats/GameAdd.html', form=form, player=player, decks=decks,

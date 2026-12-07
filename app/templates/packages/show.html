@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+
+{# A card package, like a deck's cards page (design pass): header with the format check, the cards as stacks,
+   a table or a list, the package facts and an "add to a deck" dialog with a preview. Expects `package`,
+   `summary`, `own`, `formats`, `decks`, `data` (package_view_service.package_view), `view`, `group`, `groups`. #}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_overview.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/packages.css') }}">
+{% endblock %}
+
+{% macro mana(cost) %}{% for sym in (cost or '').replace('{', '').split('}') if sym %}<span class="sp-sym sp-sym-{{ sym|replace('/', '') }}">{{ sym }}</span>{% endfor %}{% endmacro %}
+{% macro pips(letters) %}{% for c in letters %}<span class="pk-pip pk-pip-{{ c }}" title="{{ c }}"></span>{% else %}<span class="pk-pip pk-pip-C" title="C"></span>{% endfor %}{% endmacro %}
+
+{% macro step_form(e, delta, label, text) %}
+<form method="post" action="{{ url_for('packages.step', package_id=package.id, line_id=e.component_id) }}" class="pk-step-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="delta" value="{{ delta }}">
+    <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+    <button type="submit" class="dv-step-btn{% if delta == -1 and e.count <= 1 %} is-remove{% endif %}" title="{{ label }}" aria-label="{{ label }}">{{ text }}</button>
+</form>
+{% endmacro %}
+
+{% macro stepper(e, cls) %}
+<span class="dv-step {{ cls }}" role="group" aria-label="{{ _('Copies of %(name)s', name=e.name) }}">
+    {{ step_form(e, -1, _('Remove from the package') if e.count == 1 else _('One copy less'), '−') }}
+    <span class="dv-step-n">{{ e.count }}</span>
+    {{ step_form(e, 1, _('One copy more'), '+') }}
+</span>
+{% endmacro %}
+
+{% macro view_url(v=None, g=None) %}{{ url_for('packages.show', package_id=package.id, view=v or view, group=g or group) }}{% endmacro %}
+
+{% block content %}
+{% set t = data.totals %}
+{% set r = data.rules %}
+<div class="pk-page">
+    <header class="pk-hero"{% if data.cover %} style="--pk-cover: url('{{ data.cover }}')"{% endif %}>
+        <div class="pk-hero-main">
+            <p class="pk-crumbs"><a href="{{ url_for('packages.index') }}">{{ _('Card packages') }}</a> &rsaquo; {{ _('My packages') if own else _('Public packages') }}</p>
+            <h1 class="pk-title">{{ package.name }}</h1>
+            <p class="pk-meta">
+                <span class="pk-pill{% if package.format %} is-gold{% endif %}">{{ package.format or _('any format') }}</span>
+                <span class="pk-pips">{{ pips(data.identity) }}</span>
+                <span class="pk-muted">{{ _('identity %(letters)s (from the cards)', letters=data.identity or _('colorless')) }}</span>
+                {% if own %}<span class="pk-pill">{{ _('public') if package.public else _('only me') }}</span>
+                {% else %}<span class="pk-muted">{{ _('by %(owner)s', owner=summary.owner or _('deleted user')) }}</span>{% endif %}
+                <span class="pk-muted">{{ ngettext('%(num)s card', '%(num)s cards', t.cards) }} &middot; {{ ngettext('%(num)s line', '%(num)s lines', t.lines) }} &middot; {{ t.price|eur }}{% if current_user.player_id is not none %} &middot; <span class="{{ 'pk-ok' if t.owned >= t.cards else 'pk-warn' }}">&#9679; {{ _('%(owned)s of %(cards)s owned', owned=t.owned, cards=t.cards) }}</span>{% endif %}</span>
+            </p>
+            <div class="pk-rules" id="package-rules">
+                {% if r.has_rules %}
+                {{ _('%(format)s rules for a package:', format=package.format) }}
+                {% if r.problems %}<span class="pk-warn">&#9888; {{ ngettext('%(num)s problem', '%(num)s problems', r.problems) }}</span>
+                <span class="pk-muted">&mdash; {{ r.findings|map(attribute='message')|join(' · ') }}</span>
+                {% else %}<span class="pk-ok">&#10003; {{ _('all cards legal, copies fine') }}</span>{% endif %}
+                <span class="pk-muted">&middot; {{ _('deck size and commander are not checked') }}</span>
+                {% else %}
+                <span class="pk-muted">{{ _('Any format: no legality check.') }}</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="pk-hero-actions">
+            {% if decks and package.lines %}<button type="button" class="pk-btn pk-primary" id="pk-add-open">{{ _('Add to a deck…') }}</button>{% endif %}
+            <a class="pk-btn" href="{{ url_for('packages.export', package_id=package.id) }}">{{ _('Export list') }}</a>
+            {% if own %}<a class="pk-btn" href="#package-settings">{{ _('Settings') }}</a>
+            {% else %}
+            <form method="post" action="{{ url_for('packages.copy', package_id=package.id) }}" id="package-copy" class="pk-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="pk-btn">{{ _('Copy to my packages') }}</button>
+            </form>
+            {% endif %}
+        </div>
+    </header>
+
+    <div class="pk-bar">
+        {% if own %}
+        <section id="package-add" class="pk-add" aria-label="{{ _('Add cards') }}">
+            <form method="post" action="{{ url_for('packages.add_line', package_id=package.id) }}" class="dv-add-card pk-add-form" id="dv-add-card"
+                  data-suggest-url="{{ url_for('packages.card_suggest') }}" data-submit-on-pick="1">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="dv-ac">
+                    <input type="text" name="name" id="dv-add-name" maxlength="255" required autocomplete="off" spellcheck="false"
+                           placeholder="{{ _('Add a card') }}" aria-label="{{ _('Card name') }}"
+                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dv-add-list">
+                    <ul class="dv-ac-list" id="dv-add-list" role="listbox" aria-label="{{ _('Suggestions') }}" hidden></ul>
+                </div>
+                <input type="number" name="count" id="dv-add-qty" value="1" min="1" max="99" aria-label="{{ _('Count') }}">
+                <input type="text" name="category" maxlength="60" placeholder="{{ _('Category') }}" aria-label="{{ _('Category') }}" class="pk-cat-input">
+                <button type="submit" class="dv-sr-only">{{ _('Add') }}</button>
+            </form>
+            <details class="pk-paste">
+                <summary>{{ _('paste a list') }}</summary>
+                <form method="post" action="{{ url_for('packages.add_list', package_id=package.id) }}" class="pk-paste-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <p class="pk-muted">{{ _('One card per line, for example "4 Lightning Bolt". A category in brackets, like "1 Sol Ring [Ramp]", is kept.') }}</p>
+                    <textarea name="text" rows="6" maxlength="204800" aria-label="{{ _('Card list') }}"></textarea>
+                    <button type="submit" class="pk-btn pk-primary">{{ _('Add the list') }}</button>
+                </form>
+            </details>
+        </section>
+        {% endif %}
+        <div class="pk-views">
+            <span class="pk-muted">{{ _('Group by') }}</span>
+            <a class="pk-seg{% if group == 'category' %} is-active{% endif %}" href="{{ view_url(g='category') }}">{{ _('Category') }}</a>
+            <a class="pk-seg{% if group == 'type' %} is-active{% endif %}" href="{{ view_url(g='type') }}">{{ _('Type') }}</a>
+            <span class="pk-gap"></span>
+            {% for v, label in [('stacks', _('Stacks')), ('table', _('Table')), ('list', _('List'))] %}
+            <a class="pk-seg{% if view == v %} is-active{% endif %}" href="{{ view_url(v=v) }}">{{ label }}</a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="pk-work">
+        <div class="pk-cards" id="package-lines">
+            {% if not data.entries %}
+            <p class="pk-empty" id="package-empty">{{ _('This package has no cards yet.') }}</p>
+            {% elif view == 'stacks' %}
+            <div class="stack-board pk-stacks">
+                {% for g in groups %}
+                <section class="stack-column" aria-label="{{ g.key or _('Uncategorized') }}">
+                    <h2 class="stack-heading pk-stack-head">
+                        <span class="pk-stack-name">{{ (g.key or _('Uncategorized')) if group == 'category' else (g.key if g.key != 'Other' else _('Other')) }}</span>
+                        <span class="pk-stack-meta">{{ ngettext('%(num)s card', '%(num)s cards', g.count) }}{% if g.price %} &middot; {{ g.price|eur }}{% endif %}</span>
+                    </h2>
+                    <ul class="card-stack" role="list">
+                        {% for e in g.cards %}
+                        <li class="stack-card{% if e.rule_notes %} has-problem{% endif %}">
+                            <span class="stack-card-btn"{% if e.image %} data-preview="{{ e.image }}"{% endif %}{% if e.image_back %} data-preview-back="{{ e.image_back }}"{% endif %} title="{{ e.name }}">
+                                {% if e.image %}<img class="stack-card-img" src="{{ e.image }}" alt="{{ e.name }}" loading="lazy" draggable="false">
+                                {% else %}<span class="stack-card-img stack-card-placeholder"><span>{{ e.name }}</span></span>{% endif %}
+                                {% if e.count > 1 %}<span class="stack-card-qty" aria-hidden="true">{{ e.count }}</span>{% endif %}
+                            </span>
+                            {% if e.rule_notes %}<span class="dv-warn" role="img" title="{{ e.rule_notes|join('\n') }}" aria-label="{{ e.rule_notes|join(' ') }}">&#9888;</span>{% endif %}
+                            {% if current_user.player_id is not none and e.owned %}<span class="pk-owned-dot{% if not e.owned_enough %} is-part{% endif %}" title="{{ _('%(num)s owned', num=e.owned) }}"></span>{% endif %}
+                            {% if own %}{{ stepper(e, 'dv-step-card') }}{% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </section>
+                {% endfor %}
+            </div>
+            {% elif view == 'table' %}
+            <table class="pk-table">
+                <thead><tr><th>{{ _('Count') }}</th><th>{{ _('Card') }}</th><th>{{ _('Mana cost') }}</th><th>{{ _('Type') }}</th><th>{{ _('Category') }}</th><th>{{ _('Price') }}</th>{% if current_user.player_id is not none %}<th>{{ _('Owned') }}</th>{% endif %}</tr></thead>
+                {% for g in groups %}
+                <tbody>
+                    <tr class="pk-group-row"><th colspan="7">{{ (g.key or _('Uncategorized')) if group == 'category' else g.key }} <small>{{ g.count }}</small></th></tr>
+                    {% for e in g.cards %}
+                    <tr>
+                        <td>{% if own %}{{ stepper(e, 'dv-step-inline') }}{% else %}{{ e.count }}{% endif %}</td>
+                        <td><span class="pk-name"{% if e.image %} data-preview="{{ e.image }}"{% endif %}>{{ e.name }}</span>{% if e.rule_notes %} <span class="dv-warn" title="{{ e.rule_notes|join('\n') }}">&#9888;</span>{% endif %}</td>
+                        <td>{{ mana(e.mana_cost) }}</td>
+                        <td class="pk-muted">{{ e.type_line }}</td>
+                        <td>{{ e.categories[0] if e.categories else '' }}</td>
+                        <td>{{ e.price_total|eur if e.price_total is not none else '–' }}</td>
+                        {% if current_user.player_id is not none %}<td class="{{ 'pk-ok' if e.owned_enough else ('pk-warn' if e.owned else 'pk-muted') }}">{{ e.owned }}</td>{% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% endfor %}
+            </table>
+            {% else %}
+            <div class="pk-list">
+                {% for g in groups %}
+                <section>
+                    <h2 class="pk-list-head">{{ (g.key or _('Uncategorized')) if group == 'category' else g.key }} <small>{{ g.count }}</small></h2>
+                    <ul>
+                        {% for e in g.cards %}
+                        <li>
+                            {% if own %}{{ stepper(e, 'dv-step-inline') }}{% else %}<span class="pk-count">{{ e.count }}&times;</span>{% endif %}
+                            <span class="pk-name"{% if e.image %} data-preview="{{ e.image }}"{% endif %}>{{ e.name }}</span>
+                            <span class="pk-cost">{{ mana(e.mana_cost) }}</span>
+                            {% if e.rule_notes %}<span class="dv-warn" title="{{ e.rule_notes|join('\n') }}">&#9888;</span>{% endif %}
+                            <span class="pk-price">{{ e.price_total|eur if e.price_total is not none else '' }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </section>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        <aside class="pk-facts" aria-label="{{ _('Package facts') }}">
+            <h2 class="pk-label">{{ _('Package facts') }}</h2>
+            {% set f = data.facts %}
+            <div class="pk-facts-grid">
+                <div>
+                    <h3 class="pk-sub">{{ _('Mana curve') }}</h3>
+                    <div class="pk-curve" role="img" aria-label="{{ _('Mana curve') }}">
+                        {% for n in f.curve %}
+                        <span class="pk-curve-col" title="{{ loop.index0 }}{% if loop.last %}+{% endif %}: {{ n }}">
+                            <span class="pk-curve-n">{{ n or '' }}</span>
+                            <span class="pk-curve-bar" style="height: {{ (100 * n / f.curve_max)|round|int }}%"></span>
+                            <span class="pk-curve-x">{{ loop.index0 }}{% if loop.last %}+{% endif %}</span>
+                        </span>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div>
+                    <h3 class="pk-sub">{{ _('Card types') }}</h3>
+                    {% for name, n in f.types %}
+                    <div class="pk-type-row"><span>{{ name if name != 'Other' else _('Other') }}</span><span class="pk-type-bar"><span style="width: {{ (100 * n / f.types_max)|round|int }}%"></span></span><span>{{ n }}</span></div>
+                    {% endfor %}
+                </div>
+                {% if r.has_rules %}
+                <div>
+                    <h3 class="pk-sub">{{ package.format }}</h3>
+                    {% set codes = r.findings|map(attribute='code')|list %}
+                    <p class="{{ 'pk-warn' if 'banned' in codes or 'not_legal' in codes else 'pk-ok' }}">{{ ('⚠ ' ~ _('not all legal')) if 'banned' in codes or 'not_legal' in codes else ('✓ ' ~ _('legal')) }}</p>
+                    <p class="{{ 'pk-warn' if 'copies' in codes else 'pk-ok' }}">{{ ('⚠ ' ~ _('too many copies')) if 'copies' in codes else ('✓ ' ~ _('copies fine')) }}</p>
+                    <p class="pk-muted">{{ _('size: not checked') }}</p>
+                    <p class="pk-muted">{{ _('commander: not checked') }}</p>
+                </div>
+                {% endif %}
+            </div>
+            <p class="pk-muted pk-note">{{ _('The colors come from the cards; they are compared with a deck only when you add the package.') }}</p>
+        </aside>
+    </div>
+
+    <section class="pk-description" id="package-description-box" aria-label="{{ _('Description') }}">
+        <h2 class="pk-label">{{ _('Description') }}</h2>
+        {% if package.description %}<p class="pk-desc" id="package-description">{{ package.description }}</p>
+        {% else %}<p class="pk-muted">{{ _('No description yet.') }}</p>{% endif %}
+    </section>
+
+    {% if own %}
+    <section class="pk-settings" id="package-settings" aria-label="{{ _('Settings') }}">
+        <h2 class="pk-label">{{ _('Settings') }}</h2>
+        <form method="post" action="{{ url_for('packages.edit', package_id=package.id) }}" class="pk-settings-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>{{ _('Name') }} <input type="text" name="name" value="{{ package.name }}" maxlength="100" required></label>
+            <label>{{ _('Format') }}
+                <select name="format"><option value="">{{ _('any format') }}</option>{% for fm in formats %}<option value="{{ fm }}"{% if package.format == fm %} selected{% endif %}>{{ fm }}</option>{% endfor %}</select>
+            </label>
+            <label class="pk-wide">{{ _('Description') }} <textarea name="description" rows="4" maxlength="2000">{{ package.description or '' }}</textarea></label>
+            <label class="pk-check"><input type="checkbox" name="public" value="1"{% if package.public %} checked{% endif %}> {{ _('public: every logged-in user can see, copy and use this package') }}</label>
+            <div class="pk-settings-actions"><button type="submit" class="pk-btn pk-primary">{{ _('Save') }}</button></div>
+        </form>
+        <form method="post" action="{{ url_for('packages.delete', package_id=package.id) }}" class="pk-inline"
+              onsubmit="return confirm({{ _('Delete this package? Decks it was added to keep their cards.')|tojson }});">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="pk-btn pk-danger">{{ _('Delete package') }}</button>
+        </form>
+    </section>
+    {% endif %}
+</div>
+
+{% if decks and package.lines %}
+{# Add to a deck: choose deck and board, see what happens, then add. #}
+<div class="ch-modal" id="pk-add-modal" hidden role="dialog" aria-modal="true" aria-labelledby="pk-add-title"
+     data-preview-url="{{ url_for('packages.preview', package_id=package.id) }}" data-open="{{ 1 if request.args.get('add') else 0 }}">
+    <div class="ch-backdrop" data-pk-close="1"></div>
+    <div class="ch-dialog pk-dialog" role="document">
+        <button type="button" class="ch-close" data-pk-close="1" aria-label="{{ _('Close') }}">&times;</button>
+        <h2 class="ch-title" id="pk-add-title">{{ _('Add "%(name)s" to a deck', name=package.name) }}</h2>
+        <form method="post" action="{{ url_for('packages.to_deck', package_id=package.id) }}" id="package-to-deck">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="overview">
+            <div class="pk-dialog-row">
+                <label>{{ _('Deck') }}
+                    <select name="deck_id" id="pk-add-deck">{% for d in decks %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select>
+                </label>
+                <label>{{ _('Board') }} <select name="board_id" id="pk-add-board"></select></label>
+            </div>
+            <div class="pk-preview" id="pk-add-preview" aria-live="polite">
+                <p class="pk-muted">{{ _('Loading…') }}</p>
+            </div>
+            <template id="pk-add-texts">
+                <span data-k="new">{{ _('new cards') }}</span>
+                <span data-k="already">{{ _('already in the deck, added to their count') }}</span>
+                <span data-k="outside">{{ _("outside the deck's colors (you can still add them)") }}</span>
+                <span data-k="linked">{{ _('This deck is linked to its source. Detach it to edit its cards.') }}</span>
+                <span data-k="hint">{{ _('Printings: a copy you own first. Categories come along.') }}</span>
+            </template>
+            <div class="pk-dialog-actions">
+                <button type="submit" class="pk-btn pk-primary" id="pk-add-go">{{ ngettext('Add %(num)s card', 'Add %(num)s cards', t.cards) }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/card_preview.js') }}" defer></script>
+{% if own %}<script src="{{ url_for('static', filename='js/deck_add_card.js') }}" defer></script>{% endif %}
+<script src="{{ url_for('static', filename='js/packages.js') }}" defer></script>
+{% endblock %}

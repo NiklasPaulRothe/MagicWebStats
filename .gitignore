@@ -14,6 +14,8 @@ lib64
 __pycache__
 
 .env
+# Runtime data of the running app (uploaded collection files waiting for a confirmation, and so on).
+instance/
 app/logs/
 logs/
 files/
@@ -22,6 +24,8 @@ logs/webstats.log
 backups/
 .kiro/
 migrations/
+# Numbered deckbuilder migrations must be tracked (applied to production before go-live).
+!scripts/migrations/
 .hypothesis/
 .pytest_cache/
 test_results.txt

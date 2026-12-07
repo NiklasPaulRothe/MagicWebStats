@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gamead.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_overview.css') }}">{% endblock %}
+
+{% block content %}
+<main>
+    {% set deck_id = deck.id %}{% set hub_tab = 'cards' %}
+    {% include 'decks/_hub.html' %}
+    <h2 style="margin-bottom: 5px;">{{ _('Edit cards of %(name)s', name=deck.name) }}</h2>
+    <p>
+        <a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a>
+    </p>
+
+    {% if linked %}
+    <p class="flash" id="linked-notice">
+        {{ _('This deck is linked to its source, so its cards are locked. Detach it on the edit page to edit the cards. Collection status, finish and language can still be changed.') }}
+        <a href="{{ url_for('decks.deck_edit', deck_id=deck.id) }}">{{ _('Edit deck') }}</a>
+    </p>
+    {% else %}
+    <section class="form-section">
+        <h2 class="section-header">{{ _('Add a card') }}</h2>
+        <form method="post" action="{{ url_for('decks.deck_card_add', deck_id=deck.id) }}" id="add-card-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rev" value="{{ deck_rev(deck.id) }}">
+            <input type="text" name="name" id="add-card-name" list="add-card-suggestions" maxlength="255"
+                   autocomplete="off" required placeholder="{{ _('Card name') }}">
+            <datalist id="add-card-suggestions"></datalist>
+            <input type="number" name="quantity" value="1" min="1" max="999" style="width: 5em;">
+            <select name="board_id">
+                {% for board in boards %}<option value="{{ board.id }}"{% if board.kind == 'main' %} selected{% endif %}>{{ board_label(board) }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn">{{ _('Add') }}</button>
+        </form>
+    </section>
+    {% endif %}
+
+    {% if not linked and packages %}
+    <details class="form-section" id="package-panel" style="margin-top: 20px;">
+        <summary class="section-header">{{ _('Add a card package') }}</summary>
+        <form method="post" action="{{ url_for('packages.to_deck_chosen') }}" id="package-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="deck_id" value="{{ deck.id }}">
+            <select name="package" aria-label="{{ _('Package') }}">
+                {% for p in packages %}<option value="{{ p.id }}">{{ p.name }} ({{ ngettext('%(num)s card', '%(num)s cards', p.cards) }}){% if p.user_id != current_user.id %} &middot; {{ p.owner }}{% endif %}</option>{% endfor %}
+            </select>
+            <select name="board_id" aria-label="{{ _('Board') }}">
+                {% for board in boards if board.kind != 'commander' %}<option value="{{ board.id }}"{% if board.kind == 'main' %} selected{% endif %}>{{ board_label(board) }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn">{{ _('Add the package') }}</button>
+            <a href="{{ url_for('packages.index') }}">{{ _('Manage packages') }}</a>
+        </form>
+    </details>
+    {% endif %}
+
+    {% if not linked %}
+    <details class="form-section" id="import-panel" style="margin-top: 20px;">
+        <summary class="section-header">{{ _('Import a list') }}</summary>
+        <form method="post" action="{{ url_for('decks.deck_import_preview', deck_id=deck.id) }}" enctype="multipart/form-data" id="import-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p><small>{{ _('One card per line, for example "4 Lightning Bolt", "1 Sol Ring (C21) 263", Arena, Moxfield or Archidekt text. Section lines like "Sideboard" put the following cards on that board. You see a preview before anything is saved.') }}</small></p>
+            <textarea name="decklist" rows="10" style="width: 100%; max-width: 700px;" maxlength="204800"></textarea>
+            <p><label>{{ _('or a text file') }} <input type="file" name="file" accept=".txt,.dec,.csv,text/plain"></label></p>
+            <p>
+                <label><input type="radio" name="mode" value="add" checked> {{ _('Add to the deck') }}</label>
+                <label><input type="radio" name="mode" value="replace"> {{ _('Replace the whole card list') }}</label>
+                <button type="submit" class="btn">{{ _('Preview') }}</button>
+            </p>
+        </form>
+    </details>
+    {% endif %}
+
+    {% import "cards/_search.html" as cs with context %}
+    <details class="form-section" id="search-panel" style="margin-top: 20px;"{% if search.result %} open{% endif %}>
+        <summary class="section-header">{{ _('Card search') }}</summary>
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/card_search.css') }}">
+        {% if linked %}<p>{{ _('This deck is linked to its source. Detach it to edit its cards.') }}</p>{% endif %}
+        {{ cs.search_form(url_for('decks.deck_cards_edit', deck_id=deck.id), search.filters, search.options, search.has_player, deck=deck) }}
+        {{ cs.presets_box(search.presets, deck, request.full_path) }}
+        {{ cs.results(search, add=None if linked else {'deck': deck, 'boards': boards, 'last_board': last_board, 'back': request.full_path}) }}
+    </details>
+
+    <form method="post" action="{{ url_for('decks.deck_cards_bulk', deck_id=deck.id) }}" id="cards-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rev" value="{{ deck_rev(deck.id) }}">
+        <section class="form-section" style="margin-top: 20px;">
+            <h2 class="section-header">{{ _('Cards') }} ({{ lines|length }})</h2>
+            <table class="deck-games-table" id="cards-table">
+                <thead>
+                    <tr>
+                        <th></th><th>{{ _('Quantity') }}</th><th>{{ _('Card') }}</th><th>{{ _('Board') }}</th>
+                        <th>{{ _('Set') }}</th><th>{{ _('Finish') }}</th><th>{{ _('Language') }}</th>
+                        <th>{{ _('Categories') }}</th><th>{{ _('Tags') }}</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for line in lines %}
+                    <tr data-line-id="{{ line.id }}">
+                        <td><input type="checkbox" name="line_id" value="{{ line.id }}" aria-label="{{ _('Select %(name)s', name=line.name) }}"></td>
+                        <td><input type="number" name="qty_{{ line.id }}" value="{{ line.count }}" min="1" max="999" style="width: 5em;"{% if linked %} disabled{% endif %}></td>
+                        <td>{{ line.name }}{% if line.notes %} <span class="dv-warn" role="img" title="{{ line.notes|join('\n') }}" aria-label="{{ line.notes|join(' ') }}">&#9888;</span>{% endif %}</td>
+                        <td>{{ line.board }}</td>
+                        <td>{{ line.set_code|upper }}</td>
+                        <td>{{ line.finish }}</td>
+                        <td>{{ line.language }}</td>
+                        <td>{{ line.categories }}</td>
+                        <td>{{ line.tags }}</td>
+                        <td>{% if not linked %}<a href="{{ url_for('decks.deck_line_printing', deck_id=deck.id, line_id=line.id) }}">{{ _('Printing') }}</a>{% endif %}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="10">{{ _('This deck has no cards yet.') }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <section class="form-section" style="margin-top: 20px;">
+            <h2 class="section-header">{{ _('Apply to the selected cards') }}</h2>
+            {% if not linked %}
+            <p>
+                <button type="submit" name="action" value="quantity" class="btn">{{ _('Save quantities') }}</button>
+                <button type="submit" name="action" value="remove" class="btn-danger"
+                        style="background-color: #dc3545; color: white; border-radius: 6px;"
+                        onclick="return confirm({{ _('Remove the selected cards?')|tojson }});">{{ _('Remove') }}</button>
+            </p>
+            <p>
+                <select name="target_board_id">
+                    {% for board in boards %}<option value="{{ board.id }}">{{ board_label(board) }}</option>{% endfor %}
+                </select>
+                <button type="submit" name="action" value="move" class="btn">{{ _('Move to this board') }}</button>
+            </p>
+            <p>
+                <input type="text" name="category" maxlength="60" list="category-list" placeholder="{{ _('Category') }}">
+                <button type="submit" name="action" value="category" class="btn">{{ _('Set category') }}</button>
+                <datalist id="category-list">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+            </p>
+            <p>
+                <select name="old_category">
+                    {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                </select>
+                <input type="text" name="new_category" maxlength="60" placeholder="{{ _('New name') }}">
+                <button type="submit" name="action" value="rename_category" class="btn">{{ _('Rename category') }}</button>
+                <button type="submit" name="action" value="remove_category" class="btn">{{ _('Remove category from all cards') }}</button>
+            </p>
+            <p id="tag-add">
+                <input type="text" name="tag" maxlength="40" list="tag-list" placeholder="{{ _('Tag') }}">
+                <datalist id="tag-list">{% for t in card_tags %}<option value="{{ t.name }}">{% endfor %}</datalist>
+                <label><input type="checkbox" name="tag_global"> {{ _('Use in all my decks') }}</label>
+                <button type="submit" name="action" value="tag_add" class="btn">{{ _('Add tag') }}</button>
+            </p>
+            {% if card_tags %}
+            <p id="tag-edit">
+                <select name="tag_id">
+                    {% for t in card_tags %}<option value="{{ t.id }}">{{ t.name }}{% if t.deck_id is none %} ({{ _('all decks') }}){% else %} ({{ _('this deck') }}){% endif %}</option>{% endfor %}
+                </select>
+                <button type="submit" name="action" value="tag_remove" class="btn">{{ _('Remove tag from the selected cards') }}</button>
+                <input type="text" name="new_tag" maxlength="40" placeholder="{{ _('New name') }}">
+                <button type="submit" name="action" value="tag_rename" class="btn">{{ _('Rename tag') }}</button>
+            </p>
+            <p><small>{{ _('Renaming a tag used in all your decks renames it everywhere; a tag of this deck is renamed here only.') }}</small></p>
+            {% endif %}
+            {% endif %}
+            <p>
+                <input type="text" name="finish" maxlength="20" placeholder="{{ _('Finish') }}" style="width: 8em;">
+                <input type="text" name="language" maxlength="10" placeholder="{{ _('Language') }}" style="width: 6em;">
+                <button type="submit" name="action" value="finish_language" class="btn">{{ _('Set finish and language') }}</button>
+            </p>
+        </section>
+    </form>
+</main>
+<script>
+(function () {
+    var input = document.getElementById('add-card-name');
+    var list = document.getElementById('add-card-suggestions');
+    if (!input || !list) { return; }
+    var timer = null;
+    input.addEventListener('input', function () {
+        clearTimeout(timer);
+        var q = input.value.trim();
+        if (q.length < 2) { return; }
+        timer = setTimeout(function () {
+            fetch('/api/cards/autocomplete?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
+                .then(function (r) { return r.ok ? r.json() : []; })
+                .then(function (names) {
+                    list.innerHTML = '';
+                    names.forEach(function (n) { var o = document.createElement('option'); o.value = n; list.appendChild(o); });
+                })
+                .catch(function () { /* suggestions are optional */ });
+        }, 200);
+    });
+})();
+</script>
+{% endblock %}

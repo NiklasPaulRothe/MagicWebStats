@@ -12,39 +12,59 @@
 
 {% block content %}
 {% set initial_view = 'archived' if request.args.get('view') == 'archived' else 'active' %}
+{% set initial_mode = 'cedh' if request.args.get('mode') == 'cedh' else 'casual' %}
 <div id="my-deck-stats"
      data-player-id="{{ spieler.id }}"
      data-player-name="{{ spieler.name }}"
      data-owner="{{ 'true' if owner else 'false' }}"
      data-can-reactivate="{{ 'true' if (owner or is_maintainer) else 'false' }}"
      data-view="{{ initial_view }}"
+     data-mode="{{ initial_mode }}"
      data-dearchive-url="{{ url_for('decks.dearchive', deck_id=0) }}">
 
     <header class="dash-head mds-head">
-        <p class="mds-crumbs">{% if owner %}Yours /{% else %}Players / {{ spieler.name }} /{% endif %}</p>
-        <h1 class="dash-title">{% if owner %}My Deck Stats{% else %}{{ spieler.name }}&#39;s Deck Stats{% endif %}</h1>
-        <p class="dash-sub" id="mds-summary" aria-live="polite">Loading&#8230;</p>
+        <p class="mds-crumbs">{% if owner %}{{ _('Yours') }} /{% else %}{{ _('Players') }} / {{ spieler.name }} /{% endif %}</p>
+        <h1 class="dash-title">{% if owner %}{{ _('My Deck Stats') }}{% else %}{{ _("%(name)s's Deck Stats", name=spieler.name) }}{% endif %}</h1>
+        <p class="dash-sub" id="mds-summary" aria-live="polite">{{ _('Loading&#8230;') }}</p>
+        {% if shared_folders or collection_link or trade_link %}
+        <p class="dash-sub" id="mds-shared">
+            {% if shared_folders %}{{ _('Shared folders:') }}
+                {% for f in shared_folders %}<a href="{{ url_for('decks.shared_folder', folder_id=f.id) }}">{{ f.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+            {% endif %}
+            {% if shared_folders and collection_link %}&middot;{% endif %}
+            {% if collection_link %}<a href="{{ url_for('collection.collection_of', player_id=spieler.id) }}" id="mds-collection-link">{{ _('Collection') }}</a>{% endif %}
+            {% if (shared_folders or collection_link) and trade_link %}&middot;{% endif %}
+            {% if trade_link %}<a href="{{ url_for('trade.of', player_id=spieler.id) }}" id="mds-trade-link">{{ _('Trade lists') }}</a>{% endif %}
+        </p>
+        {% endif %}
     </header>
 
     <div class="mds-controls">
-        <label class="mds-controls__label" for="mds-sort">Sort by</label>
+        <label class="mds-controls__label" for="mds-sort">{{ _('Sort by') }}</label>
         <select id="mds-sort" class="mds-input">
-            <option value="games" selected>Most games</option>
-            <option value="last_played">Last played</option>
-            <option value="name">Name</option>
-            <option value="winrate">Winrate</option>
-            <option value="avg_win_turns">Avg win turn</option>
-            <option value="elo">Elo</option>
+            <option value="games" selected>{{ _('Most games') }}</option>
+            <option value="last_played">{{ _('Last played') }}</option>
+            <option value="name">{{ _('Name') }}</option>
+            <option value="winrate">{{ _('Winrate') }}</option>
+            <option value="avg_win_turns">{{ _('Avg win turn') }}</option>
+            <option value="elo">{{ _('Elo') }}</option>
         </select>
-        <label class="sr-only" for="mds-search">Search decks</label>
+        <label class="sr-only" for="mds-search">{{ _('Search decks') }}</label>
         <input type="search" id="mds-search" class="mds-input mds-input--search"
-               placeholder="Search deck, commander or tag&#8230;" autocomplete="off">
+               placeholder="{{ _('Search deck, commander or tag&#8230;') }}" autocomplete="off">
         <div class="mds-controls__spacer"></div>
-        <div class="seg" role="group" aria-label="Deck status">
+        {# Deck modes: a deck is in casual mode with no games or one casual game, in cEDH mode with one cEDH game. #}
+        <div class="seg" role="group" aria-label="{{ _('Game mode') }}">
+            <button type="button" class="seg__btn{% if initial_mode == 'casual' %} active{% endif %}"
+                    data-mode="casual" aria-pressed="{{ 'true' if initial_mode == 'casual' else 'false' }}">{{ _('Casual') }}</button>
+            <button type="button" class="seg__btn{% if initial_mode == 'cedh' %} active{% endif %}"
+                    data-mode="cedh" aria-pressed="{{ 'true' if initial_mode == 'cedh' else 'false' }}">{{ _('cEDH') }}</button>
+        </div>
+        <div class="seg" role="group" aria-label="{{ _('Deck status') }}">
             <button type="button" class="seg__btn{% if initial_view == 'active' %} active{% endif %}"
-                    data-view="active" aria-pressed="{{ 'true' if initial_view == 'active' else 'false' }}">Active</button>
+                    data-view="active" aria-pressed="{{ 'true' if initial_view == 'active' else 'false' }}">{{ _('Active') }}</button>
             <button type="button" class="seg__btn{% if initial_view == 'archived' %} active{% endif %}"
-                    data-view="archived" aria-pressed="{{ 'true' if initial_view == 'archived' else 'false' }}">Archived</button>
+                    data-view="archived" aria-pressed="{{ 'true' if initial_view == 'archived' else 'false' }}">{{ _('Archived') }}</button>
         </div>
     </div>
 

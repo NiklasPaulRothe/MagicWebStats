@@ -12,14 +12,14 @@ import pytest
 from flask_login import FlaskLoginClient
 
 from app import db as _db
-from app.models import Player, Deck, Game, Participant, User, ColorIdentity
+from app.models import Player, StatsDeck, Game, Participant, User, ColorIdentity
 from app.services.game_service import resolve_deck_id
 
 
 @pytest.fixture()
 def game_setup(app):
     with app.app_context():
-        for model in (Participant, Game, Deck, User, Player, ColorIdentity):
+        for model in (Participant, Game, StatsDeck, User, Player, ColorIdentity):
             _db.session.query(model).delete()
         _db.session.commit()
 
@@ -31,14 +31,14 @@ def game_setup(app):
         u.set_password("pw")
         _db.session.add(u)
         _db.session.add_all([
-            Deck(id=10, name="Old Marx", commander="Someone", player_id=1, color_identity="C", active=True),
-            Deck(id=11, name="Odric", commander="Odric, Lunarch Marshal", player_id=1, color_identity="C", active=True),
+            StatsDeck(id=10, name="Old Marx", commander="Someone", player_id=1, color_identity="C", active=True),
+            StatsDeck(id=11, name="Odric", commander="Odric, Lunarch Marshal", player_id=1, color_identity="C", active=True),
             # Name containing another deck's name: must not be picked by accident.
-            Deck(id=12, name="Odric Voltron", commander="Odric, Master Tactician", player_id=1,
+            StatsDeck(id=12, name="Odric Voltron", commander="Odric, Master Tactician", player_id=1,
                  color_identity="C", active=True),
-            Deck(id=20, name="Old Chakka", commander="Someone Else", player_id=2, color_identity="C", active=True),
-            Deck(id=21, name="Scriv", commander="Scriv, the Obligator", player_id=2, color_identity="C", active=True),
-            Deck(id=30, name="Host Deck", commander="Host Cmdr", player_id=3, color_identity="C", active=True),
+            StatsDeck(id=20, name="Old Chakka", commander="Someone Else", player_id=2, color_identity="C", active=True),
+            StatsDeck(id=21, name="Scriv", commander="Scriv, the Obligator", player_id=2, color_identity="C", active=True),
+            StatsDeck(id=30, name="Host Deck", commander="Host Cmdr", player_id=3, color_identity="C", active=True),
         ])
         _db.session.flush()
         _db.session.add(Game(id=1885, date=dt.date(2026, 10, 1), winner_id=1, turns=9,
@@ -52,7 +52,7 @@ def game_setup(app):
         _db.session.commit()
         yield
 
-        for model in (Participant, Game, Deck, User, Player, ColorIdentity):
+        for model in (Participant, Game, StatsDeck, User, Player, ColorIdentity):
             _db.session.query(model).delete()
         _db.session.commit()
 
@@ -101,7 +101,7 @@ def test_edit_game_unknown_deck_saves_nothing(app, game_setup):
         (3, "Host Deck (Host Cmdr)"),
     ]), follow_redirects=True)
     body = resp.data.decode("utf-8")
-    assert "Nichts wurde gespeichert" in body
+    assert "Nothing was saved" in body
     assert "Game updated successfully" not in body
     assert _deck_of(app, 1) == 10      # rolled back, nothing half-saved
     assert _deck_of(app, 2) == 20
@@ -113,3 +113,62 @@ def test_resolve_deck_id_prefers_exact_display_match(app, game_setup):
         assert resolve_deck_id("Odric Voltron (Odric, Master Tactician)", "Marx") == 12
         with pytest.raises(ValueError):
             resolve_deck_id("Odric (Odric, Lunarch Marshal)", "Chakka")
+
+
+# --- S11b: the version of the deck that was played ------------------------------------------------------
+
+def _version_of(app, player_id):
+    with app.app_context():
+        _db.session.expire_all()
+        return _db.session.scalar(
+            _db.select(Participant.deck_version).where(
+                Participant.game_id == 1885, Participant.player_id == player_id))
+
+
+def _form_with_versions(decks, versions):
+    data = _form(decks)
+    for i, version in enumerate(versions):
+        if version is not None:
+            data[f"participants-{i}-deck_version"] = version
+    return data
+
+
+UNCHANGED = [(1, "Old Marx (Someone)"), (2, "Old Chakka (Someone Else)"), (3, "Host Deck (Host Cmdr)")]
+
+
+def test_edit_form_offers_the_deck_version(app, game_setup):
+    html = _client(app).get("/manage/games/1885/edit").get_data(as_text=True)
+    assert "participants-0-deck_version" in html and "not recorded" in html
+
+
+def test_edit_game_without_a_version_field_keeps_the_stored_version(app, game_setup):
+    with app.app_context():
+        _db.session.execute(_db.update(Participant).where(Participant.player_id == 1).values(deck_version="0.0.0"))
+        _db.session.commit()
+    resp = _client(app).post("/manage/games/1885/edit", data=_form(UNCHANGED))
+    assert resp.status_code == 302 and _version_of(app, 1) == "0.0.0"
+
+
+def test_a_maintainer_can_change_the_version_of_a_game_row(app, game_setup):
+    resp = _client(app).post("/manage/games/1885/edit", data=_form_with_versions(UNCHANGED, ["0.0.0", None, None]))
+    assert resp.status_code == 302 and _version_of(app, 1) == "0.0.0"
+    resp = _client(app).post("/manage/games/1885/edit", data=_form_with_versions(UNCHANGED, ["", None, None]))
+    assert resp.status_code == 302 and _version_of(app, 1) is None
+
+
+def test_a_version_that_does_not_exist_saves_nothing(app, game_setup):
+    resp = _client(app).post("/manage/games/1885/edit", data=_form_with_versions(UNCHANGED, ["5.5.5", None, None]),
+                             follow_redirects=True)
+    body = resp.data.decode("utf-8")
+    assert "Nothing was saved" in body and "Game updated successfully" not in body
+    assert _version_of(app, 1) is None
+
+
+def test_changing_the_deck_takes_the_version_of_the_new_deck(app, game_setup):
+    with app.app_context():
+        deck = _db.session.get(StatsDeck, 11)
+        deck.version, deck.patch, deck.change = 2, 1, 0
+        _db.session.commit()
+    decks = [(1, "Odric (Odric, Lunarch Marshal)"), (2, "Old Chakka (Someone Else)"), (3, "Host Deck (Host Cmdr)")]
+    resp = _client(app).post("/manage/games/1885/edit", data=_form_with_versions(decks, ["0.0.0", None, None]))
+    assert resp.status_code == 302 and _version_of(app, 1) == "2.1.0"

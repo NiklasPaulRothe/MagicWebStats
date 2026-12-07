@@ -69,7 +69,7 @@ function buildDeckWidget(player_id, filteredDecks) {
     widget.appendChild(list);
 
     function setSelected(deck) {
-        triggerName.textContent = deck ? deck[0] : '— no decks —';
+        triggerName.textContent = deck ? deck[0] : t('— no decks —');
         triggerCmd.textContent = deck ? deck[1] : '';
         if (deck) {
             hiddenSelect.value = `${deck[0]} (${deck[1]})`;
@@ -106,7 +106,7 @@ function buildDeckWidget(player_id, filteredDecks) {
     });
 
     if (filteredDecks.length === 0) {
-        triggerName.textContent = '— no decks —';
+        triggerName.textContent = t('— no decks —');
         triggerCmd.textContent = '';
         trigger.style.cursor = 'default';
         return;

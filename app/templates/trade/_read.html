@@ -1,0 +1,31 @@
+{% macro trade_table(rows, table_id) %}
+<table class="collection-table" id="{{ table_id }}">
+    <thead><tr><th>{{ _('Card') }}</th><th>{{ _('Set') }}</th><th>#</th><th>{{ _('Finish') }}</th><th>{{ _('Condition') }}</th><th>{{ _('Language') }}</th><th>{{ _('Copies') }}</th><th>{{ _('Price') }}</th><th>{{ _('Total') }}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+        <td>{{ r.name }}</td><td>{{ r.set_name or r.set_code or '' }}</td><td>{{ r.collector_number or '' }}</td>
+        <td>{{ r.finish }}</td><td>{{ r.condition }}</td><td>{{ r.language }}</td><td>{{ r.count }}</td>
+        <td>{% if r.unit_price is not none %}{{ r.unit_price|eur }}{% else %}&mdash;{% endif %}</td>
+        <td>{% if r.line_price is not none %}{{ r.line_price|eur }}{% else %}&mdash;{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}
+
+{% macro want_table(rows, table_id) %}
+<table class="collection-table" id="{{ table_id }}">
+    <thead><tr><th>{{ _('Card') }}</th><th>{{ _('Finish') }}</th><th>{{ _('Language') }}</th><th>{{ _('Copies') }}</th><th>{{ _('Price') }}</th><th>{{ _('Total') }}</th><th>{{ _('Note') }}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+        <td>{{ r.name }}</td><td>{{ r.finish }}</td><td>{{ r.language }}</td><td>{{ r.count }}</td>
+        <td>{% if r.unit_price is not none %}{{ r.unit_price|eur }}{% else %}&mdash;{% endif %}</td>
+        <td>{% if r.line_price is not none %}{{ r.line_price|eur }}{% else %}&mdash;{% endif %}</td>
+        <td>{{ r.note or '' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}

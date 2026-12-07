@@ -1,0 +1,45 @@
+{# All results of the panel's search as large tiles (fragment for the "View all" popup). Expects `search`,
+   `boards`, `target_board`, `deck_id`. Each tile adds the card with a count to a board (deck_search_panel.js). #}
+{% set r = search.result %}
+<div class="sa-head">
+    <strong>{{ ngettext('%(num)s card', '%(num)s cards', r.total) if r.view == 'cards' else ngettext('%(num)s printing', '%(num)s printings', r.total) }}</strong>
+    {% if r.pages > 1 %}<span class="sp-muted">{{ _('page %(page)s of %(pages)s', page=r.page, pages=r.pages) }}</span>{% endif %}
+    <span class="sa-paging">
+        <button type="button" class="sp-btn" data-sa-page="{{ r.page - 1 }}"{% if r.page <= 1 %} disabled{% endif %}>{{ _('← Previous') }}</button>
+        <button type="button" class="sp-btn" data-sa-page="{{ r.page + 1 }}"{% if r.page >= r.pages %} disabled{% endif %}>{{ _('Next →') }}</button>
+    </span>
+</div>
+<ul class="sa-grid" role="list">
+    {% for c in r.results %}
+    <li class="sa-tile" data-card-id="{{ c.card_id }}" data-card-name="{{ c.name }}" data-exact="{{ 1 if r.view == 'prints' else 0 }}">
+        <div class="sa-art"{% if c.image %} data-preview="{{ c.image }}"{% endif %}>
+            {% if c.image %}<img src="{{ c.image }}" alt="{{ c.name }}" loading="lazy" draggable="false">{% else %}<span class="sa-noimg">{{ c.name }}</span>{% endif %}
+            {% if c.outside_identity or c.not_legal %}<span class="sa-flag dv-warn" title="{{ _("Outside the commander's colors") if c.outside_identity else _("Not legal in this deck's format") }}">&#9888;</span>{% endif %}
+            <form method="post" action="{{ url_for('decks.deck_card_add', deck_id=deck_id) }}" class="sa-add cs-quick-add">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="overview">
+                {% if r.view == 'prints' %}<input type="hidden" name="card_id" value="{{ c.card_id }}">{% endif %}
+                <input type="hidden" name="name" value="{{ c.name }}">
+                <div class="sa-qty">
+                    <button type="button" class="sa-step" data-step="-1" aria-label="{{ _('One less') }}">&minus;</button>
+                    <input type="number" name="quantity" value="1" min="1" max="999" aria-label="{{ _('Quantity') }}">
+                    <button type="button" class="sa-step" data-step="1" aria-label="{{ _('One more') }}">+</button>
+                </div>
+                <select name="board_id" aria-label="{{ _('Board') }}">
+                    {% for b in boards %}<option value="{{ b.id }}"{% if b.id == target_board %} selected{% endif %}>{{ board_label(b) }}</option>{% endfor %}
+                </select>
+                <button type="submit" class="sp-btn sp-primary sa-go">{{ _('Add') }}</button>
+            </form>
+        </div>
+        <div class="sa-name" title="{{ c.name }}">{{ c.name }}</div>
+        <div class="sa-sub">
+            {{ c.price_eur|eur if c.price_eur is not none else _('no price') }}{% if r.view == 'prints' %} &middot; {{ c.set_code }}{% endif %}
+            {% if search.has_player and c.free %} &middot; <span class="sp-ok">{{ _('%(num)s free', num=c.free) }}</span>
+            {% elif search.has_player and c.owned %} &middot; <span class="sp-warn">{{ _('owned') }}</span>{% endif %}
+            {% if c.decks %} &middot; <span class="sp-warn" title="{{ c.decks|map(attribute='name')|join(', ') }}">{{ ngettext('in %(num)s deck', 'in %(num)s decks', c.decks|length) }}</span>{% endif %}
+        </div>
+    </li>
+    {% else %}
+    <li class="sp-empty">{{ _('No cards match these filters.') }}</li>
+    {% endfor %}
+</ul>

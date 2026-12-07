@@ -17,7 +17,7 @@ from hypothesis import given, settings, HealthCheck
 from hypothesis import strategies as st
 
 from app import db
-from app.models import Game, Participant, Player, Deck, ColorIdentity, User
+from app.models import Game, Participant, Player, StatsDeck, ColorIdentity, User
 from app.services.game_service import create_game, ParticipantInput
 
 
@@ -117,7 +117,7 @@ def test_atomic_game_creation_success(app, data):
 
         db.session.query(Participant).delete()
         db.session.query(Game).delete()
-        db.session.query(Deck).delete()
+        db.session.query(StatsDeck).delete()
         db.session.query(Player).delete()
         db.session.query(ColorIdentity).delete()
         db.session.commit()
@@ -129,7 +129,7 @@ def test_atomic_game_creation_success(app, data):
             db.session.add(Player(id=player_data['id'], name=player_data['name']))
         db.session.flush()
         for deck_data in data['decks']:
-            db.session.add(Deck(
+            db.session.add(StatsDeck(
                 id=deck_data['id'],
                 name=deck_data['name'],
                 commander=deck_data['commander'],
@@ -206,7 +206,7 @@ def test_atomic_game_creation_success(app, data):
         # Cleanup for next hypothesis example
         db.session.query(Participant).delete()
         db.session.query(Game).delete()
-        db.session.query(Deck).delete()
+        db.session.query(StatsDeck).delete()
         db.session.query(Player).delete()
         db.session.query(ColorIdentity).delete()
         db.session.commit()
@@ -233,7 +233,7 @@ def test_atomic_game_creation_rollback_on_failure(app, data, fail_at_index):
         # Set up FK prerequisites
         db.session.query(Participant).delete()
         db.session.query(Game).delete()
-        db.session.query(Deck).delete()
+        db.session.query(StatsDeck).delete()
         db.session.query(Player).delete()
         db.session.query(ColorIdentity).delete()
         db.session.commit()
@@ -244,7 +244,7 @@ def test_atomic_game_creation_rollback_on_failure(app, data, fail_at_index):
             db.session.add(Player(id=player_data['id'], name=player_data['name']))
         db.session.flush()
         for deck_data in data['decks']:
-            db.session.add(Deck(
+            db.session.add(StatsDeck(
                 id=deck_data['id'],
                 name=deck_data['name'],
                 commander=deck_data['commander'],
@@ -316,7 +316,7 @@ def test_atomic_game_creation_rollback_on_failure(app, data, fail_at_index):
         # Cleanup
         db.session.query(Participant).delete()
         db.session.query(Game).delete()
-        db.session.query(Deck).delete()
+        db.session.query(StatsDeck).delete()
         db.session.query(Player).delete()
         db.session.query(ColorIdentity).delete()
         db.session.commit()

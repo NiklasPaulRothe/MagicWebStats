@@ -1,6 +1,6 @@
 /* deckdetail.js — Deck detail page behaviour.
  * Reads its configuration from data-* attributes on #deck-detail:
- *   data-deckname, data-rework, data-patch (ISO dates or ''),
+ *   data-deck-id, data-rework, data-patch (ISO dates or ''),
  *   data-url-add, data-url-progress, data-url-delete (the latter two end in /0).
  * Handles: Stats/Achievements view toggle, range filters (performance + private
  * averages, kept in sync), and achievement add/progress/delete.
@@ -11,7 +11,7 @@
     const root = document.getElementById('deck-detail');
     if (!root) return;
 
-    const deckname = root.dataset.deckname;
+    const deckId = root.dataset.deckId;
     const lastRework = root.dataset.rework || null;
     const lastPatch = root.dataset.patch || null;
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
@@ -41,9 +41,10 @@
             const open = btn.getAttribute('aria-expanded') !== 'true';
             row.hidden = !open;
             btn.setAttribute('aria-expanded', String(open));
-            btn.title = open ? 'Hide personal details' : 'Show personal details';
+            btn.title = open ? t('Hide personal details') : t('Show personal details');
             const label = btn.querySelector('.sr-only');
-            if (label) label.textContent = label.textContent.replace(open ? /^Show/ : /^Hide/, open ? 'Hide' : 'Show');
+            if (label) label.textContent = t(open ? 'Hide personal details for %(date)s' : 'Show personal details for %(date)s',
+                {date: btn.getAttribute('data-date') || ''});
         });
     });
 
@@ -98,7 +99,7 @@
 
     function updatePerf(data) {
         if (data.empty) {
-            if (perfInfo) perfInfo.textContent = data.message || 'No data';
+            if (perfInfo) perfInfo.textContent = data.message || t('No data');
             return;
         }
         if (perfInfo) perfInfo.textContent = '';
@@ -122,7 +123,7 @@
 
     function updateAvg(data) {
         if (data.empty) {
-            if (avgInfo) avgInfo.textContent = data.message || 'No data';
+            if (avgInfo) avgInfo.textContent = data.message || t('No data');
             return;
         }
         if (avgInfo) avgInfo.textContent = `(${data.games_count} games)`;
@@ -133,7 +134,7 @@
     }
 
     async function load(kind, since, infoEl, apply) {
-        let url = `/api/${kind}/${encodeURIComponent(deckname)}`;
+        let url = `/api/decks/${encodeURIComponent(deckId)}/${kind}`;
         if (since) url += `?since=${since}`;
         if (infoEl) infoEl.textContent = 'Loading...';
         try {
@@ -141,14 +142,14 @@
             apply(await resp.json());
         } catch (e) {
             console.error(`Failed to load ${kind}:`, e);
-            if (infoEl) infoEl.textContent = 'Error';
+            if (infoEl) infoEl.textContent = t('Error');
         }
     }
 
     function applyFilter(key, since) {
         setActive(key);
-        load('deck-performance', since, perfInfo, updatePerf);
-        if (hasAvgs) load('deck-participant-averages', since, avgInfo, updateAvg);
+        load('performance', since, perfInfo, updatePerf);
+        if (hasAvgs) load('participant-averages', since, avgInfo, updateAvg);
     }
 
     [perfBtns, avgBtns].forEach((group) => {
@@ -181,14 +182,14 @@
         card.className = 'achievement-card';
         card.setAttribute('data-achievement-id', a.id);
         const checks = Array.from({ length: a.amount || 0 }, (_, i) => `
-            <label class="check" title="${i < (a.achieved || 0) ? 'erreicht' : 'offen'}">
+            <label class="check" title="${i < (a.achieved || 0) ? t('achieved') : t('open')}">
                 <input type="checkbox" class="achievement-check" ${i < (a.achieved || 0) ? 'checked' : ''}>
                 <span></span>
             </label>`).join('');
         card.innerHTML = `
             <div class="achievement-header">
                 <h4 class="achievement-title"></h4>
-                <button type="button" class="dd-btn btn-ach-delete" title="Achievement löschen" aria-label="Achievement löschen">\u2715</button>
+                <button type="button" class="dd-btn btn-ach-delete" title="${t('Delete achievement')}" aria-label="${t('Delete achievement')}">\u2715</button>
             </div>
             <p class="achievement-desc"></p>
             <div class="achievement-checks">${checks}</div>`;
@@ -215,7 +216,7 @@
         fetch(root.dataset.urlAdd, { method: 'POST', body, credentials: 'same-origin' })
             .then(async (r) => {
                 const data = await r.json().catch(() => null);
-                if (!r.ok || !data || !data.ok) throw new Error((data && data.message) || 'Speichern fehlgeschlagen');
+                if (!r.ok || !data || !data.ok) throw new Error((data && data.message) || t('Saving failed.'));
                 let grid = $('achievements-grid');
                 if (!grid) {
                     grid = document.createElement('div');
@@ -233,7 +234,7 @@
             })
             .catch((err) => {
                 console.error('Failed to add achievement:', err);
-                alert(err.message || 'Fehler beim Speichern.');
+                alert(err.message || t('Error while saving.'));
             });
     });
 
@@ -249,7 +250,7 @@
         })
             .then(async (r) => {
                 const data = await r.json().catch(() => ({}));
-                if (!r.ok || !data.ok) throw new Error(data.message || 'Update failed');
+                if (!r.ok || !data.ok) throw new Error(data.message || t('Update failed'));
                 const accepted = data.achieved ?? desired;
                 checks.forEach((c, idx) => { c.checked = idx < accepted; });
             })
@@ -266,7 +267,7 @@
 
     function onDeleteAchievement(card) {
         const id = card.getAttribute('data-achievement-id');
-        if (!id || !confirm('Achievement wirklich löschen?')) return;
+        if (!id || !confirm(t('Delete this achievement?'))) return;
         fetch(withId(root.dataset.urlDelete, id), {
             method: 'POST',
             headers: csrfHeaders,
@@ -274,19 +275,19 @@
         })
             .then(async (r) => {
                 const data = await r.json().catch(() => null);
-                if (!r.ok || !data || !data.ok) throw new Error((data && data.message) || 'Löschen fehlgeschlagen');
+                if (!r.ok || !data || !data.ok) throw new Error((data && data.message) || t('Deleting failed.'));
                 card.remove();
                 const grid = $('achievements-grid');
                 if (grid && grid.children.length === 0) {
                     const p = document.createElement('p');
                     p.className = 'achievements-empty dd-muted';
-                    p.textContent = 'Keine Achievements vorhanden.';
+                    p.textContent = t('No achievements yet.');
                     grid.parentNode.insertBefore(p, grid.nextSibling);
                 }
             })
             .catch((err) => {
                 console.error('Failed to delete achievement:', err);
-                alert(err.message || 'Fehler beim Löschen.');
+                alert(err.message || t('Error while deleting.'));
             });
     }
 

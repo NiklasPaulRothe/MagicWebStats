@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{# Settings of a statistics deck (decoupling plan 12.9), in the look of the list's Settings tab.
+   Variables: deck (StatsDeck), decklist (its linked Deck or None), current_version, played_version, games. #}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_settings.css') }}">{% endblock %}
+
+{% macro action_form(action, label, extra_class='') %}
+<form action="" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="{{ action }}">
+    <button type="submit" class="ds-btn {{ extra_class }}">{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% block content %}
+{% set hub_tab = 'stats_settings' %}
+{% include 'decks/_hub.html' %}
+<div class="ds-page" id="sds-page">
+    <header class="ds-head">
+        <h1 class="ds-h1">{{ _('Settings of %(name)s', name=deck.name) }}</h1>
+        <p class="ds-sub">
+            <span class="ds-pill is-gold">{{ _('Version %(version)s', version=current_version) }}</span>
+            {% if played_version and played_version != current_version %}<span class="ds-pill">{{ _('played %(version)s', version=played_version) }}</span>{% endif %}
+            <span class="ds-pill">{{ ngettext('%(num)s game', '%(num)s games', games) }}</span>
+            {% if not deck.active %}<span class="ds-pill">{{ _('Archived') }}</span>{% endif %}
+        </p>
+    </header>
+
+    <div class="ds-grid">
+        <div class="ds-main">
+            <section class="ds-card" id="sds-details">
+                <h2 class="ds-h2">{{ _('Details') }}</h2>
+                {% if decklist %}
+                <p class="ds-text">{{ _('The name and the picture follow the linked decklist "%(name)s". Change them there.', name=decklist.name) }}</p>
+                <div class="ds-buttons">
+                    <a class="ds-btn" href="{{ url_for('decks.deck_edit', deck_id=decklist.id) }}">{{ _('Settings of the decklist') }}</a>
+                </div>
+                {% else %}
+                <form action="" method="post" class="ds-stack">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="rename">
+                    <label class="ds-field">
+                        <span class="ds-label">{{ _('Name') }}</span>
+                        <input type="text" name="name" class="ds-input" value="{{ deck.name }}" maxlength="255" required autocomplete="off">
+                    </label>
+                    <div class="ds-buttons"><button type="submit" class="ds-btn ds-primary">{{ _('Save') }}</button></div>
+                </form>
+                <div class="ds-buttons">
+                    <a class="ds-btn" href="{{ url_for('decks.choose_commander_image', deck_id=deck.id) }}">{{ _('Change image') }}</a>
+                </div>
+                {% endif %}
+            </section>
+
+            <section class="ds-card" id="sds-decklist">
+                <h2 class="ds-h2">{{ _('Decklist') }}</h2>
+                {% if decklist %}
+                <p class="ds-text">{{ _('Linked to the decklist "%(name)s".', name=decklist.name) }}</p>
+                <div class="ds-buttons">
+                    <a class="ds-btn" href="{{ url_for('decks.deck_overview', deck_id=decklist.id) }}">{{ _('Open the decklist') }}</a>
+                    {{ action_form('unlink', _('Unlink')) }}
+                </div>
+                {% else %}
+                <p class="ds-text">{{ _('This statistics deck has no decklist on this site. A new decklist gets its name, commander and tags and is linked to it.') }}</p>
+                <div class="ds-buttons">{{ action_form('decklist', _('Create a decklist for this deck'), 'ds-primary') }}</div>
+                {% if candidates %}
+                <form action="" method="post" class="ds-stack" id="sds-link">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="link">
+                    <label class="ds-field">
+                        <span class="ds-label">{{ _('Or link one of your decklists with the same commander') }}</span>
+                        <select name="decklist_id" class="ds-input">
+                            {% for d in candidates %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    <div><button type="submit" class="ds-btn">{{ _('Link') }}</button></div>
+                </form>
+                {% endif %}
+                {% endif %}
+            </section>
+        </div>
+
+        <aside class="ds-side">
+            <section class="ds-card" id="sds-version">
+                <h2 class="ds-h2">{{ _('Create version') }}</h2>
+                {% if decklist %}
+                <p class="ds-text">{{ _('A new version of the decklist also raises this statistics deck. Use this for a change that is not in the decklist.') }}</p>
+                {% endif %}
+                <form action="" method="post" class="ds-stack">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="ds-field">
+                        <span class="ds-label">{{ _('Version Change Comment (optional)') }}</span>
+                        <textarea name="comment" class="ds-input" rows="3" placeholder="{{ _('Describe what changed in this version...') }}"></textarea>
+                    </label>
+                    <label class="ds-check"><input type="checkbox" name="keep_played_version" value="y"> <span>{{ _("Don't play the new version yet (keep the version I play now)") }}</span></label>
+                    <div class="ds-buttons">
+                        <button type="submit" name="action" value="rework" class="ds-btn">{{ _('Deck Reworked') }}</button>
+                        <button type="submit" name="action" value="patch" class="ds-btn">{{ _('Deck Patched') }}</button>
+                        <button type="submit" name="action" value="change" class="ds-btn">{{ _('Deck Changed') }}</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="ds-card is-danger" id="sds-archive">
+                <h2 class="ds-h2">{{ _('Danger zone') }}</h2>
+                {% if deck.active %}
+                <p class="ds-text">{{ _('Archiving removes the deck from the active lists. Its games stay.') }}</p>
+                <div>{{ action_form('archive', _('Archive'), 'ds-danger') }}</div>
+                {% else %}
+                <p class="ds-text">{{ _('This statistics deck is archived.') }}</p>
+                <div>{{ action_form('reactivate', _('Reactivate')) }}</div>
+                {% endif %}
+            </section>
+        </aside>
+    </div>
+</div>
+{% endblock %}

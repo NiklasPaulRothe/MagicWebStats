@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{# Compare two card lists (design pass, Archidekt style): two versions of a deck, a version or a snapshot against the
+   deck now, or two decks. Variables: decks, deck_ids, labels, version_options, snapshot_options, sides, result,
+   columns (deck_version_service.compare_view), error, show_all, back_deck.
+   The ids dc-form, dc-a-version, dc-result, dc-price, dc-error and dc-identical are kept for the tests. #}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_compare.css') }}">
+{% endblock %}
+
+{% macro mana(cost) %}{% for sym in (cost or '').replace('{', '').split('}') if sym %}<span class="dc-sym dc-sym-{{ sym|replace('/', '') }}">{{ sym }}</span>{% endfor %}{% endmacro %}
+
+{% macro chooser(key, letter) %}
+<div class="dc-side dc-side-{{ key }}">
+    <span class="dc-letter">{{ letter }}</span>
+    <label class="dc-field">{{ _('Deck') }}
+        <select name="{{ key }}_deck" id="dc-{{ key }}-deck" class="dc-input">
+            <option value="">{{ _('Choose a deck') }}</option>
+            {% for d in decks %}
+            <option value="{{ d.id }}"{% if deck_ids[key] == d.id %} selected{% endif %}>{{ d.name }} ({{ d.commander }}) &middot; {{ d.owner }}{% if not d.active %} [{{ _('archived') }}]{% endif %}</option>
+            {% endfor %}
+        </select>
+    </label>
+    {% if version_options.get(key) is not none %}
+    <label class="dc-field">{{ _('Version') }}
+        <select name="{{ key }}_version" id="dc-{{ key }}-version" class="dc-input">
+            <option value=""{% if not labels[key] %} selected{% endif %}>{{ _('The deck now') }}</option>
+            {% if version_options[key] %}
+            <optgroup label="{{ _('Versions') }}">
+                {% for v in version_options[key] %}<option value="{{ v.label }}"{% if labels[key] == v.label %} selected{% endif %}>{{ _('Version %(version)s', version=v.label) }}</option>{% endfor %}
+            </optgroup>
+            {% endif %}
+            {% if snapshot_options.get(key) %}
+            <optgroup label="{{ _('Snapshots') }}">
+                {% for s in snapshot_options[key] %}<option value="{{ s.value }}"{% if labels[key] == s.value %} selected{% endif %}>{{ _('Snapshot') }} &middot; {{ s.name }}</option>{% endfor %}
+            </optgroup>
+            {% endif %}
+        </select>
+    </label>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% macro card(item, kind) %}
+<li class="dc-card"{% if item.image %} data-preview="{{ item.image }}"{% endif %}>
+    {% if item.image %}<img class="dc-thumb" src="{{ item.image|replace('/large/', '/small/') }}" alt="" loading="lazy">{% else %}<span class="dc-thumb dc-thumb-none"></span>{% endif %}
+    <span class="dc-card-main">
+        <span class="dc-card-name">{% if kind != 'changed' %}{{ item.count }} {% endif %}{{ item.name }}</span>
+        <span class="dc-card-meta">
+            {% if kind == 'changed' %}<strong class="dc-change">{{ item.a }} &rarr; {{ item.b }}</strong>{% endif %}
+            {% if item.mana_cost %}<span class="dc-cost">{{ mana(item.mana_cost) }}</span>{% endif %}
+            {% if item.price is not none %}<span>{{ item.price|eur }}</span>{% endif %}
+        </span>
+    </span>
+</li>
+{% endmacro %}
+
+{% macro column_groups(groups, kind) %}
+{% for g in groups %}
+<h4 class="dc-group">{{ g.label }} ({{ g.cards|length if kind == 'changed' else g.count }})</h4>
+<ul class="dc-cards">{% for item in g.cards %}{{ card(item, kind) }}{% endfor %}</ul>
+{% endfor %}
+{% endmacro %}
+
+{% block content %}
+<div class="dc-page">
+    <header class="dc-head">
+        {% if back_deck %}<p class="dc-crumbs"><a href="{{ url_for('decks.version_history', deck_id=back_deck) }}">{{ _('← Back to the history') }}</a></p>{% endif %}
+        <h1 class="dc-h1">{{ _('Compare') }}</h1>
+        <p class="dc-sub">{{ _('Two versions, a version or a snapshot against the deck now, or two decks.') }}</p>
+    </header>
+
+    <form method="get" action="{{ url_for('decks.deck_compare') }}" class="dc-form" id="dc-form">
+        {{ chooser('a', _('A')) }}
+        {% if deck_ids.a and deck_ids.b %}
+        <a class="dc-swap" href="{{ url_for('decks.deck_compare', a_deck=deck_ids.b, a_version=labels.b or None, b_deck=deck_ids.a, b_version=labels.a or None) }}" title="{{ _('Swap the sides') }}" aria-label="{{ _('Swap the sides') }}">&#8644;</a>
+        {% else %}<span class="dc-swap is-off" aria-hidden="true">&#8644;</span>{% endif %}
+        {{ chooser('b', _('B')) }}
+        <div class="dc-go"><button type="submit" class="dc-btn dc-primary">{{ _('Compare') }}</button></div>
+    </form>
+
+    {% if error %}
+    <p class="dc-error" id="dc-error">{{ error }}</p>
+    {% endif %}
+
+    {% if result %}
+    {% set same = result.both|length %}
+    <section class="dc-result" id="dc-result">
+        <div class="dc-summary">
+            <div class="dc-stat"><span class="dc-stat-label">{{ _('Cards') }}</span><strong>{{ result.cards_a }} &rarr; {{ result.cards_b }}</strong></div>
+            <div class="dc-stat" id="dc-price"><span class="dc-stat-label">{{ _('Price today') }}</span>
+                <strong>{{ result.price_a|eur }} &rarr; {{ result.price_b|eur }}
+                {% set price_up = result.price_diff and result.price_diff|abs == result.price_diff %}
+                {% if result.price_diff %}<span class="{{ 'dc-up' if price_up else 'dc-down' }}">{{ '+' if price_up else '' }}{{ result.price_diff|eur }}</span>{% endif %}</strong>
+                {% if result.missing_a or result.missing_b %}<span class="dc-stat-note">{{ _('Lines without a price: %(a)s / %(b)s', a=result.missing_a, b=result.missing_b) }}</span>{% endif %}
+            </div>
+            <div class="dc-stat dc-stat-wide"><span class="dc-stat-label">{{ _('Changes') }}</span>
+                <strong><span class="dc-plus">{{ _('+%(n)s added', n=result.only_b|length) }}</span>
+                <span class="dc-minus">{{ _('−%(n)s removed', n=result.only_a|length) }}</span>
+                <span class="dc-gold">{{ _('~%(n)s changed', n=result.changed|length) }}</span>
+                <span class="dc-muted">{{ _('%(n)s same', n=same) }}</span></strong>
+            </div>
+            <nav class="dc-seg" aria-label="{{ _('Show') }}">
+                <a href="{{ diff_url }}" class="{{ '' if show_all else 'is-on' }}">{{ _('Differences') }}</a>
+                <a href="{{ all_url }}" class="{{ 'is-on' if show_all else '' }}">{{ _('Everything') }}</a>
+            </nav>
+        </div>
+        <p class="dc-note">{{ _('Cards and prices count the main, commander and companion boards, at today\'s prices of the stored printings.') }}</p>
+
+        {% if not (result.only_a or result.only_b or result.changed) %}
+        <p class="dc-identical" id="dc-identical">{{ _('The two lists are identical.') }}</p>
+        {% endif %}
+
+        <div class="dc-columns">
+            <section class="dc-col dc-col-a">
+                <h3 class="dc-col-head">{{ _('Only in A') }} &middot; {{ sides.a.short }} ({{ result.only_a|length }})</h3>
+                {% if columns.only_a %}{{ column_groups(columns.only_a, 'a') }}{% else %}<p class="dc-empty">{{ _('Nothing') }}</p>{% endif %}
+            </section>
+            <section class="dc-col dc-col-mid">
+                <h3 class="dc-col-head">{{ _('Different copies') }} ({{ result.changed|length }})</h3>
+                {% if columns.changed %}{{ column_groups(columns.changed, 'changed') }}{% else %}<p class="dc-empty">{{ _('Nothing') }}</p>{% endif %}
+                {% if same %}
+                <details class="dc-same"{% if show_all %} open{% endif %}>
+                    <summary>{{ _('Same') }} ({{ same }})</summary>
+                    {{ column_groups(columns.both, 'both') }}
+                </details>
+                {% endif %}
+            </section>
+            <section class="dc-col dc-col-b">
+                <h3 class="dc-col-head">{{ _('Only in B') }} &middot; {{ sides.b.short }} ({{ result.only_b|length }})</h3>
+                {% if columns.only_b %}{{ column_groups(columns.only_b, 'b') }}{% else %}<p class="dc-empty">{{ _('Nothing') }}</p>{% endif %}
+            </section>
+        </div>
+        <p class="dc-titles">{{ _('A: %(a)s · B: %(b)s', a=sides.a.title, b=sides.b.title) }}</p>
+    </section>
+    {% endif %}
+</div>
+<script src="{{ url_for('static', filename='js/card_preview.js') }}" defer></script>
+{% endblock %}

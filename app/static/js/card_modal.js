@@ -20,6 +20,12 @@
     var printingTitle = document.getElementById('card-printing-title');
     var printingBack = document.getElementById('card-printing-back');
     var modalBody = document.getElementById('card-modal-body');
+    var priceEl = document.getElementById('card-modal-price');
+    var tagsSection = document.getElementById('card-modal-tags');
+    var tagsBody = document.getElementById('card-modal-tags-body');
+    var rulingsBody = document.getElementById('card-modal-rulings-body');
+    var RULINGS_SHOWN = 3;
+    var FINISH_NAME = { normal: t('Normal'), foil: t('Foil'), etched: t('Etched') };
 
     var lastFocused = null;
     var deckId = modal.getAttribute('data-deck-id') || '';
@@ -95,10 +101,10 @@
             block.appendChild(h);
 
             if (face.type_line) {
-                var t = document.createElement('div');
-                t.className = 'card-face-type';
-                t.textContent = face.type_line;
-                block.appendChild(t);
+                var typeEl = document.createElement('div');
+                typeEl.className = 'card-face-type';
+                typeEl.textContent = face.type_line;
+                block.appendChild(typeEl);
             }
 
             var body = document.createElement('div');
@@ -117,7 +123,7 @@
         if (!decks || decks.length === 0) {
             var none = document.createElement('p');
             none.className = 'cc-modal-decks-empty';
-            none.textContent = 'This card is not in any of your decks.';
+            none.textContent = t('This card is not in any of your decks.');
             decksBody.appendChild(none);
             return;
         }
@@ -142,7 +148,7 @@
             meta.textContent = setText;
             if (!d.same_printing) {
                 meta.classList.add('is-other-printing');
-                meta.title = 'This deck uses a different printing';
+                meta.title = t('This deck uses a different printing');
             }
             li.appendChild(meta);
 
@@ -154,6 +160,60 @@
             list.appendChild(li);
         });
         decksBody.appendChild(list);
+    }
+
+    // Oracle tags as chips; the section is hidden when the card has none.
+    function renderTags(tags) {
+        if (!tagsBody || !tagsSection) { return; }
+        clearText(tagsBody);
+        tags = tags || [];
+        tagsSection.hidden = tags.length === 0;
+        tags.forEach(function (tag) {
+            var chip = document.createElement('span');
+            chip.className = 'card-tag-chip';
+            chip.textContent = tag;
+            tagsBody.appendChild(chip);
+        });
+    }
+
+    // Rulings, newest first (the server sorts and formats the date). Only the
+    // first three are shown until "Show all" is pressed.
+    function renderRulings(rulings) {
+        if (!rulingsBody) { return; }
+        clearText(rulingsBody);
+        rulings = rulings || [];
+        if (rulings.length === 0) {
+            var none = document.createElement('p');
+            none.className = 'card-modal-rulings-empty';
+            none.textContent = t('No rulings for this card.');
+            rulingsBody.appendChild(none);
+            return;
+        }
+        var list = document.createElement('ul');
+        rulings.forEach(function (r, i) {
+            var li = document.createElement('li');
+            if (i >= RULINGS_SHOWN) { li.hidden = true; li.className = 'is-extra'; }
+            if (r.date) {
+                var d = document.createElement('span');
+                d.className = 'card-ruling-date';
+                d.textContent = r.date;
+                li.appendChild(d);
+            }
+            li.appendChild(document.createTextNode(r.text || ''));
+            list.appendChild(li);
+        });
+        rulingsBody.appendChild(list);
+        if (rulings.length > RULINGS_SHOWN) {
+            var more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'card-rulings-more';
+            more.textContent = t('Show all %(num)s rulings', { num: rulings.length });
+            more.addEventListener('click', function () {
+                list.querySelectorAll('li.is-extra').forEach(function (li) { li.hidden = false; });
+                more.remove();
+            });
+            rulingsBody.appendChild(more);
+        }
     }
 
     function openModal() {
@@ -187,6 +247,8 @@
         typeEl.textContent = '';
         clearText(textEl);
         if (decksBody) { clearText(decksBody); }
+        if (rulingsBody) { clearText(rulingsBody); }
+        if (tagsSection) { tagsSection.hidden = true; }
         imageEl.src = '';
         imageEl.alt = '';
     }
@@ -224,6 +286,11 @@
 
         renderFaces(data.faces, data.oracle_text);
         renderDecks(data.decks);
+        renderTags(data.oracle_tags);
+        renderRulings(data.rulings);
+        renderPrice();
+        catsSay('');
+        renderCategories();
 
         // The printing button only makes sense when we know the deck and the
         // card is actually in it (opened from a stack card).
@@ -231,9 +298,160 @@
         printingBtn.hidden = !canChange;
     }
 
+    /* Display price of the deck line the popup was opened from: Cardmarket EUR
+       for that line's finish (spec S4a, Requirement 10.3). The data comes from
+       the deck page (window.deckView), so it matches the board and the totals. */
+    function renderPrice() {
+        if (!priceEl) { return; }
+        var view = window.deckView;
+        var componentId = currentTriggerBtn ? currentTriggerBtn.getAttribute('data-component-id') : null;
+        var entry = (view && componentId) ? view.entry(componentId) : null;
+        if (!entry) {
+            priceEl.hidden = true;
+            priceEl.textContent = '';
+            return;
+        }
+        var finishKey = String(entry.finish || 'normal').toLowerCase();
+        var finish = FINISH_NAME[finishKey] || entry.finish;
+        var text;
+        if (entry.price_each === null || entry.price_each === undefined) {
+            text = t('Cardmarket (%(finish)s): no price', { finish: finish });
+        } else {
+            text = t('Cardmarket (%(finish)s): %(price)s', { finish: finish, price: view.formatPrice(entry.price_each) });
+            if (entry.count > 1) {
+                text += ' \u00b7 ' + t('%(count)s copies: %(total)s',
+                                       { count: entry.count, total: view.formatPrice(entry.price_total) });
+            }
+        }
+        priceEl.textContent = text;
+        priceEl.hidden = false;
+    }
+
+    /* Categories of the deck line (design pass): the main one first. The owner of a deck that is not linked
+       removes one (the next becomes the main), renames one in place, or adds one at the end. All text of this
+       section is in the page (overview.html); the script only fills in names. */
+    var catsSection = document.getElementById('card-modal-cats');
+    var catsList = document.getElementById('card-modal-cats-list');
+    var catsEmpty = document.getElementById('card-modal-cats-empty');
+    var catsAdd = document.getElementById('card-modal-cats-add');
+    var catsKnown = document.getElementById('card-modal-cats-known');
+    var catsMsg = document.getElementById('card-modal-cats-msg');
+    var catTpl = document.getElementById('card-modal-cat-tpl');
+    var catsEditable = modal.getAttribute('data-can-edit') === '1';
+    var catsBusy = false;
+
+    function currentEntry() {
+        var view = window.deckView;
+        var componentId = currentTriggerBtn ? currentTriggerBtn.getAttribute('data-component-id') : null;
+        return (view && componentId) ? view.entry(componentId) : null;
+    }
+
+    function catsSay(text) {
+        if (!catsMsg) { return; }
+        catsMsg.textContent = text || '';
+        catsMsg.hidden = !text;
+    }
+
+    function renderCategories() {
+        if (!catsSection || !catsList || !catTpl) { return; }
+        var entry = currentEntry();
+        if (!entry) { catsSection.hidden = true; return; }
+        catsSection.hidden = false;
+        var cats = (entry.categories || []).slice();
+        clearText(catsList);
+        cats.forEach(function (name, index) {
+            var li = catTpl.content.firstElementChild.cloneNode(true);
+            var input = li.querySelector('.card-modal-cat-name');
+            var main = li.querySelector('.card-modal-cat-main');
+            var remove = li.querySelector('.card-modal-cat-remove');
+            input.value = name;
+            input.setAttribute('data-old', name);
+            main.hidden = index !== 0;
+            if (!catsEditable) {
+                input.readOnly = true;
+                remove.hidden = true;
+            } else {
+                remove.addEventListener('click', function () {
+                    saveCategories(cats.filter(function (_c, i) { return i !== index; }));
+                });
+                input.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+                    if (e.key === 'Escape') { input.value = name; input.blur(); e.stopPropagation(); }
+                });
+                input.addEventListener('change', function () {
+                    var value = input.value.trim();
+                    if (!value) { input.value = name; return; }        // an empty name changes nothing
+                    if (value === name) { return; }
+                    var next = cats.slice();
+                    next[index] = value;
+                    saveCategories(next);
+                });
+            }
+            catsList.appendChild(li);
+        });
+        if (catsEmpty) { catsEmpty.hidden = cats.length > 0; }
+        if (catsAdd) { catsAdd.hidden = !catsEditable; }
+        if (catsKnown && window.deckView && window.deckView.categories) {
+            clearText(catsKnown);
+            window.deckView.categories().forEach(function (c) {
+                if (cats.indexOf(c) !== -1) { return; }
+                var opt = document.createElement('option');
+                opt.value = c;
+                catsKnown.appendChild(opt);
+            });
+        }
+    }
+
+    function saveCategories(next) {
+        var entry = currentEntry();
+        if (!entry || catsBusy || !deckId) { return; }
+        catsBusy = true;
+        catsSay('');
+        fetch(deckBase() + encodeURIComponent(deckId) + '/cards/' + encodeURIComponent(entry.component_id) + '/categories', {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+            body: JSON.stringify({ categories: next })
+        })
+            .then(function (resp) {
+                return resp.json().catch(function () { return null; }).then(function (data) {
+                    if (!resp.ok || !data || !data.ok) {
+                        throw new Error((data && data.message) || t('Could not save the change.'));
+                    }
+                    return window.deckView ? window.deckView.reload() : null;
+                });
+            })
+            .catch(function (err) {
+                catsSay(String(err.message || err));
+                renderCategories();                    // back to what the deck has
+            })
+            .then(function () { catsBusy = false; });
+    }
+
+    if (catsAdd) {
+        catsAdd.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var field = catsAdd.querySelector('input[name="category"]');
+            var value = field ? field.value.trim() : '';
+            var entry = currentEntry();
+            if (!value || !entry) { return; }
+            var cats = (entry.categories || []).slice();
+            var exists = cats.some(function (c) { return c.toLocaleLowerCase() === value.toLocaleLowerCase(); });
+            field.value = '';
+            if (!exists) { saveCategories(cats.concat([value])); }
+        });
+    }
+
+    // After a printing, status or category change the deck lines are re-fetched; show the
+    // new price and categories if the popup is still open.
+    document.addEventListener('deckview:rendered', function () {
+        if (!modal.hidden) { renderPrice(); renderCategories(); }
+    });
+
     function loadCard(cardId, triggerBtn) {
         currentTriggerBtn = triggerBtn || null;
         showLoading();
+        if (priceEl) { priceEl.hidden = true; }
+        if (catsSection) { catsSection.hidden = true; }
         printingBtn.hidden = true;
         exitPickerMode();
         openModal();
@@ -248,12 +466,12 @@
             })
             .then(function (data) {
                 if (!data || !data.ok) {
-                    throw new Error('Card not found');
+                    throw new Error(t('Card not found'));
                 }
                 populate(data);
             })
             .catch(function (err) {
-                titleEl.textContent = 'Could not load card';
+                titleEl.textContent = t('Could not load card');
                 clearText(textEl);
                 var p = document.createElement('p');
                 p.textContent = String(err.message || err);
@@ -267,7 +485,7 @@
         if (!printings || printings.length === 0) {
             var none = document.createElement('p');
             none.className = 'card-printing-empty';
-            none.textContent = 'No printings available.';
+            none.textContent = t('No printings available.');
             printingList.appendChild(none);
             return;
         }
@@ -306,7 +524,7 @@
         clearText(printingList);
         var loading = document.createElement('p');
         loading.className = 'card-printing-empty';
-        loading.textContent = 'Loading printings\u2026';
+        loading.textContent = t('Loading printings\u2026');
         printingList.appendChild(loading);
 
         var url = deckBase() + encodeURIComponent(deckId) + '/card/' +
@@ -317,7 +535,7 @@
                 return resp.json();
             })
             .then(function (data) {
-                if (!data || !data.ok) { throw new Error('Could not load printings'); }
+                if (!data || !data.ok) { throw new Error(t('Could not load printings')); }
                 renderPrintings(data.printings);
             })
             .catch(function (err) {
@@ -345,11 +563,16 @@
             body: JSON.stringify({ printing_id: printingId })
         })
             .then(function (resp) {
-                if (!resp.ok) { throw new Error('HTTP ' + resp.status); }
-                return resp.json();
+                // Show the server's reason (e.g. a linked deck is locked) instead of a bare status code.
+                return resp.json().catch(function () { return null; }).then(function (data) {
+                    if (!resp.ok) {
+                        throw new Error((data && data.message) || ('HTTP ' + resp.status));
+                    }
+                    return data;
+                });
             })
             .then(function (data) {
-                if (!data || !data.ok) { throw new Error('Could not change printing'); }
+                if (!data || !data.ok) { throw new Error(t('Could not change printing')); }
                 // Update the originating stack card image + id to the new
                 // printing, re-point state, then return to the card view.
                 if (data.image && currentTriggerBtn) {
@@ -364,29 +587,21 @@
                 currentCardId = data.card_id;
                 loadCard(data.card_id, currentTriggerBtn);
 
-                // Changing the printing changes the card's collection pool, so
-                // its status/grouping must re-evaluate. The endpoint returns
-                // the recomputed status; update this card's markers in place
-                // and refresh the collection board (owner only — the global is
-                // defined by collection_marker.js). No page reload.
-                if (data.component_id !== undefined && window.updateComponentMarkers) {
-                    window.updateComponentMarkers(data.component_id, {
-                        status: data.collection_status,
-                        physical_status: data.physical_status,
-                        finish: data.finish,
-                        language: data.language
-                    });
-                }
-                if (window.ccRefreshCollectionBoard) {
-                    window.ccRefreshCollectionBoard();
+                // A new printing changes image, set, price and collection
+                // status: re-fetch the deck's lines and render again.
+                if (window.deckView) {
+                    window.deckView.reload();
                 }
             })
             .catch(function (err) {
-                clearText(printingList);
+                // Keep the printings visible and show the reason above them (e.g. a linked deck is locked).
+                var old = printingList.querySelector('.card-printing-error');
+                if (old) { old.remove(); }
                 var p = document.createElement('p');
-                p.className = 'card-printing-empty';
+                p.className = 'card-printing-empty card-printing-error';
+                p.setAttribute('role', 'alert');
                 p.textContent = String(err.message || err);
-                printingList.appendChild(p);
+                printingList.insertBefore(p, printingList.firstChild);
             });
     }
 
@@ -404,6 +619,7 @@
     document.addEventListener('click', function (e) {
         var btn = e.target.closest ? e.target.closest('.stack-card-btn') : null;
         if (btn) {
+            if (btn.tagName === 'A') { e.preventDefault(); }     // a card link in the primer
             var cardId = btn.getAttribute('data-card-id');
             if (cardId) {
                 loadCard(cardId, btn);

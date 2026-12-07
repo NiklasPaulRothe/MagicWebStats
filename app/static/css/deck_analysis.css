@@ -1,0 +1,156 @@
+/* Deck analysis page (S11a, design pass 2): a slim summary line and a grid of equally sized chart cards, in the
+   style of Archidekt's deck stats. Charts are plain HTML and CSS, no script. Only theme tokens are used. */
+
+.deck-analysis {
+    align-self: stretch;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: var(--space-3) clamp(8px, 1.2vw, 20px) var(--space-5);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-bg);
+    box-shadow: var(--shadow-sm);
+    font-size: var(--fs-sm);
+}
+/* The site-wide `section` rule (padding, margin, shadow) is reset for everything on this page. */
+.deck-analysis section { margin: 0; padding: 0; box-shadow: none; }
+
+.da-warning, .da-alert {
+    margin: 0 0 var(--space-2);
+    padding: 4px var(--space-3);
+    border: 1px solid #7a6226;
+    border-radius: var(--radius-md);
+    background: #2a2210;
+    color: var(--color-warn);
+    font-size: var(--fs-xs);
+}
+.da-alert { margin: var(--space-2) 0 0; }
+
+/* ── The summary line ──────────────────────────────────────────────────────────────────────── */
+.da-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+.da-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 12px;
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-pill);
+    color: var(--color-muted);
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+    text-decoration: none;
+}
+.da-chip strong { color: var(--color-text-strong); font-size: var(--fs-sm); }
+.da-chip small { color: var(--color-faint); }
+.da-chip.is-ok { color: var(--color-win); border-color: #3d6b3d; }
+.da-chip.is-warn { color: var(--color-warn); border-color: #7a6226; }
+.da-chip.is-gold { color: var(--color-accent); border-color: var(--accent-border-strong); }
+.da-chip-link:hover { color: var(--color-accent); border-color: var(--color-accent); }
+.da-note { margin-left: auto; color: var(--color-faint); font-size: var(--fs-xs); }
+.da-scale { display: inline-flex; gap: 2px; }
+.da-scale i { display: block; width: 12px; height: 5px; border-radius: 3px; background: #3b4049; }
+.da-scale i.is-on { background: var(--color-accent); }
+
+/* ── The grid: every card has the same height ─────────────────────────────────────────────── */
+.da-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-auto-rows: 232px;
+    gap: var(--space-3);
+}
+.da-card {
+    padding: var(--space-2) var(--space-3) !important;
+    background: var(--color-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+    min-width: 0;
+    overflow: hidden auto;
+    display: flex;
+    flex-direction: column;
+}
+.da-card-wide { grid-column: span 2; }
+.da-card > h2 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    color: var(--color-accent);
+    text-transform: uppercase;
+    letter-spacing: var(--letter-tracked);
+}
+.da-hint { margin: var(--space-1) 0 0; color: var(--color-faint); font-size: 0.7rem; line-height: 1.3; }
+.da-empty { color: var(--color-faint); font-size: var(--fs-xs); }
+.da-muted { color: var(--color-faint); }
+
+/* Colors: the same palette everywhere (bars, curve, key). */
+.da-seg-W { background: var(--mtg-white); }
+.da-seg-U { background: var(--mtg-blue); }
+.da-seg-B { background: var(--mtg-black); }
+.da-seg-R { background: var(--mtg-red); }
+.da-seg-G { background: var(--mtg-green); }
+.da-seg-M { background: var(--color-accent); }
+.da-seg-C { background: var(--color-faint); }
+
+/* Mana curve: stacked columns */
+.da-chart { flex: 1; min-height: 0; display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid #3b4049; padding-bottom: 18px; position: relative; }
+.da-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; }
+.da-col-stack { display: flex; flex-direction: column-reverse; width: 70%; min-height: 0; border-radius: 3px 3px 0 0; overflow: hidden; }
+.da-seg { display: block; min-height: 1px; }
+.da-col-n { font-size: 0.7rem; color: var(--color-text-strong); line-height: 1.2; }
+.da-col-x { position: absolute; bottom: -18px; font-size: 0.7rem; color: var(--color-faint); }
+.da-legend { display: flex; flex-wrap: wrap; gap: 2px var(--space-3); margin: 6px 0 0; font-size: 0.7rem; color: var(--color-faint); }
+.da-legend i, .da-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+
+/* Donut */
+.da-donut-wrap { display: flex; align-items: center; gap: var(--space-3); flex: 1; min-height: 0; }
+.da-donut { flex: none; width: 104px; height: 104px; border-radius: 50%; position: relative; }
+.da-donut::after { content: ''; position: absolute; inset: 26px; border-radius: 50%; background: var(--color-surface); }
+.da-key { list-style: none; margin: 0; padding: 0; font-size: var(--fs-xs); color: var(--color-muted); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.da-key li { display: flex; align-items: center; }
+.da-key li span { margin-left: auto; padding-left: var(--space-2); color: var(--color-faint); }
+
+/* Bars */
+.da-rows { display: flex; flex-direction: column; gap: 5px; }
+.da-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) 3.4rem; gap: var(--space-2); align-items: center; font-size: var(--fs-xs); }
+.da-row-name { color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.da-row-n { color: var(--color-text-strong); text-align: right; white-space: nowrap; }
+.da-row-n small { color: var(--color-faint); }
+.da-bar-track { display: block; background: #2a2a2a; height: .55rem; border-radius: 3px; overflow: hidden; }
+.da-stacked { display: flex; }
+.da-bar { display: block; height: 100%; background: var(--color-accent); opacity: .85; }
+.da-bar.da-c-W { background: var(--mtg-white); opacity: 1; }
+.da-bar.da-c-U { background: var(--mtg-blue); opacity: 1; }
+.da-bar.da-c-B { background: var(--mtg-black); opacity: 1; }
+.da-bar.da-c-R { background: var(--mtg-red); opacity: 1; }
+.da-bar.da-c-G { background: var(--mtg-green); opacity: 1; }
+.da-bar.da-c-C { background: var(--color-faint); opacity: 1; }
+.da-bar.da-c-muted { background: var(--color-faint); }
+.da-bar.da-bar-others { opacity: .45 !important; }
+
+/* Facts */
+.da-facts { margin: 0; display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-xs); }
+.da-facts dt { color: var(--color-text-strong); font-weight: var(--fw-semibold); margin-top: var(--space-1); display: flex; }
+.da-facts dt span { margin-left: auto; color: var(--color-accent); }
+.da-facts dd { margin: 0; color: var(--color-muted); line-height: 1.3; }
+.da-card .dv-rules-list { margin: 0; padding-left: var(--space-4); font-size: var(--fs-xs); }
+
+@media (max-width: 640px) {
+    .da-card-wide { grid-column: span 1; }
+    .da-note { margin-left: 0; }
+}
+
+/* The card with a dropdown instead of a title */
+.da-card > h2.da-pick { margin-bottom: var(--space-2); }
+.da-pick select {
+    background: var(--color-surface-2);
+    color: var(--color-accent);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    padding: 2px var(--space-2);
+    font: inherit;
+    text-transform: uppercase;
+    letter-spacing: var(--letter-tracked);
+    cursor: pointer;
+}
+.da-pane[hidden] { display: none; }

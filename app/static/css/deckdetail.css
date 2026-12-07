@@ -419,3 +419,37 @@
     .dd-private__cols { grid-template-columns: minmax(0, 1fr); }
     .dd-facts { gap: var(--space-2) var(--space-5); }
 }
+
+/* ── Primer and comments (S12b) ──────────────────────────────────────────── */
+.dd-primer__body { line-height: 1.5; overflow-wrap: anywhere; }
+.dd-primer__body a.primer-card { color: var(--color-accent); text-decoration: underline dotted; cursor: pointer; }
+.dd-comments { display: flex; flex-direction: column; gap: var(--space-3); }
+.dd-thread { border-top: 1px solid var(--accent-border); padding-top: var(--space-2); }
+.dd-replies { margin-left: var(--space-4); border-left: 2px solid var(--accent-border); padding-left: var(--space-3); }
+.dd-comment__head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; }
+.dd-comment__body { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-1) 0; }
+.dd-comment.is-deleted .dd-comment__head strong { color: var(--color-faint); }
+.dd-comment__actions { display: flex; gap: var(--space-2); align-items: flex-start; }
+.dd-inline-form { display: inline; }
+.dd-comment-form { display: flex; flex-direction: column; gap: var(--space-1); max-width: 40rem; }
+.dd-comment-form textarea, .dd-comment__actions textarea { width: 100%; }
+.dd-comment-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.dd-comment.is-unread { border-left: 3px solid var(--color-accent); padding-left: var(--space-2); }
+
+/* ── A card whose body is collapsed by default (games per version) ───────── */
+.dd-collapsible__bar { cursor: pointer; list-style: none; display: flex; align-items: center; gap: var(--space-2); user-select: none; }
+.dd-collapsible__bar::-webkit-details-marker { display: none; }
+.dd-collapsible__bar::after {
+    content: '';
+    margin-left: auto;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--color-muted);
+    border-bottom: 2px solid var(--color-muted);
+    transform: rotate(45deg);
+    transition: transform var(--dur-fast) var(--ease);
+}
+.dd-collapsible[open] > .dd-collapsible__bar::after { transform: rotate(-135deg); }
+.dd-collapsible__bar small { color: var(--color-faint); font-weight: normal; }
+.dd-collapsible > .dd-collapsible__bar { margin-bottom: 0; }
+.dd-collapsible[open] > .dd-collapsible__bar { margin-bottom: var(--space-3); }

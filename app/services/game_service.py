@@ -12,8 +12,9 @@ import sqlalchemy as sa
 from sqlalchemy import literal
 
 from app import db
-from app.models import Deck, Game, Participant, Player
+from app.models import StatsDeck, Game, Participant, Player
 from app.services.audit import write_audit_log
+from app.i18n import _
 
 
 @dataclass
@@ -41,6 +42,24 @@ class ParticipantInput:
     removal_played: int | None = None
     targeted_by_removal: int | None = None
     protection_played: int | None = None
+    # Version of the deck that was played (S11b). Not set: a new row takes the deck's played version,
+    # an edited row keeps its stored version when the deck stays the same. Set: the value is used
+    # (None = not recorded).
+    deck_version: str | None = None
+    deck_version_set: bool = False
+
+
+def game_row_link(deck_id: int) -> tuple[int | None, str | None]:
+    """The linked decklist and its version for a new game row (decoupling plan 11.4 rule 4), for information."""
+    from app.services.deck_link_service import game_row_link as link
+    return link(deck_id)
+
+
+def played_version_of(deck_id: int) -> str | None:
+    """The version a new game row of this deck records: the marked version, else the current one."""
+    from app.services.deck_version_service import played_label
+    deck = db.session.get(StatsDeck, deck_id)
+    return played_label(deck) if deck is not None else None
 
 
 def resolve_player_id(name: str) -> int:
@@ -61,7 +80,7 @@ def resolve_player_id(name: str) -> int:
         sa.select(Player.id).where(Player.name == name)
     )
     if player_id is None:
-        raise ValueError(f"Player '{name}' not found")
+        raise ValueError(_("Player '%(name)s' not found", name=name))
     return player_id
 
 
@@ -87,15 +106,15 @@ def resolve_deck_id(deck_display_name: str, owner_name: str) -> int:
     owner_id = resolve_player_id(owner_name)
 
     candidates = db.session.scalars(
-        sa.select(Deck).where(
-            literal(deck_display_name).contains(Deck.name),
-            Deck.player_id == owner_id,
+        sa.select(StatsDeck).where(
+            literal(deck_display_name).contains(StatsDeck.name),
+            StatsDeck.player_id == owner_id,
         )
     ).all()
     if not candidates:
         raise ValueError(
-            f"Deck not found for display name '{deck_display_name}' "
-            f"with owner '{owner_name}'"
+            _("Deck not found for display name '%(deck)s' with owner '%(owner)s'",
+              deck=deck_display_name, owner=owner_name)
         )
     # The forms submit "Name (Commander)". Prefer that exact match; otherwise
     # take the LONGEST contained name, so a deck whose name is part of another
@@ -165,6 +184,9 @@ def create_game(
                 game_id=game.id,
                 player_id=p.player_id,
                 deck_id=p.deck_id,
+                deck_version=(p.deck_version or None) if p.deck_version_set else played_version_of(p.deck_id),
+                decklist_id=game_row_link(p.deck_id)[0],
+                decklist_version=game_row_link(p.deck_id)[1],
                 seat=p.seat,
                 early_sol_ring=p.early_sol_ring,
                 mulligans=p.mulligans,
@@ -218,6 +240,19 @@ def update_game(game: Game, **kwargs) -> None:
 
         # Replace participants if provided
         if participants_input is not None:
+            # Keep each participant's deck snapshot when they keep the same
+            # deck (S5a, owner decision Q2); a changed deck takes the new
+            # deck's current values (filled by the Participant insert hook).
+            old_snapshots = {
+                row.player_id: row
+                for row in db.session.execute(
+                    sa.select(Participant.player_id, Participant.deck_id, Participant.commander,
+                              Participant.partner, Participant.color_identity, Participant.deck_version,
+                              Participant.decklist_id, Participant.decklist_version)
+                    .where(Participant.game_id == game.id)
+                ).all()
+            }
+
             # Remove existing participants
             db.session.execute(
                 sa.delete(Participant).where(Participant.game_id == game.id)
@@ -225,10 +260,19 @@ def update_game(game: Game, **kwargs) -> None:
 
             # Insert new participants
             for p in participants_input:
+                old = old_snapshots.get(p.player_id)
+                keep = old is not None and old.deck_id == p.deck_id
                 participant = Participant(
                     game_id=game.id,
                     player_id=p.player_id,
                     deck_id=p.deck_id,
+                    commander=old.commander if keep else None,
+                    partner=old.partner if keep else None,
+                    color_identity=old.color_identity if keep else None,
+                    deck_version=((p.deck_version or None) if p.deck_version_set
+                                  else old.deck_version if keep else played_version_of(p.deck_id)),
+                    decklist_id=old.decklist_id if keep else game_row_link(p.deck_id)[0],
+                    decklist_version=old.decklist_version if keep else game_row_link(p.deck_id)[1],
                     seat=p.seat,
                     early_sol_ring=p.early_sol_ring,
                     mulligans=p.mulligans,

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Missing cards of %(name)s', name=deck.name) }}</h1>
+        <p><a href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">{{ _('← Back to the cards') }}</a>
+           {% if config.get('ENABLE_ACQUIRE') %}&middot; <a href="{{ url_for('collection.acquire_list', deck_id=deck.id) }}">{{ _('Acquire list of this deck') }}</a>{% endif %}</p>
+    </header>
+    <p>{{ _('A card is covered when you marked it "in deck", "proxy" or "paper proxy", or when you own a free copy of exactly this printing, finish and language. A free copy is one that no "in deck" mark of another active deck uses.') }}</p>
+
+    {% if not result.missing %}
+    <p class="collection-empty" id="nothing-missing">{{ _('Nothing is missing: every card of this deck is covered.') }}</p>
+    {% else %}
+    <p id="missing-total">{{ ngettext('%(num)s card missing', '%(num)s cards missing', result.missing_copies) }}
+        &middot; {{ _('to complete the deck: %(price)s', price=result.total|eur) }}
+        {% if result.unpriced %}&middot; {{ ngettext('%(num)s line without a price', '%(num)s lines without a price', result.unpriced) }}{% endif %}</p>
+    <p class="cf-bar">
+        {% if config.get('ENABLE_ACQUIRE') %}
+        <form method="post" action="{{ url_for('decks.deck_missing_add', deck_id=deck.id) }}" class="cf-plain">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn">{{ _('Add all missing cards to the acquire list') }}</button>
+        </form>
+        {% endif %}
+        <a href="{{ url_for('decks.deck_missing_export', deck_id=deck.id, format='cardmarket') }}">{{ _('Cardmarket wants list') }}</a> &middot;
+        <a href="{{ url_for('decks.deck_missing_export', deck_id=deck.id, format='csv') }}">{{ _('CSV') }}</a>
+    </p>
+    <table class="collection-table" id="missing-cards">
+        <thead><tr><th>{{ _('Card') }}</th><th>{{ _('Printing') }}</th><th>{{ _('Finish') }}</th><th>{{ _('Language') }}</th><th>{{ _('Missing') }}</th><th>{{ _('Price') }}</th><th>{{ _('Total') }}</th><th>{{ _('Note') }}</th></tr></thead>
+        <tbody>
+        {% for r in result.missing %}
+        <tr>
+            <td>{{ r.name }}</td>
+            <td>{{ r.set_name or r.set_code or '' }}{% if r.collector_number %} #{{ r.collector_number }}{% endif %}</td>
+            <td>{{ r.finish }}</td><td>{{ r.language }}</td>
+            <td>{{ r.missing }}{% if r.missing != r.count %} / {{ r.count }}{% endif %}</td>
+            <td>{% if r.unit_price is not none %}{{ r.unit_price|eur }}{% else %}&mdash;{% endif %}</td>
+            <td>{% if r.line_price is not none %}{{ r.line_price|eur }}{% else %}&mdash;{% endif %}</td>
+            <td>
+                {% if r.other_free %}{{ ngettext('you own %(num)s free copy in another printing, finish or language', 'you own %(num)s free copies in other printings, finishes or languages', r.other_free) }}{% endif %}
+                {% if (r.card_id, r.finish, r.language) in on_list %}{{ _('on the acquire list') }}{% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    {% set free = result.lines|selectattr('state', 'equalto', 'free_copy')|list %}
+    {% if free %}
+    <h2>{{ _('Owned, not in the deck yet') }}</h2>
+    <p>{{ _('You own a free copy of these cards but have not marked them "in deck".') }}</p>
+    <ul id="owned-not-in-deck">
+        {% for r in free %}<li>{{ r.count }}&times; {{ r.name }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+</main>
+{% endblock %}

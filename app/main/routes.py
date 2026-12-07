@@ -2,7 +2,7 @@ import logging
 
 from app import db
 from app.main import bp
-from flask import render_template, redirect, url_for, request, abort
+from flask import render_template, redirect, url_for, request, abort, current_app
 from flask_login import login_required, current_user
 import sqlalchemy as sa
 
@@ -116,11 +116,18 @@ def user(identifier):
 
     # The deck cards and the summary line are built client-side from
     # /api/userdecks (mydeckstats.js), so no server-side aggregates are needed.
+    # Shared folders and a visible collection (S12c) are listed for every logged-in user.
+    from app.services.sharing_service import may_see_collection, shared_folders_of
+    from app.services.trade_service import may_see as trade_may_see
     return render_template(
         'decks.html',
         spieler=spieler,
         owner=owner,
-        username=username)
+        username=username,
+        shared_folders=shared_folders_of(spieler.id),
+        collection_link=may_see_collection(linked_user, current_user) and not owner,
+        trade_link=(current_app.config.get('ENABLE_TRADING')            # trading is parked for now
+                    and trade_may_see(linked_user, current_user) and not owner))
 
 @bp.route('/player/<identifier>')
 @login_required

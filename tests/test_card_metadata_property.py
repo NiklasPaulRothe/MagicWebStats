@@ -61,6 +61,8 @@ def card_metadata_scenario(draw):
 
     # Generate 1-5 decks with varying Active and decksite combinations
     num_decks = draw(st.integers(min_value=1, max_value=5))
+    # Unique deck names (spec S5a: names are unique per player).
+    deck_names = draw(st.lists(name_strategy, min_size=num_decks, max_size=num_decks, unique=True))
     decks = []
     for i in range(num_decks):
         player_id = draw(st.sampled_from([p['id'] for p in players]))
@@ -68,7 +70,7 @@ def card_metadata_scenario(draw):
         decksite = draw(decksite_strategy)
         decks.append({
             'id': i + 1,
-            'name': draw(name_strategy),
+            'name': deck_names[i],
             'commander': draw(name_strategy),
             'player_id': player_id,
             'active': active,

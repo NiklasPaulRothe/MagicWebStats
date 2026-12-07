@@ -90,7 +90,7 @@
 
     /* ── Layout dimensions ───────────────────────────────────────────────── */
     --sidebar-width: 248px;         /* expanded rail              */
-    --sidebar-width-collapsed: 72px;/* icon-only rail             */
+    --sidebar-width-collapsed: 56px;/* icon-only rail             */
     --topbar-height: 56px;          /* mobile top bar             */
     --content-max: 1200px;          /* main content max width     */
 

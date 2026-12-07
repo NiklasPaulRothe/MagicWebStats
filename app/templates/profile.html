@@ -353,10 +353,10 @@
         <h1 class="pf-name">{{ player.name }}</h1>
         <div class="pf-ident">
             {% if username %}
-            <span class="pf-badge">Account: {{ username }}</span>
+            <span class="pf-badge">{{ _('Account: %(name)s', name=username) }}</span>
             {% endif %}
             {% if player.created_at %}
-            <p class="pf-member-since">Mitglied seit {{ player.created_at.strftime('%d.%m.%Y') }}</p>
+            <p class="pf-member-since">{{ _('Member since %(date)s', date=player.created_at|date_de) }}</p>
             {% endif %}
         </div>
         {% if accent_ns.key %}
@@ -395,22 +395,22 @@
             {% endif %}
         {% endfor %}
     {% endif %}
-    <div class="pf-tiles" aria-label="Headline statistics">
+    <div class="pf-tiles" aria-label="{{ _('Headline statistics') }}">
         <div class="pf-tile">
             <div class="pf-tile-value">{{ overview.games }}</div>
-            <div class="pf-tile-label">Spiele</div>
+            <div class="pf-tile-label">{{ _('Games') }}</div>
         </div>
         <div class="pf-tile">
             <div class="pf-tile-value">{{ overview.wins }}</div>
-            <div class="pf-tile-label">Siege</div>
+            <div class="pf-tile-label">{{ _('Wins') }}</div>
         </div>
         <div class="pf-tile">
             <div class="pf-tile-value">{{ '%.1f'|format(overview.winrate) }}%</div>
-            <div class="pf-tile-label">Winrate</div>
+            <div class="pf-tile-label">{{ _('Winrate') }}</div>
         </div>
         <div class="pf-tile">
-            <div class="pf-tile-value">{% if seat_ns.seat is not none %}Seat {{ seat_ns.seat }} <small>({{ '%.1f'|format(seat_ns.wr) }}%)</small>{% else %}<small>Not enough Data</small>{% endif %}</div>
-            <div class="pf-tile-label">Best Seat</div>
+            <div class="pf-tile-value">{% if seat_ns.seat is not none %}{{ _('Seat %(seat)s', seat=seat_ns.seat) }} <small>({{ '%.1f'|format(seat_ns.wr) }}%)</small>{% else %}<small>{{ _('Not enough Data') }}</small>{% endif %}</div>
+            <div class="pf-tile-label">{{ _('Best Seat') }}</div>
         </div>
         <div class="pf-tile">
             <div class="pf-tile-value">
@@ -418,15 +418,15 @@
                     {% for k in accent_keys %}<span class="pf-pip pf-c-{{ k }}">{{ {'white':'W','blue':'U','black':'B','red':'R','green':'G'}[k] }}</span>{% endfor %}
                 {% else %}&ndash;{% endif %}
             </div>
-            <div class="pf-tile-label">Lieblingsfarbe</div>
+            <div class="pf-tile-label">{{ _('Favorite color') }}</div>
         </div>
         <div class="pf-tile">
             <div class="pf-tile-value">{% if aggregate_elo is not none %}{{ aggregate_elo }}{% else %}&ndash;{% endif %}</div>
-            <div class="pf-tile-label">Elo (Ø)</div>
+            <div class="pf-tile-label">{{ _('Elo (Ø)') }}</div>
         </div>
     </div>
     {% else %}
-    <p class="pf-empty">Noch keine Spiele &ndash; sobald Partien erfasst sind, erscheinen hier die Kennzahlen.</p>
+    <p class="pf-empty">{{ _('No games yet &ndash; the statistics appear here once games have been recorded.') }}</p>
     {% endif %}
 
     {# ── Content overview: three areas on wide screens ─────────────────────── #}
@@ -435,17 +435,17 @@
     {#   Area 3: Deck-Highlights (top) + Interaktion (bottom)                   #}
     <div class="pf-overview">
         {# ── Area 1 — Head-to-head (Req 6.1–6.5) ──────────────────────────── #}
-        <div class="pf-card pf-area-h2h" aria-label="Head to head">
-            <h2 class="pf-card-title">Head-to-Head</h2>
+        <div class="pf-card pf-area-h2h" aria-label="{{ _('Head to head') }}">
+            <h2 class="pf-card-title">{{ _('Head-to-Head') }}</h2>
             {% if head_to_head %}
             <table class="pf-table pf-sortable" id="pf-h2h-table">
                 <thead>
                     <tr>
-                        <th data-type="string"><span>Gegner</span></th>
-                        <th data-type="number"><span>Spiele</span></th>
-                        <th data-type="number"><span>Siege</span></th>
-                        <th data-type="number"><span>Nied.</span></th>
-                        <th data-type="number"><span>Winrate</span></th>
+                        <th data-type="string"><span>{{ _('Opponent') }}</span></th>
+                        <th data-type="number"><span>{{ _('Games') }}</span></th>
+                        <th data-type="number"><span>{{ _('Wins') }}</span></th>
+                        <th data-type="number"><span>{{ _('Losses') }}</span></th>
+                        <th data-type="number"><span>{{ _('Winrate') }}</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -461,66 +461,66 @@
                 </tbody>
             </table>
             {% else %}
-            <p class="pf-empty">Noch keine Gegner mit mindestens 10 gemeinsamen Spielen.</p>
+            <p class="pf-empty">{{ _('No opponents with at least 10 shared games yet.') }}</p>
             {% endif %}
         </div>
 
         {# ── Area 2 — Letzte Spiele (top) + Finisher (bottom) ─────────────── #}
         {# Recent games feed (Req 4.1–4.5) #}
-        <div class="pf-card pf-area-recent" aria-label="Recent games">
-                <h2 class="pf-card-title">Letzte Spiele</h2>
+        <div class="pf-card pf-area-recent" aria-label="{{ _('Recent games') }}">
+                <h2 class="pf-card-title">{{ _('Recent games') }}</h2>
                 {% if recent_games %}
                 <ul class="pf-feed">
                     {% for g in recent_games[:10] %}
                     <li class="pf-{{ g.result }}">
-                        <span class="pf-feed-date">{% if g.date %}{{ g.date.strftime('%Y-%m-%d') }}{% else %}&ndash;{% endif %}</span>
-                        <span class="pf-feed-deck">{{ g.deck_name or 'Unbekanntes Deck' }}</span>
-                        <span class="pf-feed-result pf-{{ g.result }}">{{ 'Sieg' if g.result == 'win' else 'Niederlage' }}</span>
+                        <span class="pf-feed-date">{% if g.date %}{{ g.date|date_de }}{% else %}&ndash;{% endif %}</span>
+                        <span class="pf-feed-deck">{{ g.deck_name or _('Unknown deck') }}</span>
+                        <span class="pf-feed-result pf-{{ g.result }}">{{ _('Win') if g.result == 'win' else _('Loss') }}</span>
                         <span class="pf-feed-meta">
-                            Pod {{ g.pod_size }}{% if g.turns is not none %} &middot; {{ g.turns }} Züge{% endif %}
+                            {{ _('Pod %(size)s', size=g.pod_size) }}{% if g.turns is not none %} &middot; {{ ngettext('%(num)s turn', '%(num)s turns', g.turns) }}{% endif %}
                         </span>
                     </li>
                     {% endfor %}
                 </ul>
                 {% else %}
-                <p class="pf-empty">Noch keine Spiele erfasst.</p>
+                <p class="pf-empty">{{ _('No games recorded yet.') }}</p>
                 {% endif %}
             </div>
 
             {# Finishers (Req 9.1–9.4) #}
-            <div class="pf-card pf-area-finisher" aria-label="Finishers">
-                <h2 class="pf-card-title">Finisher</h2>
+            <div class="pf-card pf-area-finisher" aria-label="{{ _('Finishers') }}">
+                <h2 class="pf-card-title">{{ _('Finisher') }}</h2>
                 {% set _fin = finishers or {} %}
                 {% if _fin.most_common_final_blow or _fin.fastest_win_turns is not none or _fin.avg_win_turns is not none %}
                 <div class="pf-stat-row">
-                    <span class="pf-label">Häufigster Finisher</span>
+                    <span class="pf-label">{{ _('Most common finisher') }}</span>
                     <span class="pf-value">{% if _fin.most_common_final_blow %}{{ _fin.most_common_final_blow }}{% else %}&ndash;{% endif %}</span>
                 </div>
                 <div class="pf-stat-row">
-                    <span class="pf-label">2. Häufigster Finisher</span>
+                    <span class="pf-label">{{ _('2nd most common finisher') }}</span>
                     <span class="pf-value">{% if _fin.second_final_blow %}{{ _fin.second_final_blow }}{% else %}&ndash;{% endif %}</span>
                 </div>
                 <div class="pf-stat-row">
-                    <span class="pf-label">Schnellster Sieg</span>
-                    <span class="pf-value">{% if _fin.fastest_win_turns is not none %}{{ _fin.fastest_win_turns }} Züge{% else %}&ndash;{% endif %}</span>
+                    <span class="pf-label">{{ _('Fastest win') }}</span>
+                    <span class="pf-value">{% if _fin.fastest_win_turns is not none %}{{ ngettext('%(num)s turn', '%(num)s turns', _fin.fastest_win_turns) }}{% else %}&ndash;{% endif %}</span>
                 </div>
                 <div class="pf-stat-row">
-                    <span class="pf-label">Spätester Sieg</span>
-                    <span class="pf-value">{% if _fin.slowest_win_turns is not none %}{{ _fin.slowest_win_turns }} Züge{% else %}&ndash;{% endif %}</span>
+                    <span class="pf-label">{{ _('Slowest win') }}</span>
+                    <span class="pf-value">{% if _fin.slowest_win_turns is not none %}{{ ngettext('%(num)s turn', '%(num)s turns', _fin.slowest_win_turns) }}{% else %}&ndash;{% endif %}</span>
                 </div>
                 <div class="pf-stat-row">
-                    <span class="pf-label">Ø Züge pro Sieg</span>
+                    <span class="pf-label">{{ _('Avg. turns per win') }}</span>
                     <span class="pf-value">{% if _fin.avg_win_turns is not none %}{{ '%.1f'|format(_fin.avg_win_turns) }}{% else %}&ndash;{% endif %}</span>
                 </div>
                 {% else %}
-                <p class="pf-empty">Noch keine Finisher-Daten verfügbar.</p>
+                <p class="pf-empty">{{ _('No finisher data available yet.') }}</p>
                 {% endif %}
             </div>
 
         {# ── Area 3 — Deck-Highlights (top) + Interaktion (bottom) ─────────── #}
             {# Deck highlights (Req 5.1–5.5) #}
-            <div class="pf-card pf-area-highlights" aria-label="Deck highlights">
-                <h2 class="pf-card-title">Deck-Highlights</h2>
+            <div class="pf-card pf-area-highlights" aria-label="{{ _('Deck highlights') }}">
+                <h2 class="pf-card-title">{{ _('Deck highlights') }}</h2>
                 {% set _mp = highlights.most_played if highlights else none %}
                 {% set _best = highlights.best if highlights else none %}
                 {% set _hr = highlights.highest_rated if highlights else none %}
@@ -528,43 +528,43 @@
                 <div class="pf-highlights">
                     {% if _mp %}
                     <div class="pf-highlight">
-                        <div class="pf-highlight-kind">Signature Deck</div>
+                        <div class="pf-highlight-kind">{{ _('Signature Deck') }}</div>
                         <div class="pf-highlight-name">
-                            <a href="/decks/show/{{ _mp.name | urlencode }}">{{ _mp.name }}</a>
+                            <a href="{{ url_for('decks.deck_show', deck_id=_mp.deck_id) }}">{{ _mp.name }}</a>
                         </div>
                         {% if _mp.commander %}<div class="pf-highlight-commander">{{ _mp.commander }}</div>{% endif %}
-                        <div class="pf-highlight-metric">{{ _mp.games }} Spiele &middot; {{ '%.1f'|format(_mp.winrate) }}% Winrate</div>
+                        <div class="pf-highlight-metric">{{ ngettext('%(num)s game', '%(num)s games', _mp.games) }} &middot; {{ _('%(rate)s%% winrate', rate='%.1f'|format(_mp.winrate)) }}</div>
                     </div>
                     {% endif %}
                     {% if _best %}
                     <div class="pf-highlight">
-                        <div class="pf-highlight-kind">Best Performer</div>
+                        <div class="pf-highlight-kind">{{ _('Best Performer') }}</div>
                         <div class="pf-highlight-name">
-                            <a href="/decks/show/{{ _best.name | urlencode }}">{{ _best.name }}</a>
+                            <a href="{{ url_for('decks.deck_show', deck_id=_best.deck_id) }}">{{ _best.name }}</a>
                         </div>
                         {% if _best.commander %}<div class="pf-highlight-commander">{{ _best.commander }}</div>{% endif %}
-                        <div class="pf-highlight-metric">{{ '%.1f'|format(_best.winrate) }}% Winrate &middot; {{ _best.games }} Spiele</div>
+                        <div class="pf-highlight-metric">{{ _('%(rate)s%% winrate', rate='%.1f'|format(_best.winrate)) }} &middot; {{ ngettext('%(num)s game', '%(num)s games', _best.games) }}</div>
                     </div>
                     {% endif %}
                     {% if _hr %}
                     <div class="pf-highlight">
-                        <div class="pf-highlight-kind">Highest Rated</div>
+                        <div class="pf-highlight-kind">{{ _('Highest Rated') }}</div>
                         <div class="pf-highlight-name">
-                            <a href="/decks/show/{{ _hr.name | urlencode }}">{{ _hr.name }}</a>
+                            <a href="{{ url_for('decks.deck_show', deck_id=_hr.deck_id) }}">{{ _hr.name }}</a>
                         </div>
                         {% if _hr.commander %}<div class="pf-highlight-commander">{{ _hr.commander }}</div>{% endif %}
-                        <div class="pf-highlight-metric">Elo {{ _hr.elo }}</div>
+                        <div class="pf-highlight-metric">{{ _('Elo %(elo)s', elo=_hr.elo) }}</div>
                     </div>
                     {% endif %}
                 </div>
                 {% else %}
-                <p class="pf-empty">Noch keine Decks mit genügend Spielen.</p>
+                <p class="pf-empty">{{ _('No decks with enough games yet.') }}</p>
                 {% endif %}
             </div>
 
             {# Interaction — removal only (Req 11b.1) #}
-            <div class="pf-card pf-area-interaction" aria-label="Interaction">
-                <h2 class="pf-card-title">Interaktion</h2>
+            <div class="pf-card pf-area-interaction" aria-label="{{ _('Interaction') }}">
+                <h2 class="pf-card-title">{{ _('Interaction') }}</h2>
                 {% set _ia = interaction or {} %}
                 {% set _rp = _ia.removal_played or {} %}
                 {% set _tbr = _ia.targeted_by_removal or {} %}
@@ -572,31 +572,31 @@
                 {% set _tbrw = _ia.targeted_by_removal_wins or {} %}
                 {% if _rp.avg is not none or _tbr.avg is not none %}
                 <div class="pf-stat-row">
-                    <span class="pf-label">Removal gespielt (Ø)</span>
+                    <span class="pf-label">{{ _('Removal played (avg.)') }}</span>
                     <span class="pf-value">
                         {% if _rp.avg is not none %}{{ '%.1f'|format(_rp.avg) }} <small>(n={{ _rp.n }})</small>{% else %}&ndash;{% endif %}
                     </span>
                 </div>
                 <div class="pf-stat-row">
-                    <span class="pf-label">Von Removal getargeted (Ø)</span>
+                    <span class="pf-label">{{ _('Targeted by removal (avg.)') }}</span>
                     <span class="pf-value">
                         {% if _tbr.avg is not none %}{{ '%.1f'|format(_tbr.avg) }} <small>(n={{ _tbr.n }})</small>{% else %}&ndash;{% endif %}
                     </span>
                 </div>
                 <div class="pf-stat-row">
-                    <span class="pf-label">Removal gespielt (Ø Siege)</span>
+                    <span class="pf-label">{{ _('Removal played (avg. in wins)') }}</span>
                     <span class="pf-value">
                         {% if _rpw.avg is not none %}{{ '%.1f'|format(_rpw.avg) }} <small>(n={{ _rpw.n }})</small>{% else %}&ndash;{% endif %}
                     </span>
                 </div>
                 <div class="pf-stat-row">
-                    <span class="pf-label">Von Removal getargeted (Ø Siege)</span>
+                    <span class="pf-label">{{ _('Targeted by removal (avg. in wins)') }}</span>
                     <span class="pf-value">
                         {% if _tbrw.avg is not none %}{{ '%.1f'|format(_tbrw.avg) }} <small>(n={{ _tbrw.n }})</small>{% else %}&ndash;{% endif %}
                     </span>
                 </div>
                 {% else %}
-                <p class="pf-empty">Noch keine Interaktionsdaten verfügbar.</p>
+                <p class="pf-empty">{{ _('No interaction data available yet.') }}</p>
                 {% endif %}
             </div>
     </div>{# ── end .pf-overview ──────────────────────────────────────────── #}
@@ -610,12 +610,12 @@
     {% set sb = seat_bias or {} %}
     {% set sb_seats = sb.seats or [] %}
     <div class="pf-charts">
-        <div class="pf-card" aria-label="Winrate by seat">
-            <h2 class="pf-card-title">Winrate by seat</h2>
+        <div class="pf-card" aria-label="{{ _('Winrate by seat') }}">
+            <h2 class="pf-card-title">{{ _('Winrate by seat') }}</h2>
             {% if sb.games %}
             <p class="pf-seat-sub">
-                casual games with a seat &middot;
-                {{ sb.games }} game{{ '' if sb.games == 1 else 's' }}
+                {{ _('casual games with a seat') }} &middot;
+                {{ ngettext('%(num)s game', '%(num)s games', sb.games) }}
             </p>
             <div class="seatbias seatbias--yaxis">
                 <div class="seatbias__plot">
@@ -629,7 +629,7 @@
                         <span class="seatbias__pct" style="bottom: {{ s.winrate or 0 }}%">{{ (s.winrate ~ '%') if s.winrate is not none else '–' }}</span>
                         <div class="seatbias__bar"
                              style="height: {{ s.winrate or 0 }}%"
-                             title="Seat {{ s.seat }}: {{ s.wins }} / {{ s.games }} Spiele"></div>
+                             title="{{ _('Seat %(seat)s: %(wins)s / %(games)s games', seat=s.seat, wins=s.wins, games=s.games) }}"></div>
                     </div>
                     {% endfor %}
                 </div>
@@ -637,17 +637,17 @@
                     {% for s in sb_seats %}<span class="seatbias__tick">S{{ s.seat }}</span>{% endfor %}
                 </div>
                 <div class="seatbias__axis seatbias__axis--sub">
-                    {% for s in sb_seats %}<span class="seatbias__tick">{{ s.games }} Sp.</span>{% endfor %}
+                    {% for s in sb_seats %}<span class="seatbias__tick">{{ _('%(num)s g.', num=s.games) }}</span>{% endfor %}
                 </div>
             </div>
             {% else %}
-            <p class="pf-empty">Noch keine Spiele mit erfasstem Sitzplatz.</p>
+            <p class="pf-empty">{{ _('No games with a recorded seat yet.') }}</p>
             {% endif %}
         </div>
 
         {# Color chart (Req 10.1–10.3) #}
-        <div class="pf-card" aria-label="Color usage">
-            <h2 class="pf-card-title">Farbnutzung</h2>
+        <div class="pf-card" aria-label="{{ _('Color usage') }}">
+            <h2 class="pf-card-title">{{ _('Color usage') }}</h2>
             {% set _color_total = (cu.get('white') or 0) + (cu.get('blue') or 0) + (cu.get('black') or 0) + (cu.get('red') or 0) + (cu.get('green') or 0) %}
             {% if _color_total > 0 %}
             <div class="pf-chart">
@@ -655,19 +655,19 @@
             </div>
             {% if overview and overview.avg_colors %}
             <div class="pf-stat-row">
-                <span class="pf-label">Ø Anzahl Farben</span>
+                <span class="pf-label">{{ _('Avg. number of colors') }}</span>
                 <span class="pf-value">{{ overview.avg_colors }}</span>
             </div>
             {% endif %}
             {% else %}
-            <p class="pf-empty">Noch keine Farbnutzungsdaten verfügbar.</p>
+            <p class="pf-empty">{{ _('No color usage data available yet.') }}</p>
             {% endif %}
         </div>
     </div>{# ── end .pf-charts ───────────────────────────────────────────────── #}
 
     {# ── Cross-link to deck overview (Req 12.3) ───────────────────────────── #}
     <div class="pf-crosslink">
-        <a href="{{ url_for('main.user', identifier=player.id) }}">Deckübersicht ansehen &rarr;</a>
+        <a href="{{ url_for('main.user', identifier=player.id) }}">{{ _('View deck overview &rarr;') }}</a>
     </div>
 
     {# ── Chart data (passed as JSON, read by the script below) ────────────── #}
@@ -724,7 +724,7 @@
         const cu = readJSON('color-usage-data') || {};
         const colorCanvas = document.getElementById('colorChart');
         const colorKeys = ['white', 'blue', 'black', 'red', 'green'];
-        const colorLabels = { white: 'White', blue: 'Blue', black: 'Black', red: 'Red', green: 'Green' };
+        const colorLabels = { white: t('White'), blue: t('Blue'), black: t('Black'), red: t('Red'), green: t('Green') };
         const colorHex = { white: '#f9faf4', blue: '#0e68ab', black: '#160b00', red: '#d3202a', green: '#00733e' };
         const colorValues = colorKeys.map(k => Number(cu[k]) || 0);
         if (colorCanvas && colorValues.some(v => v > 0)) {

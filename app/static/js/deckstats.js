@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const tbody = document.querySelector('#deck-stats-table tbody');
             if (tbody) {
                 const colCount = document.querySelectorAll('#deck-stats-table thead th').length;
-                tbody.innerHTML = `<tr><td colspan="${colCount}">Daten konnten nicht geladen werden.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${colCount}">${t('Could not load data.')}</td></tr>`;
             }
         });
 
@@ -45,7 +45,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('min-spiele-filter').value = '';
         document.querySelectorAll('#spieler-filter-dropdown input[type="checkbox"]').forEach(cb => cb.checked = true);
         const toggleBtn = document.querySelector('#spieler-filter-dropdown .filter-toggle-all');
-        if (toggleBtn) toggleBtn.textContent = 'Deselect All';
+        if (toggleBtn) toggleBtn.textContent = t('Deselect All');
         currentSort = { idx: null, asc: true, type: null };
         currentPage = 1;
         renderFilteredAndSortedTable();
@@ -136,7 +136,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const toggleBtn = document.createElement('button');
         toggleBtn.type = 'button';
         toggleBtn.className = 'filter-toggle-all';
-        toggleBtn.textContent = 'Deselect All';
+        toggleBtn.textContent = t('Deselect All');
         dropdown.appendChild(toggleBtn);
 
         const separator = document.createElement('hr');
@@ -162,7 +162,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const checkboxes = dropdown.querySelectorAll('input[type="checkbox"]');
             const allChecked = Array.from(checkboxes).every(cb => cb.checked);
             checkboxes.forEach(cb => cb.checked = !allChecked);
-            toggleBtn.textContent = allChecked ? 'Select All' : 'Deselect All';
+            toggleBtn.textContent = allChecked ? t('Select All') : t('Deselect All');
             currentPage = 1;
             renderFilteredAndSortedTable();
         });
@@ -174,9 +174,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 const checkboxes = dropdown.querySelectorAll('input[type="checkbox"]');
                 const allChecked = Array.from(checkboxes).every(cb => cb.checked);
                 if (allChecked) {
-                    toggleBtn.textContent = 'Deselect All';
+                    toggleBtn.textContent = t('Deselect All');
                 } else {
-                    toggleBtn.textContent = 'Select All';
+                    toggleBtn.textContent = t('Select All');
                 }
                 currentPage = 1;
                 renderFilteredAndSortedTable();
@@ -268,7 +268,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const note = document.getElementById('deck-count-note');
         if (note) {
             note.textContent = total > pageSize
-                ? `Showing ${shown} of ${total} decks (page ${currentPage} of ${totalPages})`
+                ? t('Showing %(shown)s of %(total)s decks (page %(page)s of %(pages)s)', {shown: shown, total: total, page: currentPage, pages: totalPages})
                 : `${total} deck${total === 1 ? '' : 's'}`;
         }
     }
@@ -295,8 +295,7 @@ document.addEventListener('DOMContentLoaded', function () {
             row.innerHTML = Array.from(headers).map(header => {
                 const key = header.getAttribute('data-key');
                 if (key === 'deck_name') {
-                    Deck = item[key];
-                    let URL = encodeURIComponent(Deck);
+                    let URL = encodeURIComponent(item.deck_id);
                     // Add tags below the deck name if they exist
                     const tags = item.tags || [];
                     let tagsHtml = '';
@@ -318,7 +317,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                         tagsHtml = `<div class="deck-tags">${visibleBadges}${expanderHtml}</div>`;
                     }
-                    return `<td><a href="/decks/show/${URL}">${escapeHtml(item[key])}</a>${tagsHtml}</td>`;
+                    return `<td><a href="/decks/${URL}">${escapeHtml(item[key])}</a>${tagsHtml}</td>`;
                 }
                 if (key === 'commander') {
                     return `<td><a href="dummy">${escapeHtml(item[key])}</a></td>`;

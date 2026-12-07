@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gamead.css') }}">{% endblock %}
+
+{% block content %}
+<main>
+    <h1 style="margin-bottom: 5px;">{{ _('Import preview for %(name)s', name=deck.name) }}</h1>
+    <p><a href="{{ url_for('decks.deck_cards_edit', deck_id=deck.id) }}">{{ _('← Back without importing') }}</a></p>
+    <p>
+        {% if mode == 'replace' %}<strong>{{ _('The whole card list will be replaced by this list.') }}</strong>
+        {% else %}{{ _('These cards will be added to the deck.') }}{% endif %}
+        {{ ngettext('%(num)s card recognised', '%(num)s cards recognised', preview.total) }}
+        {% if preview.unknown %}&middot; {{ ngettext('%(num)s line not recognised', '%(num)s lines not recognised', preview.unknown|length) }}{% endif %}
+        &middot; {{ _('Nothing is saved until you confirm.') }}
+    </p>
+
+    <form method="post" action="{{ url_for('decks.deck_import_apply', deck_id=deck.id) }}" id="import-apply">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="rev" value="{{ deck_rev(deck.id) }}">
+        <input type="hidden" name="mode" value="{{ mode }}">
+        <textarea name="decklist" hidden>{{ text }}</textarea>
+
+        <table class="deck-games-table" id="import-rows">
+            <thead><tr><th>{{ _('Quantity') }}</th><th>{{ _('Card') }}</th><th>{{ _('Printing') }}</th><th>{{ _('Board') }}</th><th>{{ _('Already in the deck') }}</th></tr></thead>
+            <tbody>
+            {% for r in preview.rows %}
+                <tr data-status="{{ r.status }}">
+                    <td>{{ r.quantity }}</td>
+                    <td>{{ r.name }}{% if r.finish != 'Normal' %} <small>({{ r.finish }})</small>{% endif %}
+                        {% if r.categories %}<br><small>{{ r.categories|join(', ') }}</small>{% endif %}
+                        {% if r.tags %}<br><small>#{{ r.tags|join(' #') }}</small>{% endif %}</td>
+                    <td>{{ r.set_code }}{% if r.number %} {{ r.number }}{% endif %}</td>
+                    <td>{{ r.board }}</td>
+                    <td>
+                        {% if r.status == 'existing' %}
+                        {{ r.in_deck }}
+                        <select name="choice_{{ r.index }}" aria-label="{{ _('What to do with %(name)s', name=r.name) }}">
+                            <option value="add"{% if r.default_choice == 'add' %} selected{% endif %}>{{ _('add to the count') }}</option>
+                            <option value="keep"{% if r.default_choice == 'keep' %} selected{% endif %}>{{ _('keep as it is') }}</option>
+                            <option value="set">{{ _('set the count to %(num)s', num=r.quantity) }}</option>
+                        </select>
+                        {% else %}&ndash;{% endif %}
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="5">{{ _('No card was recognised.') }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+
+        {% if preview.unknown %}
+        <h2 class="section-header">{{ _('Not recognised') }}</h2>
+        <p><small>{{ _('These lines are skipped. Fix them in the list below and preview again, or import without them.') }}</small></p>
+        <ul id="import-unknown">{% for u in preview.unknown %}<li>{{ _('line %(num)s', num=u.lineno) }}: <code>{{ u.raw }}</code></li>{% endfor %}</ul>
+        {% endif %}
+
+        <p><label><input type="checkbox" name="snapshot"> {{ _('Save a snapshot of the deck before importing') }}</label></p>
+        <p><button type="submit" class="btn"{% if not preview.rows %} disabled{% endif %}>{{ _('Import') }}</button></p>
+    </form>
+
+    <details{% if preview.unknown %} open{% endif %}>
+        <summary>{{ _('Change the list and preview again') }}</summary>
+        <form method="post" action="{{ url_for('decks.deck_import_preview', deck_id=deck.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="mode" value="{{ mode }}">
+            <textarea name="decklist" rows="12" style="width: 100%; max-width: 700px;" maxlength="204800">{{ text }}</textarea>
+            <p><button type="submit" class="btn">{{ _('Preview again') }}</button></p>
+        </form>
+    </details>
+</main>
+{% endblock %}

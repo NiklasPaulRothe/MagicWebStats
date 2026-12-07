@@ -110,10 +110,10 @@ def test_profile_renders_sections(app, route_user, seeded_players):
     body = resp.data.decode("utf-8")
     # Identity header name (Req 2.1) and a couple of section headings render.
     assert "Alice" in body
-    assert "Letzte Spiele" in body
-    assert "Farbnutzung" in body
+    assert "Recent games" in body
+    assert "Color usage" in body
     # Zero-games player shows a neutral empty state, not a crash (Req 4.5).
-    assert "Noch keine Spiele" in body
+    assert "No games yet" in body
 
 
 @pytest.fixture()

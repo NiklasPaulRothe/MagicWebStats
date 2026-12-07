@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deckdetail.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="dd-page" id="main-content">
+    <h1>{{ _('Comments on my decks') }}</h1>
+    {% if not has_player %}
+    <p class="dd-muted">{{ _('Your account is not linked to a player yet, so you have no decks.') }}</p>
+    {% elif not rows %}
+    <p class="dd-muted" id="my-comments-empty">{{ _('Nobody has commented on your decks yet.') }}</p>
+    {% else %}
+    <ul class="dd-comment-list" id="my-comments">
+        {% for r in rows %}
+        <li class="dd-comment{% if r.unread %} is-unread{% endif %}">
+            <header class="dd-comment__head">
+                <a href="{{ url_for('decks.deck_overview', deck_id=r.deck_id) }}#comment-{{ r.id }}"><strong>{{ r.deck }}</strong></a>
+                &middot; {% if r.deleted_user %}{{ _('deleted user') }}{% else %}{{ r.author }}{% endif %}
+                {% if r.is_reply %}&middot; {{ _('reply') }}{% endif %}
+                <span class="dd-muted">{{ r.created_at|datetime_de }}</span>
+                {% if r.unread %}<span class="dd-badge">{{ _('new') }}</span>{% endif %}
+            </header>
+            <p class="dd-comment__body">{{ r.body }}</p>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</main>
+{% endblock %}

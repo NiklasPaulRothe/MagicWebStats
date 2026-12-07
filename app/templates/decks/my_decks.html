@@ -1,88 +1,222 @@
 {% extends "base.html" %}
 
+{# Full width: no content cap, so large screens get more columns (as the collection page does). #}
+{% block main_inner_class %}app-main__inner--full{% endblock %}
+
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/my_decks.css') }}">
 {% endblock %}
 
 {% block content %}
+{# My Decks (spec S4b). Every active deck of the player is rendered once; decks
+   of other folders are hidden. Sorting, filtering, "search all folders", select
+   mode and moves run in the browser (deck_folders.js). #}
 <main class="my-decks" id="main-content"
       data-create-folder-url="{{ url_for('decks.create_folder') }}"
       data-current-folder-id="{{ current_folder.id if current_folder else '' }}">
     <header class="my-decks-header">
-        <h1>My Decks</h1>
+        <h1>{{ _('My Decks') }}</h1>
 
-        <nav class="my-decks-breadcrumbs" aria-label="Folder path">
+        <nav class="my-decks-breadcrumbs" aria-label="{{ _('Folder path') }}">
             <a href="{{ url_for('decks.my_decks') }}"
-               class="crumb{{ ' crumb-current' if not current_folder }}"
-               data-folder-id="">All Decks</a>
+               class="crumb crumb-drop{{ ' crumb-current' if not current_folder }}"
+               data-folder-id="" data-folder-name="{{ _('All Decks') }}">{{ _('All Decks') }}</a>
             {% for crumb in breadcrumbs %}
             <span class="crumb-sep" aria-hidden="true">/</span>
             <a href="{{ url_for('decks.my_decks', folder_id=crumb.id) }}"
-               class="crumb{{ ' crumb-current' if loop.last }}"
-               data-folder-id="{{ crumb.id }}">{{ crumb.name }}</a>
+               class="crumb crumb-drop{{ ' crumb-current' if loop.last }}"
+               data-folder-id="{{ crumb.id }}" data-folder-name="{{ crumb.name }}">{{ crumb.name }}</a>
             {% endfor %}
         </nav>
 
-        <p class="my-decks-sub">
-            {{ deck_cards|length }} deck{{ '' if deck_cards|length == 1 else 's' }}
-            {% if folder_cards %}· {{ folder_cards|length }} folder{{ '' if folder_cards|length == 1 else 's' }}{% endif %}
+        <p class="my-decks-sub" id="md-count">
+            {{ ngettext('%(num)s deck', '%(num)s decks', here_count) }}
+            {% if folder_cards %}· {{ ngettext('%(num)s folder', '%(num)s folders', folder_cards|length) }}{% endif %}
         </p>
     </header>
 
-    <!-- Folders: small cards above the deck grid. Drop a deck onto one to move
-         it in. An "up" card appears when inside a folder; a "new folder" card
-         is always present. -->
-    <section class="folder-section" aria-label="Folders">
+    <div class="md-layout">
+    {# The folder tree (mockup A): every folder at its depth. Each entry is also a drop target for decks and folders. #}
+    <aside class="md-tree" id="md-tree" aria-label="{{ _('Folders') }}">
+        <button type="button" class="md-tree-toggle" id="md-tree-toggle" aria-pressed="false"
+                title="{{ _('Collapse the folder list') }}" aria-label="{{ _('Collapse the folder list') }}">&laquo;</button>
+        <a class="md-tree-link crumb-drop{{ ' is-current' if not current_folder }}" href="{{ url_for('decks.my_decks') }}"
+           data-folder-id="" data-folder-name="{{ _('All Decks') }}">{{ _('All Decks') }}</a>
+        {% for f in folder_tree %}
+        <a class="md-tree-link crumb-drop{{ ' is-current' if current_folder and current_folder.id == f.id }}"
+           style="--depth: {{ f.path|length }}" href="{{ url_for('decks.my_decks', folder_id=f.id) }}"
+           data-folder-id="{{ f.id }}" data-folder-name="{{ f.name }}">{{ f.name }}<small>{{ f.deck_count }}</small></a>
+        {% endfor %}
+    </aside>
+    <div class="md-center">
+
+    {% if deck_cards %}
+    <section class="md-toolbar" aria-label="{{ _('Sort and filter') }}">
+        <label class="md-field">{{ _('Sort by') }}
+            <select id="md-sort" class="md-input">
+                <option value="name">{{ _('Name') }}</option>
+                <option value="updated">{{ _('Last update') }}</option>
+                <option value="color_identity">{{ _('Color identity') }}</option>
+                <option value="price">{{ _('Price') }}</option>
+                <option value="games">{{ _('Games played') }}</option>
+                <option value="elo">{{ _('Elo') }}</option>
+            </select>
+        </label>
+        <button type="button" class="md-dir" id="md-dir" data-dir="asc"
+                aria-label="{{ _('Toggle sort direction') }}" title="{{ _('Ascending') }}">&#9650;</button>
+        <label class="md-field">{{ _('Name') }}
+            <input type="search" id="md-f-name" class="md-input" autocomplete="off">
+        </label>
+        <label class="md-field">{{ _('Color identity') }}
+            <select id="md-f-identity" class="md-input">
+                <option value="">{{ _('All') }}</option>
+                {% for name in identities %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="md-field">{{ _('Tag') }}
+            <select id="md-f-tag" class="md-input">
+                <option value="">{{ _('All') }}</option>
+                {% for tag in all_tags %}<option value="{{ tag }}">{{ tag }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="md-check"><input type="checkbox" id="md-f-pinned"> {{ _('Pinned only') }}</label>
+        <label class="md-check"><input type="checkbox" id="md-all-folders"> {{ _('Search all folders') }}</label>
+        <button type="button" class="md-btn md-btn--quiet" id="md-f-clear">{{ _('Clear filter') }}</button>
+        <div class="md-toolbar-actions">
+            <button type="button" class="md-btn" id="md-select-toggle" aria-pressed="false">{{ _('Select') }}</button>
+            <a class="md-btn md-btn--primary" href="{{ url_for('decks.deck_new') }}">+ {{ _('New deck') }}</a>
+        </div>
+    </section>
+
+    {# Bulk actions for the selected decks (Requirement 14). #}
+    <section class="md-bulk" id="md-bulk" hidden aria-label="{{ _('Bulk actions') }}">
+        <span class="md-bulk-count" id="md-bulk-count" aria-live="polite"></span>
+        <button type="button" class="md-btn" id="md-select-all">{{ _('Select all visible') }}</button>
+        <label class="md-field md-field--inline">{{ _('Move to') }}
+            <select id="md-bulk-folder" class="md-input">
+                <option value="">{{ _('All Decks') }}</option>
+                {% for f in all_folders %}<option value="{{ f.id }}">{{ f.path|map(attribute='name')|join(' / ') }}</option>{% endfor %}
+            </select>
+        </label>
+        <button type="button" class="md-btn" data-bulk="move">{{ _('Move') }}</button>
+        <button type="button" class="md-btn" data-bulk="pin">{{ _('Pin') }}</button>
+        <button type="button" class="md-btn" data-bulk="unpin">{{ _('Unpin') }}</button>
+        <label class="md-field md-field--inline">{{ _('Tag') }}
+            <input type="text" id="md-bulk-tag" class="md-input" maxlength="255" list="md-tag-list" autocomplete="off">
+        </label>
+        <datalist id="md-tag-list">{% for tag in all_tags %}<option value="{{ tag }}">{% endfor %}</datalist>
+        <button type="button" class="md-btn" data-bulk="add_tag">{{ _('Add tag') }}</button>
+        <button type="button" class="md-btn" data-bulk="remove_tag">{{ _('Remove tag') }}</button>
+        <button type="button" class="md-btn md-btn--danger" data-bulk="archive">{{ _('Archive') }}</button>
+    </section>
+    {% endif %}
+
+    {% if pinned_cards %}
+    {# Pinned decks from every folder, at the root only (Requirement 17.2). #}
+    <section class="md-pinned" aria-label="{{ _('Pinned decks') }}">
+        <h2 class="md-section-title">{{ _('Pinned') }}</h2>
+        <ul class="md-pinned-list" role="list">
+            {% for deck in pinned_cards %}
+            <li class="md-pinned-item">
+                <a class="md-pinned-link" href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">
+                    {% if deck.image %}<img src="{{ deck.image }}" alt="" loading="lazy">{% endif %}
+                    <span class="md-pinned-name">{{ deck.name }}</span>
+                    {% if deck.folder_path %}<span class="md-pinned-path">{{ deck.folder_path|join(' / ') }}</span>{% endif %}
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    <!-- Folders: small cards above the deck grid. Drop a deck or a folder onto
+         one to move it in. An "up" card appears when inside a folder; a "new
+         folder" card is always present. -->
+    <section class="folder-section" aria-label="{{ _('Folders') }}">
         <ul class="folder-grid" role="list">
             {% if current_folder %}
             {# data-folder-name names the parent in the ⋮ "Move to" list. #}
             <li class="folder-card folder-up"
                 data-folder-id="{{ parent_folder_id if parent_folder_id is not none else '' }}"
-                data-folder-name="{{ breadcrumbs[-2].name if breadcrumbs|length > 1 else 'All Decks' }}">
-                <a class="folder-card-link"
+                data-folder-name="{{ breadcrumbs[-2].name if breadcrumbs|length > 1 else _('All Decks') }}">
+                <a class="folder-card-link md-tile" data-up-link="1"
                    href="{{ url_for('decks.my_decks', folder_id=parent_folder_id) if parent_folder_id is not none else url_for('decks.my_decks') }}">
                     <span class="folder-icon" aria-hidden="true">↩</span>
-                    <span class="folder-card-name">Up one level</span>
+                    <span class="folder-card-name">{{ _('Up one level') }}</span>
                 </a>
             </li>
             {% endif %}
 
             {% for folder in folder_cards %}
-            <li class="folder-card folder-item" data-folder-id="{{ folder.id }}" data-folder-name="{{ folder.name }}">
-                <a class="folder-card-link" href="{{ url_for('decks.my_decks', folder_id=folder.id) }}">
+            <li class="folder-card folder-item" data-folder-id="{{ folder.id }}" data-folder-name="{{ folder.name }}"
+                data-shared="{{ '1' if folder.shared else '' }}" draggable="true">
+                <a class="folder-card-link md-tile" href="{{ url_for('decks.my_decks', folder_id=folder.id) }}">
                     <span class="folder-icon" aria-hidden="true">📁</span>
                     <span class="folder-card-titles">
-                        <span class="folder-card-name">{{ folder.name }}</span>
-                        <span class="folder-card-count">{{ folder.deck_count }} deck{{ '' if folder.deck_count == 1 else 's' }}</span>
+                        <span class="folder-card-name">{{ folder.name }}{% if folder.shared %} <span class="md-shared-mark" title="{{ _('Shared with every logged-in user') }}">({{ _('shared') }})</span>{% endif %}</span>
+                        <span class="folder-card-count" data-count="{{ folder.deck_count }}">{{ ngettext('%(num)s deck', '%(num)s decks', folder.deck_count) }}</span>
                     </span>
                 </a>
                 <button type="button" class="item-menu-btn" data-menu-kind="folder"
                         aria-haspopup="menu" aria-expanded="false"
-                        aria-label="Actions for folder {{ folder.name }}">&#8942;</button>
+                        aria-label="{{ _('Actions for folder %(name)s', name=folder.name) }}">&#8942;</button>
             </li>
             {% endfor %}
 
             <li class="folder-card folder-new">
-                <button type="button" class="folder-card-link folder-new-btn" id="new-folder-btn">
+                <button type="button" class="folder-card-link folder-new-btn md-tile" id="new-folder-btn">
                     <span class="folder-icon" aria-hidden="true">+</span>
-                    <span class="folder-card-name">New folder</span>
+                    <span class="folder-card-name">{{ _('New folder') }}</span>
                 </button>
             </li>
         </ul>
     </section>
 
-    {% if deck_cards %}
-    <ul class="deck-grid" role="list">
+    {# Folder summary (Requirement 16) between the folders and the decks. Only the one-line summary is shown;
+       the options, the tokens and the emblems are collapsed. Loaded when the page opens. #}
+    <details class="md-summary" id="md-summary">
+        <summary class="md-summary-bar">
+            <span class="md-summary-title">{{ _('Summary of this folder') if current_folder else _('Summary of all decks') }}</span>
+            <span class="md-summary-line" id="md-summary-line" aria-live="polite"></span>
+        </summary>
+        <div class="md-summary-inner">
+            <div class="md-summary-options">
+                <label class="md-check"><input type="checkbox" id="md-sum-sub" checked> {{ _('Include sub-folders') }}</label>
+                <label class="md-check"><input type="checkbox" id="md-sum-archived"> {{ _('Include archived decks') }}</label>
+            </div>
+            <div class="md-summary-body" id="md-summary-body" aria-live="polite"></div>
+        </div>
+    </details>
+
+    <ul class="deck-grid" role="list" id="md-deck-grid">
         {% for deck in deck_cards %}
-        <li class="deck-card" data-deck-id="{{ deck.id }}" draggable="true">
-            <a class="deck-card-link" href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">
+        {% set here = (deck.folder_id == (current_folder.id if current_folder else none)) %}
+        <li class="deck-card{{ ' is-pinned' if deck.pinned }}" draggable="true"
+            data-deck-id="{{ deck.id }}"
+            data-folder-id="{{ deck.folder_id if deck.folder_id is not none else '' }}"
+            data-name="{{ deck.name }}"
+            data-updated="{{ deck.updated or '' }}"
+            data-color-identity="{{ deck.color_identity }}"
+            data-color-count="{{ deck.color_count }}"
+            data-price="{{ deck.price }}"
+            data-games="{{ deck.games }}"
+            data-elo="{{ deck.elo if deck.elo is not none else '' }}"
+            data-pinned="{{ '1' if deck.pinned else '' }}"
+            data-linked="{{ '1' if deck.linked else '' }}"
+            data-tags="{{ deck.tags|map(attribute='tag')|list|tojson|forceescape }}"
+            {% if not here %}hidden{% endif %}>
+            <label class="md-select-box" hidden>
+                <input type="checkbox" class="md-select-input" aria-label="{{ _('Select %(name)s', name=deck.name) }}">
+            </label>
+            <a class="deck-card-link md-tile" href="{{ url_for('decks.deck_overview', deck_id=deck.id) }}">
                 <div class="deck-card-header">
                     <div class="deck-card-titles">
-                        <span class="deck-card-name">{{ deck.name }}</span>
+                        <span class="deck-card-name">{% if deck.pinned %}<span class="md-pin-mark" title="{{ _('Pinned') }}" aria-label="{{ _('Pinned') }}">&#128204;</span> {% endif %}{{ deck.name }}</span>
                         <span class="deck-card-commander">{{ deck.commander }}</span>
+                        <span class="deck-card-path" hidden>{{ deck.folder_path|join(' / ') if deck.folder_path else _('All Decks') }}</span>
                     </div>
                     {% if deck.color_imgs %}
-                    <div class="deck-card-colors" aria-label="Color identity">
+                    <div class="deck-card-colors" aria-label="{{ _('Color identity') }}">
                         {% for img in deck.color_imgs %}
                         <img class="deck-card-color-icon" src="{{ img }}" alt="" aria-hidden="true">
                         {% endfor %}
@@ -91,21 +225,24 @@
                 </div>
                 <div class="deck-card-art">
                     {% if deck.image %}
-                    <img class="deck-card-img"
-                         src="{{ deck.image }}"
-                         alt="{{ deck.commander }}"
-                         loading="lazy">
+                    <img class="deck-card-img" src="{{ deck.image }}" alt="{{ deck.commander }}" loading="lazy">
                     {% else %}
-                    <div class="deck-card-img deck-card-placeholder">
-                        <span>{{ deck.commander }}</span>
-                    </div>
+                    <div class="deck-card-img deck-card-placeholder"><span>{{ deck.commander }}</span></div>
                     {% endif %}
+                </div>
+                <div class="deck-card-stats">
+                    <span>{{ ngettext('%(num)s game', '%(num)s games', deck.games) }}</span>
+                    {% if deck.elo is not none %}<span>{{ _('Elo %(elo)s', elo=deck.elo) }}</span>{% endif %}
+                    <span>{{ deck.price|eur }}</span>
+                    <span class="md-version" title="{{ _('Current version') }}">v{{ deck.version }}</span>
+                    {% if deck.private %}<span class="md-vis is-private">{{ _('Private') }}</span>{% else %}<span class="md-vis">{{ _('Site-wide') }}</span>{% endif %}
+                    {% if deck.updated_label %}<span title="{{ _('Last update') }}">{{ deck.updated_label }}</span>{% endif %}
                 </div>
                 {% if deck.tags %}
                 <div class="deck-card-footer">
                     <div class="deck-card-tags">
                         {% for tag in deck.tags %}
-                        <span class="deck-card-tag">{{ tag }}</span>
+                        <span class="deck-card-tag{{ ' is-user' if tag.user }}">{{ tag.tag }}</span>
                         {% endfor %}
                     </div>
                 </div>
@@ -115,47 +252,111 @@
                would navigate). Sits top-right, above the color symbols. #}
             <button type="button" class="item-menu-btn" data-menu-kind="deck"
                     aria-haspopup="menu" aria-expanded="false"
-                    aria-label="Actions for {{ deck.name }}">&#8942;</button>
+                    aria-label="{{ _('Actions for %(name)s', name=deck.name) }}">&#8942;</button>
         </li>
         {% endfor %}
+        {# An empty deck card after the last deck, like the "New folder" card. The script keeps it last. #}
+        <li class="deck-new" id="md-new-deck-card">
+            <a class="deck-new-link" href="{{ url_for('decks.deck_new') }}">
+                <span class="deck-new-plus" aria-hidden="true">+</span>
+                <span class="deck-new-label">{{ _('New deck') }}</span>
+            </a>
+        </li>
     </ul>
-    {% else %}
-    <p class="my-decks-empty">
-        {% if current_folder %}This folder has no decks yet. Drag a deck here, or use a deck&#39;s &#8942; menu to move it.{% else %}You don't have any decks yet.{% endif %}
+    <p class="my-decks-empty" id="md-empty"{% if here_count %} hidden{% endif %}
+       data-empty-folder="{{ _('This folder has no decks yet. Drag a deck here, or use a deck&#39;s &#8942; menu to move it.') }}"
+       data-empty-root="{{ _('You don\'t have any decks yet.') }}"
+       data-no-match="{{ _('No decks match the filter.') }}">
+        {% if current_folder %}{{ _('This folder has no decks yet. Drag a deck here, or use a deck&#39;s &#8942; menu to move it.') }}{% else %}{{ _('You don\'t have any decks yet.') }}{% endif %}
     </p>
-    {% endif %}
+
+    </div>
+    </div>
 </main>
+
+<script type="application/json" id="my-decks-data">{{ {'settings': list_settings, 'current_folder_id': current_folder.id if current_folder else none}|tojson }}</script>
 
 <!-- Shared ⋮ action menu (one instance, positioned next to the clicked button
      by deck_folders.js). Lives outside the cards so their overflow can't clip
-     it. Panel 1: actions ("Move to"); panel 2: the folders on this page. -->
-<div class="item-menu" id="item-menu" role="menu" aria-label="Actions" hidden>
+     it. Panel 1: actions; panel 2: the move targets. -->
+<div class="item-menu" id="item-menu" role="menu" aria-label="{{ _('Actions') }}" hidden>
     <div class="item-menu-panel" data-panel="actions">
         <button type="button" class="item-menu-item" role="menuitem" data-action="move">
-            <span>Move to</span><span class="item-menu-chev" aria-hidden="true">&#8250;</span>
+            <span>{{ _('Move to') }}</span><span class="item-menu-chev" aria-hidden="true">&#8250;</span>
         </button>
+        <button type="button" class="item-menu-item" role="menuitem" data-action="pin" data-for="deck">{{ _('Pin') }}</button>
+        <button type="button" class="item-menu-item" role="menuitem" data-action="unpin" data-for="deck">{{ _('Unpin') }}</button>
+        <button type="button" class="item-menu-item" role="menuitem" data-action="tags" data-for="deck">{{ _('Edit tags') }}</button>
+        <button type="button" class="item-menu-item" role="menuitem" data-action="rename" data-for="folder">{{ _('Rename') }}</button>
+        <button type="button" class="item-menu-item" role="menuitem" data-action="share" data-for="folder">{{ _('Share with everyone') }}</button>
+        <button type="button" class="item-menu-item" role="menuitem" data-action="unshare" data-for="folder">{{ _('Stop sharing') }}</button>
+        <button type="button" class="item-menu-item" role="menuitem" data-action="view_shared" data-for="folder">{{ _('Open the shared view') }}</button>
+        <button type="button" class="item-menu-item item-menu-danger" role="menuitem" data-action="delete" data-for="folder">{{ _('Delete') }}</button>
     </div>
     <div class="item-menu-panel" data-panel="move" hidden>
         <button type="button" class="item-menu-item item-menu-back" role="menuitem" data-action="back">
-            <span class="item-menu-chev" aria-hidden="true">&#8249;</span><span>Move to</span>
+            <span class="item-menu-chev" aria-hidden="true">&#8249;</span><span>{{ _('Move to') }}</span>
         </button>
         <div class="item-menu-targets" data-role="targets"></div>
     </div>
 </div>
 
+<!-- Move targets for the ⋮ menu: every folder of the player (so a deck can
+     move anywhere, not only to the folders shown on this page). -->
+<template id="md-folder-targets">
+    <button type="button" class="item-menu-item" role="menuitem" data-target-id="" data-path="">{{ _('All Decks') }}</button>
+    {% for f in all_folders %}
+    <button type="button" class="item-menu-item" role="menuitem" data-target-id="{{ f.id }}"
+            data-path="{{ f.path|map(attribute='id')|join(',') }}">{{ f.path|map(attribute='name')|join(' / ') }}</button>
+    {% endfor %}
+</template>
+
 <!-- New-folder dialog -->
 <div class="folder-dialog-backdrop" id="folder-dialog-backdrop" hidden>
     <div class="folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title">
-        <h2 class="folder-dialog-title" id="folder-dialog-title">New folder</h2>
-        <label class="folder-dialog-label" for="folder-name-input">Folder name</label>
+        <h2 class="folder-dialog-title" id="folder-dialog-title">{{ _('New folder') }}</h2>
+        <label class="folder-dialog-label" for="folder-name-input">{{ _('Folder name') }}</label>
         <input type="text" class="folder-dialog-input" id="folder-name-input" maxlength="255" autocomplete="off">
         <p class="folder-dialog-error" id="folder-dialog-error" hidden></p>
         <div class="folder-dialog-actions">
-            <button type="button" class="btn btn-secondary" id="folder-cancel-btn">Cancel</button>
-            <button type="button" class="btn btn-primary" id="folder-create-btn">Create</button>
+            <button type="button" class="btn btn-secondary" id="folder-cancel-btn">{{ _('Cancel') }}</button>
+            <button type="button" class="btn btn-primary" id="folder-create-btn">{{ _('Create') }}</button>
         </div>
     </div>
 </div>
 
+<!-- Shared dialog for rename, delete confirmation and deck tags (filled by deck_folders.js). -->
+<div class="folder-dialog-backdrop" id="md-dialog-backdrop" hidden>
+    <div class="folder-dialog" role="dialog" aria-modal="true" aria-labelledby="md-dialog-title">
+        <h2 class="folder-dialog-title" id="md-dialog-title"></h2>
+        <div class="md-dialog-body" id="md-dialog-body"></div>
+        <p class="folder-dialog-error" id="md-dialog-error" hidden></p>
+        <div class="folder-dialog-actions">
+            <button type="button" class="btn btn-secondary" id="md-dialog-cancel">{{ _('Cancel') }}</button>
+            <button type="button" class="btn btn-primary" id="md-dialog-ok"></button>
+        </div>
+    </div>
+</div>
+
+<script>
+// Collapse the folder list to a narrow strip; the choice is remembered in this browser.
+(function () {
+    var layout = document.querySelector('.md-layout'), btn = document.getElementById('md-tree-toggle');
+    if (!layout || !btn) { return; }
+    var KEY = 'mtgstats.mydecks.tree.collapsed';
+    function apply(collapsed) {
+        layout.classList.toggle('is-tree-collapsed', collapsed);
+        btn.setAttribute('aria-pressed', collapsed ? 'true' : 'false');
+        btn.textContent = collapsed ? '\u00bb' : '\u00ab';
+    }
+    try { apply(localStorage.getItem(KEY) === '1'); } catch (e) { /* storage blocked */ }
+    btn.addEventListener('click', function () {
+        var next = !layout.classList.contains('is-tree-collapsed');
+        apply(next);
+        try { localStorage.setItem(KEY, next ? '1' : '0'); } catch (e) { /* ignore */ }
+    });
+})();
+</script>
 <script src="{{ url_for('static', filename='js/deck_folders.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/card_preview.js') }}" defer></script>
 {% endblock %}

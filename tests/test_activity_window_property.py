@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from hypothesis import given, settings, HealthCheck
 from hypothesis import strategies as st
 
-from app.models import Player, Game, Participant, Deck, ColorIdentity
+from app.models import Player, Game, Participant, StatsDeck, ColorIdentity
 from app.api.queries import get_player_stats
 
 
@@ -115,7 +115,7 @@ def test_activity_window_filtering(app, db_session, data):
         # Clean relevant tables (order matters for FK constraints)
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -138,14 +138,13 @@ def test_activity_window_filtering(app, db_session, data):
             db_session.add(player)
 
             # Create a deck for this player
-            deck = Deck(
+            deck = StatsDeck(
                 id=deck_id_counter,
                 name=f"Deck_{name}",
                 active=True,
                 commander="TestCommander",
                 player_id=player_id_counter,
                 color_identity="TestCI",
-                cedh=False,
             )
             db_session.add(deck)
             db_session.flush()

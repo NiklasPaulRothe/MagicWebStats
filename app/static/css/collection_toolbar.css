@@ -1,0 +1,197 @@
+/* Collection page: header, section tabs, filter rail, bar above the cards, chips and the bulk strip.
+   Theme tokens only (theme.css). The site-wide rules of basic.css for form, label, input, button, section and
+   links are reset inside .collection, as on the card package pages. The cards (collection.css) are unchanged. */
+
+.collection { width: 100%; box-sizing: border-box; }
+
+/* ── Reset of the site-wide form rules inside the page ────────────────────────────────────────── */
+.collection form.cl-inline, .collection form.cl-viewsave, .collection form.cl-vis-form, .collection form.collection-bulk,
+.collection form.collection-import-form {
+    max-width: none; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none;
+}
+.collection form.cl-inline { display: inline; }
+.collection label { margin: 0; font-weight: var(--fw-normal); }
+.collection section.cl-sec, .collection section.cl-main { margin: 0; padding: 0; background: none; box-shadow: none; }
+
+/* ── Buttons, inputs ──────────────────────────────────────────────────────────────────────────── */
+.collection .cl-btn, .app-main .collection a.cl-btn:link, .app-main .collection a.cl-btn:visited {
+    display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 16px; margin: 0;
+    box-sizing: border-box; width: auto; background: var(--color-surface-2); border: 1px solid var(--accent-border);
+    border-radius: 8px; color: var(--color-text-strong); font: inherit; font-size: var(--fs-sm); text-decoration: none;
+    cursor: pointer; list-style: none; transition: none;
+}
+.collection .cl-btn::-webkit-details-marker { display: none; }
+.collection .cl-btn:hover, .app-main .collection a.cl-btn:hover { color: var(--color-accent); border-color: var(--color-accent); background: var(--color-surface-2); }
+.collection .cl-primary, .collection button.cl-primary { background: var(--color-accent); border-color: var(--color-accent); color: #141414; font-weight: var(--fw-semibold); }
+.collection .cl-primary:hover, .collection button.cl-primary:hover { color: #141414; background: var(--color-accent); filter: brightness(1.1); }
+.collection .cl-btn:focus-visible, .collection .cl-input:focus-visible, .collection .cl-search:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+.collection .cl-input, .collection .cl-search, .collection select.cl-mini {
+    box-sizing: border-box; width: 100%; max-width: none; margin: 0; padding: 7px 10px; background: #141414;
+    border: 1px solid var(--accent-border); border-radius: 6px; color: var(--color-text-strong); font: inherit; font-size: var(--fs-sm);
+}
+.collection .cl-bar .cl-input { width: auto; height: 40px; padding: 0 10px; background: var(--color-surface-2); border-radius: 8px; }
+.collection .cl-bar .cl-dir { width: 56px; padding: 0 6px; }
+.collection .cl-bar .cl-per { width: 70px; }
+.collection .cl-search { height: 40px; border-radius: 8px; padding: 0 14px; min-width: 14rem; flex: 1 1 18rem; max-width: 30rem; }
+.collection .cl-search::placeholder { color: var(--color-faint); }
+.collection select.cl-mini { width: auto; padding: 1px 4px; font-size: var(--fs-xs); border-radius: 4px; }
+.collection .cl-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--color-muted); white-space: nowrap; }
+.collection .cl-check input { margin: 0; accent-color: var(--color-accent); }
+.collection .cl-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--color-muted); }
+.collection .cl-link { background: none; border: 0; padding: 0; margin: 0; color: var(--color-accent); font: inherit; font-size: var(--fs-xs); cursor: pointer; text-decoration: underline; }
+
+/* ── Pop-overs (details with a panel) ─────────────────────────────────────────────────────────── */
+.collection .cl-pop {
+    position: absolute; z-index: 40; margin-top: 6px; padding: var(--space-3); background: var(--color-surface);
+    border: 1px solid var(--color-accent); border-radius: 10px; box-shadow: var(--shadow-md); box-sizing: border-box;
+}
+
+/* ── Header ───────────────────────────────────────────────────────────────────────────────────── */
+.collection .cl-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-4); }
+.collection .cl-head h1 { margin: 0; color: var(--color-accent); font-size: var(--fs-xl); }
+.collection .cl-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0 0; color: var(--color-muted); font-size: var(--fs-sm); position: relative; }
+.collection .cl-gold { color: var(--color-accent); font-weight: var(--fw-semibold); }
+.collection .cl-vis { position: relative; display: inline; }
+.collection .cl-vis > summary { display: inline; color: var(--color-accent); text-decoration: underline; cursor: pointer; list-style: none; }
+.collection .cl-vis > summary::-webkit-details-marker { display: none; }
+.collection .cl-vis-form { width: 300px; display: flex; flex-direction: column; gap: var(--space-2); }
+.collection .cl-vis-form select { width: 100%; }
+.collection .cl-head-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; position: relative; }
+.collection .cl-import { position: relative; border: 0; background: none; padding: 0; width: auto; }
+.collection .cl-import[open] { width: auto; }
+.collection .cl-import[open] .collection-import-summary { border-bottom: 1px solid var(--accent-border); color: var(--color-accent); }
+.collection .cl-import .cl-pop { right: 0; width: min(520px, 90vw); }
+.collection .cl-import .collection-import-summary::before { content: none; }
+
+/* ── Layout: rail and the rest ────────────────────────────────────────────────────────────────── */
+.collection .cl-getform { display: none; }
+.collection .cl-layout { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.collection .cl-layout.rail-hidden { grid-template-columns: minmax(0, 1fr); }
+.collection .cl-layout.rail-hidden .cl-rail { display: none; }
+@media (max-width: 900px) { .collection .cl-layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Filter rail ──────────────────────────────────────────────────────────────────────────────── */
+.collection .cl-rail { background: var(--color-surface); border: 1px solid var(--accent-border); border-radius: 10px; padding: var(--space-3) var(--space-4); box-sizing: border-box; }
+.collection .cl-rail-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--space-2); }
+.collection .cl-rail-head h2 { margin: 0; font-size: var(--fs-md); color: var(--color-text-strong); }
+.app-main .collection a.cl-clear:link, .app-main .collection a.cl-clear:visited { color: var(--color-muted); font-size: var(--fs-xs); text-decoration: underline; }
+.collection .cl-sec { padding: var(--space-3) 0; border-top: 1px solid var(--accent-border); }
+.collection .cl-rail-head + .cl-sec { border-top: 0; padding-top: 0; }
+.collection .cl-sec-title, .collection .cl-acc-body h4 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 var(--space-2); color: var(--color-accent); font-size: 11px; font-weight: var(--fw-semibold); letter-spacing: .05em; text-transform: uppercase; }
+.collection .cl-acc-body h4 { margin-top: var(--space-2); }
+.collection .cl-chiprow { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Pills: a checkbox (or a link) that looks like a chip. */
+.collection .cl-pill { position: relative; display: inline-flex; margin: 0; cursor: pointer; }
+.collection .cl-pill input, .collection .cl-pip input, .collection .cl-seg input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+.collection .cl-pill span, .app-main .collection .cl-pill-link:link, .app-main .collection .cl-pill-link:visited, .collection button.cl-pill-link {
+    display: inline-flex; align-items: center; padding: 3px 11px; margin: 0; font: inherit; font-size: var(--fs-xs); line-height: 1.4;
+    color: var(--color-text); background: #141414; border: 1px solid var(--accent-border); border-radius: 999px; text-decoration: none; cursor: pointer;
+}
+.collection .cl-pill:hover span, .collection .cl-pill-link:hover { border-color: var(--color-accent); }
+.collection .cl-pill input:checked + span, .app-main .collection .cl-pill-link.is-active { background: #2a2312; border-color: var(--color-accent); color: var(--color-accent); }
+.collection .cl-pill input:focus-visible + span, .collection .cl-pip input:focus-visible + span, .collection .cl-seg input:focus-visible + span { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.collection button.cl-pill-link.is-default { border-style: dashed; }
+
+/* Colour pips */
+.collection .cl-pips { display: flex; gap: 8px; }
+.collection .cl-pip { position: relative; margin: 0; cursor: pointer; }
+.collection .cl-pip span { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; font-size: 11px; font-weight: 700; color: #141414; border: 1px solid #3a3320; box-sizing: border-box; }
+.collection .cl-pip-W span { background: #f4efd8; }
+.collection .cl-pip-U span { background: #5b9bd5; }
+.collection .cl-pip-B span { background: #6b5a6e; color: #eee; }
+.collection .cl-pip-R span { background: #d36b4f; }
+.collection .cl-pip-G span { background: #5aa469; }
+.collection .cl-pip-C span { background: #b7b7b7; }
+.collection .cl-pip input:not(:checked) + span { opacity: .45; }
+.collection .cl-pip input:checked + span { box-shadow: 0 0 0 3px var(--color-accent); }
+
+/* Collapsible sections */
+.collection .cl-acc { border-top: 1px solid var(--accent-border); }
+.collection .cl-acc > summary { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) 0; cursor: pointer; list-style: none; color: var(--color-text-strong); font-size: var(--fs-sm); }
+.collection .cl-acc > summary::-webkit-details-marker { display: none; }
+.collection .cl-acc > summary::after { content: "+"; color: var(--color-muted); }
+.collection .cl-acc[open] > summary::after { content: "\2212"; }
+.collection .cl-dot { width: 8px; height: 8px; margin-left: 8px; margin-right: auto; border-radius: 50%; background: var(--color-accent); display: inline-block; }
+.collection .cl-acc-body { padding: 0 0 var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.collection .cl-ranges { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.collection .cl-apply { width: 100%; margin-top: var(--space-2); }
+.collection .cl-layout.cl-js .cl-apply { display: none; }
+
+/* Saved views */
+.collection .cl-views { margin-top: var(--space-2); }
+.collection .cl-views > summary { cursor: pointer; color: var(--color-muted); font-size: var(--fs-xs); }
+.collection .cl-viewsave { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
+.collection .cl-viewlist { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-xs); }
+.collection .cl-viewlist li { display: flex; flex-direction: column; gap: 2px; }
+.collection .cl-viewname { color: var(--color-text-strong); }
+.collection .cl-viewacts { display: flex; gap: 10px; }
+
+/* ── Bar above the cards ──────────────────────────────────────────────────────────────────────── */
+.collection .cl-main { min-width: 0; }
+.collection .cl-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: var(--space-3); }
+.collection .cl-railtoggle { height: 40px; }
+.collection .cl-railtoggle[hidden] { display: none; }
+.collection .cl-sort { display: inline-flex; gap: 6px; }
+.collection .cl-then { position: relative; }
+.collection .cl-then > summary { cursor: pointer; list-style: none; color: var(--color-accent); font-size: var(--fs-xs); text-decoration: underline; white-space: nowrap; }
+.collection .cl-then > summary::-webkit-details-marker { display: none; }
+.collection .cl-then .cl-pop { display: flex; gap: 6px; left: 0; }
+.collection .cl-seg { display: inline-flex; padding: 3px; background: var(--color-surface); border: 1px solid var(--accent-border); border-radius: 8px; }
+.collection .cl-seg label { position: relative; margin: 0; cursor: pointer; }
+.collection .cl-seg span { display: inline-flex; align-items: center; height: 32px; padding: 0 16px; border-radius: 6px; color: var(--color-muted); font-size: var(--fs-sm); }
+.collection .cl-seg input:checked + span { background: var(--color-accent); color: #141414; font-weight: var(--fw-semibold); }
+
+/* ── Chips of the active filters and the result line ──────────────────────────────────────────── */
+.collection .cl-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: var(--space-2); }
+.app-main .collection a.cl-chip:link, .app-main .collection a.cl-chip:visited { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; background: #2a2312; border: 1px solid var(--color-accent); border-radius: 999px; color: var(--color-accent); font-size: var(--fs-xs); text-decoration: none; }
+.app-main .collection a.cl-chip:hover { background: #3a2f14; font-weight: inherit; }
+.collection .cl-results { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 var(--space-3); color: var(--color-muted); font-size: var(--fs-xs); }
+
+/* ── Bulk strip: shown while cards are ticked (the page script adds .cb-js) ───────────────────── */
+.collection form.collection-bulk { margin: 0; }
+.collection .cb-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 14px; margin-bottom: var(--space-3); background: #2a2312; border: 1px solid var(--color-accent); border-radius: 8px; }
+.collection .cb-js .cb-strip { display: none; }
+.collection .cb-js .cb-strip.is-open { display: flex; }
+.collection .cb-js #cb-action { display: none; }
+.collection .cb-selected { color: var(--color-accent); }
+.collection .cb-selected strong { font-weight: 700; }
+.collection .cb-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.collection .cb-actions .cl-input { width: auto; }
+.collection .cb-actions .cl-input[hidden], .collection .cb-actions .cl-btn[hidden] { display: none; }
+.collection .cb-pills { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+.collection .cb-pills[hidden] { display: none; }
+.collection .cb-js .cb-actions { margin-left: 0; order: 3; }
+.collection .cl-pillbtn { display: inline-flex; align-items: center; height: 28px; padding: 0 14px; margin: 0; box-sizing: border-box; background: var(--color-surface-2); border: 1px solid var(--accent-border); border-radius: 14px; color: var(--color-text-strong); font: inherit; font-size: var(--fs-xs); cursor: pointer; list-style: none; }
+.collection .cl-pillbtn::-webkit-details-marker { display: none; }
+.collection .cl-pillbtn:hover, .collection .cl-pillbtn.is-chosen { border-color: var(--color-accent); color: var(--color-accent); }
+.collection .cl-pillbtn.cl-danger { background: #3a1a1a; border-color: #c0504d; color: #e48a87; }
+.collection .cb-more { position: relative; }
+.collection .cb-more .cl-pop { display: flex; flex-direction: column; gap: 4px; left: 0; min-width: 150px; padding: 6px; }
+.collection .cb-more .cl-pop button { background: none; border: 0; color: var(--color-text-strong); font: inherit; font-size: var(--fs-xs); text-align: left; padding: 5px 8px; border-radius: 6px; cursor: pointer; margin: 0; }
+.collection .cb-more .cl-pop button:hover { background: var(--color-surface-3); color: var(--color-accent); }
+
+/* ── Table view ───────────────────────────────────────────────────────────────────────────────── */
+/* A table row also has the class .collection-card (the popup script finds the entry by it), and the picture
+   tiles make that class a flex column. A row must stay a table row. */
+.collection table.collection-table tr.collection-card { display: table-row; }
+.collection .cl-tablewrap { overflow-x: auto; border: 1px solid var(--accent-border); border-radius: 10px; background: var(--color-surface); }
+.collection .cl-tablewrap table.collection-table { margin: 0; border: 0; width: 100%; }
+.collection table.collection-table th { position: sticky; top: 0; background: var(--color-surface-2); color: var(--color-accent); font-size: var(--fs-xs); font-weight: var(--fw-semibold); text-transform: none; white-space: nowrap; }
+.collection table.collection-table td { white-space: nowrap; color: var(--color-text); vertical-align: middle; }
+.collection table.collection-table td:nth-child(2) { white-space: normal; min-width: 12rem; color: var(--color-text-strong); }
+.collection table.collection-table tr.collection-card.is-selected { background: rgba(217, 169, 59, 0.12); }
+.collection table.collection-table input[type="checkbox"] { margin: 0; accent-color: var(--color-accent); }
+
+/* ── Select box under each picture: on the same line in every row of cards ────────────────────── */
+/* The cards of a grid row are as tall as the tallest one (grid items stretch). The info block fills the rest of
+   the card and the last line (the select box) is pushed to its bottom, so a card without tags or location lines up
+   with one that has them. */
+.collection .collection-grid { align-items: stretch; }
+.collection .collection-grid > .collection-card { height: 100%; }
+.collection .collection-grid .collection-card-info { flex: 1 1 auto; }
+.collection .collection-grid .collection-card-info > .collection-card-footer:last-child { margin-top: auto; }
+
+/* A ticked card */
+.collection .collection-card.is-selected .collection-card-img { outline: 2px solid var(--color-accent); outline-offset: 0; }

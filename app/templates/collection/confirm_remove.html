@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection collection-page-narrow" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Remove from the collection?') }}</h1>
+    </header>
+    <p id="confirm-remove-text">{{ _('This removes %(entries)s entries (%(cards)s cards) for good. There is no undo.', entries=entries, cards=cards) }}</p>
+    {% if decks %}
+    <p class="collection-warning">{{ _('These decks mark copies as "in deck" that you will no longer own, so they show the card as missing a copy:') }}
+        {% for d in decks %}<a href="{{ url_for('decks.deck_overview', deck_id=d.id) }}">{{ d.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
+    <p><a href="{{ url_for('collection.collection_export') }}?preset=site&download=1">{{ _('Download a backup of your collection first') }}</a></p>
+    <form method="post" action="{{ url_for('collection.collection_bulk') }}" class="cf-plain">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="remove">
+        <input type="hidden" name="confirm" value="1">
+        <input type="hidden" name="back" value="{{ back }}">
+        {% for i in ids %}<input type="hidden" name="entry_id" value="{{ i }}">{% endfor %}
+        <button type="submit" class="btn">{{ _('Remove') }}</button>
+        <a href="{{ back }}">{{ _('Cancel') }}</a>
+    </form>
+</main>
+{% endblock %}

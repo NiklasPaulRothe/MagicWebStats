@@ -6,327 +6,115 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/autocomplete.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection_toolbar.css') }}">
 {% endblock %}
 
 {% block content %}
-{# Status labels + a sort rank (free copies first, then fully-committed, then
-   over-committed) for the availability sort. #}
-{% set status_rank = {
-    'owned_spare_available': '0',
-    'owned_in_deck': '1',
-    'owned_no_copy_available': '2',
-    'owned_different_printing_available': '3',
-    'not_owned': '4',
-} %}
 <main class="collection" id="main-content">
-    <header class="collection-header">
-        <h1>My Collection</h1>
-        <p class="collection-sub">
-            {{ total_cards }} card{{ '' if total_cards == 1 else 's' }}
-            {% if total_value is not none %}
-            &middot; <span class="collection-total-value">{{ '%.2f'|format(total_value) }} &euro;</span> total
+    {# Header (title, totals, visibility, the three actions) and the section tabs. Layout of the toolbar: the filter
+       rail and the bar above the cards are in _browse.html. #}
+    <header class="cl-head">
+        <div class="cl-head-main">
+            <h1>{{ _('My Collection') }}</h1>
+            {% if has_player %}
+            {% set shown = whole if whole is not none else data %}
+            <p class="cl-sub collection-sub">
+                <span>{{ ngettext('%(num)s card', '%(num)s cards', shown.cards) }}</span>
+                {% if shown.value is not none %}&middot; <span class="cl-gold collection-total-value">{{ '%.2f'|format(shown.value) }} &euro;</span>{% endif %}
+                &middot; <span>{{ _('Visibility: %(who)s', who=_('every logged-in user') if current_user.collection_visible else _('only me')) }}</span>
+                <details class="cl-vis" id="collection-visibility-box">
+                    <summary>{{ _('change') }}</summary>
+                    <form method="post" action="{{ url_for('collection.collection_visibility') }}" class="cl-pop cl-vis-form" id="collection-visibility">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label>{{ _('Who can see my collection') }}
+                            <select name="visible">
+                                <option value="0"{% if not current_user.collection_visible %} selected{% endif %}>{{ _('only me') }}</option>
+                                <option value="1"{% if current_user.collection_visible %} selected{% endif %}>{{ _('every logged-in user') }}</option>
+                            </select>
+                        </label>
+                        <button type="submit" class="cl-btn cl-primary">{{ _('Save') }}</button>
+                        {% if current_user.collection_visible %}<a href="{{ url_for('collection.collection_of', player_id=current_user.player_id) }}">{{ _('See what others see') }}</a>{% endif %}
+                    </form>
+                </details>
+            </p>
             {% endif %}
-        </p>
-    </header>
-
-    {% if not has_player %}
-    <p class="collection-empty">
-        Your account isn't linked to a player yet, so there's no collection to
-        show. Link a player to your account to import a collection.
-    </p>
-    {% else %}
-
-    <div class="collection-toolbar">
-        {# Collapsible import: just a small button until expanded. Uses native
-           <details> so it needs no JS. #}
-        <div class="collection-actions">
-        <details class="collection-import">
-            <summary class="collection-import-summary">Import CSV</summary>
-            <div class="collection-import-body">
+        </div>
+        {% if has_player %}
+        <div class="cl-head-actions collection-actions">
+            <button type="button" class="cl-btn cl-primary collection-add-open" id="ca-open"
+                    aria-haspopup="dialog" aria-controls="ca-modal">{{ _('+ Add card') }}</button>
+            {# Collapsible import: a button that opens a panel under it. Native <details>, so it needs no JS. #}
+            <details class="collection-import cl-import">
+            <summary class="cl-btn collection-import-summary">{{ _('Import CSV') }}</summary>
+            <div class="collection-import-body cl-pop">
                 <form method="post"
                       action="{{ url_for('collection.import_collection') }}"
                       enctype="multipart/form-data"
                       class="collection-import-form" id="collection-import-form"
-                      data-total-cards="{{ total_cards }}">
+                      data-total-cards="{{ shown.cards }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                     <div class="ci-section">
-                        <span class="ci-heading">Supported files</span>
-                        <ul class="ci-formats">
-                            <li>Archidekt collection export (CSV)</li>
-                            <li>ManaBox single folder export (CSV)</li>
-                        </ul>
+                        <label class="ci-heading" for="csv_format">{{ _('File format') }}</label>
+                        <select id="csv_format" name="format">
+                            <option value="auto" selected>{{ _('Detect it') }}</option>
+                            <option value="archidekt">{{ _('Archidekt') }}</option>
+                            <option value="manabox">{{ _('ManaBox') }}</option>
+                            <option value="moxfield">{{ _('Moxfield') }}</option>
+                            <option value="deckbox">{{ _('Deckbox') }}</option>
+                            <option value="generic">{{ _('Other CSV (choose the columns)') }}</option>
+                        </select>
                     </div>
 
                     <div class="ci-section">
-                        <label class="ci-heading" for="csv_file">File</label>
+                        <label class="ci-heading" for="csv_file">{{ _('File') }}</label>
                         <input type="file" id="csv_file" name="csv_file" accept=".csv" required class="ci-file">
                     </div>
 
                     <fieldset class="ci-section ci-modes">
-                        <legend class="ci-heading">Import mode</legend>
+                        <legend class="ci-heading">{{ _('Import mode') }}</legend>
                         <label class="ci-mode">
-                            <input type="radio" name="mode" value="replace" checked>
+                            <input type="radio" name="mode" value="add" checked>
                             <span>
-                                <span class="ci-mode-title">Replace collection</span>
-                                <span class="ci-mode-desc">The file becomes your whole collection. Cards not in the file are removed.</span>
+                                <span class="ci-mode-title">{{ _('Add to collection') }}</span>
+                                <span class="ci-mode-desc">{{ _('Adds the file&#39;s cards to what you already have. Matching cards increase their count.') }}</span>
                             </span>
                         </label>
                         <label class="ci-mode">
-                            <input type="radio" name="mode" value="add">
+                            <input type="radio" name="mode" value="replace">
                             <span>
-                                <span class="ci-mode-title">Add to collection</span>
-                                <span class="ci-mode-desc">Adds the file&#39;s cards to what you already have. Matching cards increase their count.</span>
+                                <span class="ci-mode-title">{{ _('Replace collection') }}</span>
+                                <span class="ci-mode-desc">{{ _('The file becomes your whole collection. Cards not in the file are removed. The preview offers a backup download first.') }}</span>
                             </span>
                         </label>
                     </fieldset>
 
                     <p class="ci-note">
-                        Cards whose exact printing isn&#39;t in the database yet are skipped and listed after the import.
+                        {{ _('Cards whose exact printing isn&#39;t in the database yet are skipped and listed after the import.') }}
                     </p>
 
                     <div class="ci-actions">
-                        <button type="submit" class="collection-import-btn">Import</button>
+                        <button type="submit" class="collection-import-btn">{{ _('Import') }}</button>
                     </div>
                 </form>
             </div>
-        </details>
-
-        <button type="button" class="collection-add-open" id="ca-open"
-                aria-haspopup="dialog" aria-controls="ca-modal">+ Add card</button>
-        </div>
-
-        {% if cards %}
-        <div class="collection-sort">
-            <label for="sort-field" class="collection-sort-label">Sort</label>
-            <select id="sort-field" class="collection-sort-select">
-                <option value="name">Alphabetic</option>
-                <option value="price">Price</option>
-                <option value="edition">Edition</option>
-                <option value="type">Type</option>
-                <option value="status">Availability</option>
-            </select>
-            <button type="button" id="sort-dir" class="collection-sort-dir"
-                    data-dir="asc" aria-label="Toggle sort direction"
-                    title="Ascending">&#9650;</button>
-
-            <label for="search-name" class="collection-sort-label">Search</label>
-            <input type="search" id="search-name" class="collection-search-input"
-                   placeholder="Card name" autocomplete="off">
-
-            <label for="page-size" class="collection-sort-label">Show</label>
-            <select id="page-size" class="collection-sort-select">
-                <option value="50" selected>50</option>
-                <option value="100">100</option>
-                <option value="150">150</option>
-            </select>
+            </details>
+            <a class="cl-btn" href="{{ url_for('collection.collection_export') }}?{{ request.query_string.decode('utf-8', 'ignore') }}">{{ _('Export') }}</a>
         </div>
         {% endif %}
-    </div>
+    </header>
 
-    {% if cards %}
-    {# Paging is client-side (after sort + search over ALL cards). Cards past
-       the first page start hidden so the initial render isn't the whole list. #}
-    <nav class="collection-pager" data-pager aria-label="Collection pages (top)">
-        <button type="button" class="collection-pager-btn" data-page="prev">&lsaquo; Previous</button>
-        <span class="collection-pager-status" data-role="status" aria-live="polite"></span>
-        <button type="button" class="collection-pager-btn" data-page="next">Next &rsaquo;</button>
-    </nav>
-    <ul class="collection-grid" role="list" id="collection-grid">
-        {% for card in cards %}
-        <li class="collection-card"{% if loop.index > 50 %} hidden{% endif %}
-            {% if card.card_id %}data-card-id="{{ card.card_id }}"{% endif %}
-            data-entry-id="{{ card.id }}"
-            data-count="{{ card.count }}"
-            data-finish="{{ card.finish }}"
-            data-condition="{{ card.condition }}"
-            data-language="{{ card.language }}"
-            data-set-label="{{ card.set_name or card.set_code or '' }}"
-            data-name="{{ card.name|lower }}"
-            data-price="{{ '%.2f'|format(card.price) if card.price is not none else '' }}"
-            data-edition="{{ (card.set_name or card.set_code or '')|lower }}"
-            data-type="{{ (card.type_line or '')|lower }}"
-            data-status="{{ card.status }}"
-            data-status-rank="{{ status_rank.get(card.status, '9') }}">
-            {% set is_foil = card.finish and card.finish|lower in ['foil', 'etched'] %}
-            <div class="collection-card-art{% if is_foil %} is-foil{% endif %}">
-                {% if card.image %}
-                <img class="collection-card-img"
-                     src="{{ card.image }}"
-                     alt="{{ card.name }}"
-                     loading="lazy">
-                {% else %}
-                <div class="collection-card-img collection-card-placeholder">
-                    <span>{{ card.name }}</span>
-                </div>
-                {% endif %}
-                {% if card.count > 1 %}
-                <span class="collection-card-qty" aria-hidden="true">{{ card.count }}</span>
-                {% endif %}
-                {% if is_foil %}
-                <span class="collection-card-foil" title="{{ card.finish }}">{{ card.finish }}</span>
-                {% endif %}
-            </div>
-            <div class="collection-card-info">
-                <span class="collection-card-name">{{ card.name }}</span>
-                <span class="collection-card-set">
-                    {{ card.set_name or card.set_code or '' }}
-                    {%- if card.collector_number %} &middot; #{{ card.collector_number }}{% endif %}
-                </span>
-                <span class="collection-card-footer">
-                    <span class="collection-card-count">x{{ card.count }}</span>
-                    <span class="collection-card-price">
-                        {% if card.price is not none %}{{ '%.2f'|format(card.price) }} &euro;{% else %}&mdash;{% endif %}
-                    </span>
-                </span>
-            </div>
-        </li>
-        {% endfor %}
-    </ul>
-    <p class="collection-empty" id="collection-no-match" hidden>No cards match your search.</p>
-    <nav class="collection-pager" data-pager aria-label="Collection pages (bottom)">
-        <button type="button" class="collection-pager-btn" data-page="prev">&lsaquo; Previous</button>
-        <span class="collection-pager-status" data-role="status"></span>
-        <button type="button" class="collection-pager-btn" data-page="next">Next &rsaquo;</button>
-    </nav>
-    {% else %}
+    {% if not has_player %}
     <p class="collection-empty">
-        Your collection is empty. Use "Import CSV" above to get started.
+        {{ _('Your account isn\'t linked to a player yet, so there\'s no collection to show. Link a player to your account to import a collection.') }}
     </p>
-    {% endif %}
+    {% else %}
+
+    {# Filter rail, bar above the cards and the server-side list (spec S10a). #}
+    {% include 'collection/_browse.html' %}
 
     {% endif %}
 </main>
-
-<script>
-(function () {
-    'use strict';
-    var grid = document.getElementById('collection-grid');
-    var field = document.getElementById('sort-field');
-    var dirBtn = document.getElementById('sort-dir');
-    var searchInput = document.getElementById('search-name');
-    if (!grid || !field || !dirBtn) {
-        return;
-    }
-
-    // Numeric for price (blank prices sort last regardless of direction) and
-    // for the availability rank; string compare for the rest.
-    function sortCards() {
-        var key = field.value;
-        var asc = dirBtn.getAttribute('data-dir') === 'asc';
-        var cards = Array.prototype.slice.call(
-            grid.querySelectorAll('.collection-card'));
-
-        cards.sort(function (a, b) {
-            if (key === 'price') {
-                var av = a.getAttribute('data-price');
-                var bv = b.getAttribute('data-price');
-                var aEmpty = av === '';
-                var bEmpty = bv === '';
-                if (aEmpty && bEmpty) return 0;
-                if (aEmpty) return 1;   // missing price always last
-                if (bEmpty) return -1;
-                return (asc ? 1 : -1) * (parseFloat(av) - parseFloat(bv));
-            }
-            if (key === 'status') {
-                var ar = parseInt(a.getAttribute('data-status-rank'), 10);
-                var br = parseInt(b.getAttribute('data-status-rank'), 10);
-                return (asc ? 1 : -1) * (ar - br);
-            }
-            var as = a.getAttribute('data-' + key) || '';
-            var bs = b.getAttribute('data-' + key) || '';
-            return (asc ? 1 : -1) * as.localeCompare(bs);
-        });
-
-        cards.forEach(function (c) { grid.appendChild(c); });
-        page = 1;   // a new order starts at the first page
-        renderPage();
-    }
-
-    // Live name search: match the query as a substring anywhere in the card
-    // name (case-insensitive; data-name is already lower-cased). Filtering only
-    // starts at 3+ characters; below that, every card is shown. The match is
-    // stored on the card; renderPage() decides what's visible on this page.
-    function applySearch() {
-        if (!searchInput) { return; }
-        var q = searchInput.value.trim().toLowerCase();
-        var active = q.length >= 3;
-        grid.querySelectorAll('.collection-card').forEach(function (c) {
-            var name = c.getAttribute('data-name') || '';
-            c.setAttribute('data-match', (active && name.indexOf(q) === -1) ? '0' : '1');
-        });
-        page = 1;
-        renderPage();
-    }
-
-    // ── Paging (50 / 100 / 150 per page) over the sorted + searched list ──
-    var pageSizeSel = document.getElementById('page-size');
-    var pagers = Array.prototype.slice.call(document.querySelectorAll('[data-pager]'));
-    var noMatch = document.getElementById('collection-no-match');
-    var page = 1;
-
-    function pageSize() {
-        return parseInt(pageSizeSel && pageSizeSel.value, 10) || 50;
-    }
-
-    function renderPage() {
-        var size = pageSize();
-        var matching = Array.prototype.filter.call(
-            grid.querySelectorAll('.collection-card'),
-            function (c) { return c.getAttribute('data-match') !== '0'; });
-        var total = matching.length;
-        var pages = Math.max(1, Math.ceil(total / size));
-        if (page > pages) { page = pages; }
-        var start = (page - 1) * size;
-        var end = start + size;
-
-        grid.querySelectorAll('.collection-card').forEach(function (c) { c.hidden = true; });
-        matching.forEach(function (c, i) { c.hidden = i < start || i >= end; });
-
-        var status = total
-            ? (start + 1) + '\u2013' + Math.min(end, total) + ' of ' + total +
-              (pages > 1 ? ' \u00b7 page ' + page + ' / ' + pages : '')
-            : '';
-        pagers.forEach(function (p) {
-            p.hidden = pages <= 1;
-            p.querySelector('[data-role="status"]').textContent = status;
-            p.querySelector('[data-page="prev"]').disabled = page <= 1;
-            p.querySelector('[data-page="next"]').disabled = page >= pages;
-        });
-        if (noMatch) { noMatch.hidden = total > 0; }
-    }
-
-    pagers.forEach(function (p) {
-        p.addEventListener('click', function (e) {
-            var btn = e.target.closest ? e.target.closest('[data-page]') : null;
-            if (!btn || btn.disabled) { return; }
-            page += btn.getAttribute('data-page') === 'next' ? 1 : -1;
-            renderPage();
-            // From the bottom pager, jump back to the top of the grid.
-            if (p !== pagers[0] && pagers[0]) {
-                pagers[0].scrollIntoView({ block: 'start' });
-            }
-        });
-    });
-    if (pageSizeSel) {
-        pageSizeSel.addEventListener('change', function () { page = 1; renderPage(); });
-    }
-
-    field.addEventListener('change', sortCards);
-    dirBtn.addEventListener('click', function () {
-        var asc = dirBtn.getAttribute('data-dir') === 'asc';
-        dirBtn.setAttribute('data-dir', asc ? 'desc' : 'asc');
-        dirBtn.innerHTML = asc ? '&#9660;' : '&#9650;';
-        dirBtn.title = asc ? 'Descending' : 'Ascending';
-        sortCards();
-    });
-    if (searchInput) {
-        searchInput.addEventListener('input', applySearch);
-    }
-
-    renderPage();
-})();
-</script>
 
 {# Collection card popup. Hidden until a card is clicked; populated client-side
    from /collection/card/<id>. Lists the decks that contain the card with their
@@ -337,20 +125,22 @@
     <div class="cc-modal-backdrop" data-cc-close="1"></div>
     <div class="cc-modal-dialog" role="document">
         <button type="button" class="cc-modal-close" data-cc-close="1"
-                aria-label="Close">&times;</button>
+                aria-label="{{ _('Close') }}">&times;</button>
         <div class="cc-modal-body">
             <div class="cc-modal-art-wrap">
                 <img class="cc-modal-art" id="cc-modal-art" src="" alt="">
                 {# Shown only while viewing a printing other than the clicked one. #}
                 <div class="cc-modal-printing-flag" id="cc-modal-printing-flag" hidden>
-                    Different printing
+                    {{ _('Different printing') }}
                 </div>
+                {# Cards whose faces have their own pictures (MDFC, transform, flip): turn the card over. #}
+                <button type="button" class="cc-flip-btn" id="cc-modal-flip" hidden>{{ _('Turn over') }}</button>
                 <div class="cc-modal-slider" id="cc-modal-slider" hidden>
                     <button type="button" class="cc-slider-btn" id="cc-slider-prev"
-                            aria-label="Previous printing">&larr;</button>
+                            aria-label="{{ _('Previous printing') }}">&larr;</button>
                     <span class="cc-slider-label" id="cc-slider-label"></span>
                     <button type="button" class="cc-slider-btn" id="cc-slider-next"
-                            aria-label="Next printing">&rarr;</button>
+                            aria-label="{{ _('Next printing') }}">&rarr;</button>
                 </div>
             </div>
             <div class="cc-modal-info">
@@ -359,22 +149,27 @@
                 {# Oracle text; for double-faced cards both faces are rendered. #}
                 <div class="cc-modal-text" id="cc-modal-text"></div>
                 <section class="cc-modal-decks">
-                    <h3 class="cc-modal-decks-title">In your decks</h3>
+                    <h3 class="cc-modal-decks-title">{{ _('In your decks') }}</h3>
                     <div class="cc-modal-decks-body" id="cc-modal-decks-body"></div>
+                </section>
+                {# Edit the clicked entry (count, printing, finish, condition, language, tags, notes). The link of
+                   the grid tiles moved here; the script puts in the entry id. #}
+                <section class="cc-modal-edit" id="cc-modal-edit" hidden
+                         data-edit-url="{{ url_for('collection.collection_edit_entry', entry_id=0, back=request.full_path.rstrip('?')) }}">
+                    <a class="cc-edit-btn" id="cc-edit-link" href="#">{{ _('Edit this entry') }}</a>
                 </section>
                 {# Remove copies of the exact stack that was clicked (printing +
                    finish + condition + language). Filled by collection_modal.js. #}
                 <section class="cc-modal-remove" id="cc-modal-remove" hidden
                          data-remove-url="{{ url_for('collection.collection_remove_entry', entry_id=0) }}">
-                    <h3 class="cc-modal-decks-title">Remove from collection</h3>
+                    <h3 class="cc-modal-decks-title">{{ _('Remove from collection') }}</h3>
                     <p class="cc-remove-stack" id="cc-remove-stack"></p>
                     <p class="cc-remove-warn" id="cc-remove-warn" hidden>
-                        Copies of this stack are marked as in a deck. After removing,
-                        that deck may show the card as missing a copy.
+                        {{ _('Copies of this stack are marked as in a deck. After removing, that deck may show the card as missing a copy.') }}
                     </p>
                     <div class="cc-remove-actions">
-                        <button type="button" class="cc-remove-btn" id="cc-remove-one">Remove 1 card</button>
-                        <button type="button" class="cc-remove-btn cc-remove-btn--all" id="cc-remove-all">Remove whole stack</button>
+                        <button type="button" class="cc-remove-btn" id="cc-remove-one">{{ _('Remove 1 card') }}</button>
+                        <button type="button" class="cc-remove-btn cc-remove-btn--all" id="cc-remove-all">{{ _('Remove whole stack') }}</button>
                     </div>
                     <p class="cc-remove-error" id="cc-remove-error" role="alert" hidden></p>
                 </section>
@@ -384,6 +179,8 @@
 </div>
 
 <script src="{{ url_for('static', filename='js/collection_modal.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/collection_bulk.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/collection_toolbar.js') }}" defer></script>
 
 {% if has_player %}
 {# Add-single-card dialog: 1) name (autocomplete) → 2) printing (image grid) →
@@ -394,31 +191,31 @@
      data-add-url="{{ url_for('collection.collection_add_card') }}">
     <div class="ca-backdrop" data-ca-close="1"></div>
     <div class="ca-dialog" role="document">
-        <button type="button" class="ca-close" data-ca-close="1" aria-label="Close">&times;</button>
-        <h2 class="ca-title" id="ca-title">Add card</h2>
-        <ol class="ca-steps" aria-label="Steps">
-            <li data-step-dot="1" class="is-active">Card</li>
-            <li data-step-dot="2">Printing</li>
-            <li data-step-dot="3">Details</li>
+        <button type="button" class="ca-close" data-ca-close="1" aria-label="{{ _('Close') }}">&times;</button>
+        <h2 class="ca-title" id="ca-title">{{ _('Add card') }}</h2>
+        <ol class="ca-steps" aria-label="{{ _('Steps') }}">
+            <li data-step-dot="1" class="is-active">{{ _('Card') }}</li>
+            <li data-step-dot="2">{{ _('Printing') }}</li>
+            <li data-step-dot="3">{{ _('Details') }}</li>
         </ol>
 
         {# Step 1: name #}
         <section class="ca-step" data-step="1">
-            <label class="ca-label" for="ca-name">Card name</label>
-            <input type="text" id="ca-name" class="ca-input" placeholder="Start typing a card name&hellip;">
+            <label class="ca-label" for="ca-name">{{ _('Card name') }}</label>
+            <input type="text" id="ca-name" class="ca-input" placeholder="{{ _('Start typing a card name&hellip;') }}">
             <p class="ca-error" id="ca-error-1" role="alert" hidden></p>
             <div class="ca-actions">
-                <button type="button" class="ca-btn ca-btn--primary" id="ca-next-1">Next</button>
+                <button type="button" class="ca-btn ca-btn--primary" id="ca-next-1">{{ _('Next') }}</button>
             </div>
         </section>
 
         {# Step 2: printing #}
         <section class="ca-step" data-step="2" hidden>
-            <p class="ca-hint" id="ca-printing-hint">Choose the printing</p>
-            <ul class="ca-printings" id="ca-printings" role="listbox" aria-label="Printings"></ul>
+            <p class="ca-hint" id="ca-printing-hint">{{ _('Choose the printing') }}</p>
+            <ul class="ca-printings" id="ca-printings" role="listbox" aria-label="{{ _('Printings') }}"></ul>
             <p class="ca-error" id="ca-error-2" role="alert" hidden></p>
             <div class="ca-actions">
-                <button type="button" class="ca-btn" data-ca-back="1">Back</button>
+                <button type="button" class="ca-btn" data-ca-back="1">{{ _('Back') }}</button>
             </div>
         </section>
 
@@ -432,21 +229,21 @@
                 </div>
             </div>
             <div class="ca-fields">
-                <label class="ca-label" for="ca-count">Amount</label>
+                <label class="ca-label" for="ca-count">{{ _('Amount') }}</label>
                 <input type="number" id="ca-count" class="ca-input" min="1" max="{{ max_add_count }}" value="1" inputmode="numeric">
-                <label class="ca-label" for="ca-finish">Finish</label>
+                <label class="ca-label" for="ca-finish">{{ _('Finish') }}</label>
                 <select id="ca-finish" class="ca-input">
                     {% for f in finish_choices %}<option value="{{ f }}">{{ f }}</option>{% endfor %}
                 </select>
-                <label class="ca-label" for="ca-language">Language</label>
+                <label class="ca-label" for="ca-language">{{ _('Language') }}</label>
                 <select id="ca-language" class="ca-input">
                     {% for code, label in language_choices %}<option value="{{ code }}">{{ label }} ({{ code }})</option>{% endfor %}
                 </select>
             </div>
             <p class="ca-error" id="ca-error-3" role="alert" hidden></p>
             <div class="ca-actions">
-                <button type="button" class="ca-btn" data-ca-back="2">Back</button>
-                <button type="button" class="ca-btn ca-btn--primary" id="ca-save">Add to collection</button>
+                <button type="button" class="ca-btn" data-ca-back="2">{{ _('Back') }}</button>
+                <button type="button" class="ca-btn ca-btn--primary" id="ca-save">{{ _('Add to collection') }}</button>
             </div>
         </section>
     </div>

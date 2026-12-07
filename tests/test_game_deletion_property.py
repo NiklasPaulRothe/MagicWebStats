@@ -16,7 +16,7 @@ import pytest
 from hypothesis import given, settings, strategies as st
 
 from app import db
-from app.models import AuditLog, Deck, Game, Participant, Player
+from app.models import AuditLog, StatsDeck, Game, Participant, Player
 from app.services.game_service import delete_game
 
 
@@ -82,7 +82,7 @@ def test_game_deletion_completeness(app, num_participants):
 
             decks = []
             for i, player in enumerate(players):
-                deck = Deck(
+                deck = StatsDeck(
                     id=base_id + 50 + i,
                     name=f"Deck_{base_id}_{i}",
                     commander=f"Commander_{base_id}_{i}",

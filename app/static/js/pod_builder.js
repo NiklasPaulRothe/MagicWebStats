@@ -62,12 +62,12 @@
             $('pb-max-spread').textContent = cfg.maxSpread;
             var count = $('pb-count');
             for (var i = 1; i <= cfg.maxPods; i++) {
-                count.append(el('option', { value: i, textContent: i + (i === 1 ? ' pod' : ' pods'), selected: i === 3 }));
+                count.append(el('option', { value: i, textContent: i === 1 ? t('%(num)s pod', {num: i}) : t('%(num)s pods', {num: i}), selected: i === 3 }));
             }
             renderSeats();
         })
         .catch(function () {
-            showError('Could not load the players. Reload the page to try again.');
+            showError(t('Could not load the players. Reload the page to try again.'));
         });
 
     /* ── Seats ───────────────────────────────────────────────────────────── */
@@ -95,8 +95,8 @@
             var seat = el('div', { className: 'pb-seat' + (pid != null && fixed[pid] ? ' is-pinned' : '') });
 
             // Player dropdown, minus players seated elsewhere.
-            var ps = el('select', { 'aria-label': 'Player ' + (i + 1) });
-            ps.append(el('option', { value: '', textContent: 'Player ' + (i + 1) + '…' }));
+            var ps = el('select', { 'aria-label': t('Player %(num)s', {num: i + 1}) });
+            ps.append(el('option', { value: '', textContent: t('Player %(num)s…', {num: i + 1}) }));
             players.forEach(function (p) {
                 if (p.id !== pid && seats.indexOf(p.id) !== -1) return;
                 ps.append(el('option', { value: p.id, textContent: p.name, selected: p.id === pid }));
@@ -104,15 +104,15 @@
             ps.onchange = function () { setPlayer(i, ps.value === '' ? null : Number(ps.value)); };
             var top = el('div', { className: 'pb-seat__top' }, el('label', { className: 'pb-select' }, ps));
             if (seats.length > cfg.min) {
-                var rm = el('button', { type: 'button', className: 'pb-remove', textContent: '✕', title: 'Remove this player' });
-                rm.setAttribute('aria-label', 'Remove player ' + (i + 1));
+                var rm = el('button', { type: 'button', className: 'pb-remove', textContent: '✕', title: t('Remove this player') });
+                rm.setAttribute('aria-label', t('Remove player %(num)s', {num: i + 1}));
                 rm.onclick = function () { removeSeat(i); };
                 top.append(rm);
             }
             seat.append(top);
 
             if (pid != null) {
-                seat.append(el('span', { className: 'pb-seat__label', textContent: 'Deck (optional)' }));
+                seat.append(el('span', { className: 'pb-seat__label', textContent: t('Deck (optional)') }));
                 seat.append(deckPicker(pid, taken));
             }
             host.append(seat);
@@ -123,8 +123,8 @@
         var left = cfg.max - seats.length;
         add.disabled = left <= 0;
         add.textContent = left > 0
-            ? '+ Add player (' + left + ' seat' + (left === 1 ? '' : 's') + ' left)'
-            : 'All seats taken';
+            ? (left === 1 ? t('+ Add player (%(num)s seat left)', {num: left}) : t('+ Add player (%(num)s seats left)', {num: left}))
+            : t('All seats taken');
         updateWarning();
         $('pb-create').disabled = !seats.every(function (s) { return s != null; });
     }
@@ -133,8 +133,8 @@
         var current = fixed[pid] != null ? deckById[fixed[pid]] : null;
         var row = el('div', { className: 'pb-deck' + (current ? ' is-pinned' : '') });
 
-        var sel = el('select', { 'aria-label': 'Specific deck for ' + playerById(pid).name });
-        sel.append(el('option', { value: '', textContent: 'Auto: best fit from their pool' }));
+        var sel = el('select', { 'aria-label': t('Specific deck for %(name)s', {name: playerById(pid).name}) });
+        sel.append(el('option', { value: '', textContent: t('Auto: best fit from their pool') }));
         function group(title, decks) {
             var free = decks.filter(function (d) { return d.id === fixed[pid] || !taken[d.id]; });
             if (!free.length) return;
@@ -147,8 +147,8 @@
             });
             sel.append(g);
         }
-        group('Own decks', playerById(pid).decks);
-        players.forEach(function (p) { if (p.id !== pid) group('Borrow from ' + p.name, p.decks); });
+        group(t('Own decks'), playerById(pid).decks);
+        players.forEach(function (p) { if (p.id !== pid) group(t('Borrow from %(name)s', {name: p.name}), p.decks); });
         sel.onchange = function () {
             if (sel.value) fixed[pid] = Number(sel.value); else delete fixed[pid];
             renderSeats();
@@ -157,15 +157,15 @@
         if (current) {
             row.append(el('span', { className: 'pb-deck__name', textContent: '📌 ' + current.name }));
             if (current.ownerId !== pid) {
-                row.append(el('span', { className: 'pb-tag', textContent: 'Borrowed · ' + current.ownerName }));
+                row.append(el('span', { className: 'pb-tag', textContent: t('Borrowed · %(name)s', {name: current.ownerName}) }));
             }
             row.append(el('span', { className: 'pb-deck__rating', textContent: String(current.rating) }));
-            var clear = el('button', { type: 'button', className: 'pb-deck__clear', textContent: '✕', title: 'Back to auto' });
-            clear.setAttribute('aria-label', 'Clear chosen deck');
+            var clear = el('button', { type: 'button', className: 'pb-deck__clear', textContent: '✕', title: t('Back to auto') });
+            clear.setAttribute('aria-label', t('Clear chosen deck'));
             clear.onclick = function (ev) { ev.stopPropagation(); delete fixed[pid]; renderSeats(); };
             row.append(clear);
         } else {
-            row.append(el('span', { className: 'pb-deck__name', textContent: 'Auto: best fit from their pool' }));
+            row.append(el('span', { className: 'pb-deck__name', textContent: t('Auto: best fit from their pool') }));
             row.append(el('span', { textContent: '▾' }));
         }
         row.append(sel);   // transparent native select on top: click opens it
@@ -186,8 +186,8 @@
         var diff = hi.rating - lo.rating;
         if (diff <= cfg.warnSpread) { box.hidden = true; return; }
         box.replaceChildren(
-            '⚠ Chosen decks differ by ' + diff + ' Elo.',
-            el('small', { textContent: hi.name + ' ' + hi.rating + ' vs ' + lo.name + ' ' + lo.rating })
+            t('⚠ Chosen decks differ by %(diff)s Elo.', {diff: diff}),
+            el('small', { textContent: t('%(high)s %(highRating)s vs %(low)s %(lowRating)s', {high: hi.name, highRating: hi.rating, low: lo.name, lowRating: lo.rating}) })
         );
         box.hidden = false;
     }
@@ -234,11 +234,11 @@
         })
             .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
             .then(function (res) {
-                if (!res.ok) { showError(res.body.error || 'Something went wrong.'); return; }
+                if (!res.ok) { showError(res.body.error || t('Something went wrong.')); return; }
                 lastPods = res.body.pods;
                 renderPods(lastPods);
             })
-            .catch(function () { showError('Could not reach the server.'); })
+            .catch(function () { showError(t('Could not reach the server.')); })
             .then(function () { btn.disabled = !seats.every(function (s) { return s != null; }); });
     }
 
@@ -260,7 +260,7 @@
         host.replaceChildren();
         $('pb-empty').hidden = true;
         $('pb-foot').hidden = !pods.length;
-        if (!pods.length) { showError('No pods could be built from these choices.'); return; }
+        if (!pods.length) { showError(t('No pods could be built from these choices.')); return; }
 
         var sc = scale(pods);
 
@@ -274,11 +274,11 @@
 
         pods.forEach(function (pod, n) {
             var wrap = el('div', { className: 'pb-pod' + (pod.out_of_range ? ' is-out' : '') });
-            var pill = 'Spread ' + pod.spread + (pod.out_of_range ? ' · out of range' : '');
+            var pill = pod.out_of_range ? t('Spread %(spread)s · out of range', {spread: pod.spread}) : t('Spread %(spread)s', {spread: pod.spread});
             wrap.append(el('div', { className: 'pb-pod__head' },
-                el('span', { className: 'pb-pod__title', textContent: 'Pod ' + (n + 1) }),
+                el('span', { className: 'pb-pod__title', textContent: t('Pod %(num)s', {num: n + 1}) }),
                 el('span', { className: 'pb-pill', textContent: pill }),
-                el('span', { className: 'pb-pod__mean', textContent: 'mean ' + pod.mean })));
+                el('span', { className: 'pb-pod__mean', textContent: t('mean %(mean)s', {mean: pod.mean}) })));
 
             var body = el('div', { className: 'pb-pod__body' });
             var layer = el('div', { className: 'pb-pod__layer', 'aria-hidden': 'true' });
@@ -293,7 +293,7 @@
             pod.picks.forEach(function (k) {
                 var deckLine = el('div', { className: 'pb-lane__deck', title: k.deck + ' - ' + k.commander },
                     (k.pinned ? '📌 ' : '') + k.deck);
-                if (k.borrowed_from) deckLine.append(el('span', { className: 'pb-tag', textContent: '· borrowed' }));
+                if (k.borrowed_from) deckLine.append(el('span', { className: 'pb-tag', textContent: t('· borrowed') }));
                 var x = sc.pct(k.rating);
                 var lane = el('div', { className: 'pb-lane' },
                     el('div', { className: 'pb-lane__label' },
@@ -311,17 +311,17 @@
     /* ── Copy as text ────────────────────────────────────────────────────── */
     $('pb-copy').onclick = function () {
         var text = lastPods.map(function (pod, n) {
-            var lines = ['Pod ' + (n + 1) + ' (spread ' + pod.spread + ', mean ' + pod.mean + ')'];
+            var lines = [t('Pod %(num)s (spread %(spread)s, mean %(mean)s)', {num: n + 1, spread: pod.spread, mean: pod.mean})];
             pod.picks.forEach(function (k) {
                 lines.push('  ' + k.player + ': ' + k.deck + ' - ' + k.commander + ' (' + k.rating + ')' +
-                    (k.borrowed_from ? ' [borrowed from ' + k.borrowed_from + ']' : ''));
+                    (k.borrowed_from ? ' ' + t('[borrowed from %(name)s]', {name: k.borrowed_from}) : ''));
             });
             return lines.join('\n');
         }).join('\n\n');
         var btn = $('pb-copy');
         var done = function () {
-            btn.textContent = 'Copied';
-            setTimeout(function () { btn.textContent = 'Copy as text'; }, 1500);
+            btn.textContent = t('Copied');
+            setTimeout(function () { btn.textContent = t('Copy as text'); }, 1500);
         };
         if (navigator.clipboard && window.isSecureContext) {
             navigator.clipboard.writeText(text).then(done);

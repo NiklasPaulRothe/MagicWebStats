@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{# New deck. Variables: `form` (DeckCreateForm). The colour identity is not asked: the page shows the sum of the
+   commander's and the partner's (deck_new.js asks /decks/new/identity), and the server computes it again. #}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/deck_new.css') }}">{% endblock %}
+
+{% macro field_errors(field) %}{% for error in field.errors %}<span class="dn-error">{{ error }}</span>{% endfor %}{% endmacro %}
+
+{% block content %}
+<div class="dn-page">
+    <header class="dn-head">
+        <p class="dn-crumbs"><a href="{{ url_for('decks.my_decks') }}">{{ _('My Decks') }}</a> &rsaquo; {{ _('New deck') }}</p>
+        <h1 class="dn-h1">{{ _('New deck') }}</h1>
+        <p class="dn-sub">{{ _('Name the deck and pick its commander. The color identity follows from the commander and the partner.') }}</p>
+    </header>
+
+    <form action="" method="post" class="dn-form" id="dn-form"
+          data-suggest-url="{{ url_for('decks.deck_new_suggest') }}"
+          data-identity-url="{{ url_for('decks.deck_new_identity') }}">
+        {{ form.hidden_tag() }}
+        <div class="dn-grid">
+            <section class="dn-card" aria-labelledby="dn-deck-title">
+                <h2 class="dn-h2" id="dn-deck-title">{{ _('The deck') }}</h2>
+
+                <label class="dn-field">{{ form.name.label.text }}
+                    {{ form.name(maxlength=100, autofocus=True) }}
+                    {{ field_errors(form.name) }}
+                </label>
+
+                <div class="dn-field">
+                    <label for="dn-commander">{{ form.commander.label.text }}</label>
+                    <div class="dn-ac">
+                        {{ form.commander(id='dn-commander', autocomplete='off', role='combobox', **{'aria-expanded': 'false', 'aria-controls': 'dn-commander-list', 'data-dn-ac': '1'}) }}
+                        <ul class="dn-ac-list" id="dn-commander-list" role="listbox" hidden></ul>
+                    </div>
+                    {{ field_errors(form.commander) }}
+                    <span class="dn-hint" id="dn-commander-hint" hidden></span>
+                </div>
+
+                <div class="dn-field">
+                    <label for="dn-partner">{{ form.partner.label.text }} <span class="dn-optional">({{ _('optional') }})</span></label>
+                    <div class="dn-ac">
+                        {{ form.partner(id='dn-partner', autocomplete='off', role='combobox', **{'aria-expanded': 'false', 'aria-controls': 'dn-partner-list', 'data-dn-ac': '1'}) }}
+                        <ul class="dn-ac-list" id="dn-partner-list" role="listbox" hidden></ul>
+                    </div>
+                    <span class="dn-hint" id="dn-partner-hint" hidden></span>
+                </div>
+
+                <div class="dn-identity" id="dn-identity" aria-live="polite">
+                    <span class="dn-identity-label">{{ _('Color identity') }}</span>
+                    <span class="dn-identity-imgs" id="dn-identity-imgs"></span>
+                    <span class="dn-identity-name" id="dn-identity-name">&mdash;</span>
+                </div>
+
+                <div class="dn-row">
+                    <label class="dn-field">{{ form.format.label.text }} {{ form.format() }}</label>
+                    <label class="dn-field">{{ form.visibility.label.text }} {{ form.visibility() }}</label>
+                </div>
+            </section>
+
+            <section class="dn-card" aria-labelledby="dn-cards-title">
+                <h2 class="dn-h2" id="dn-cards-title">{{ _('Cards (optional)') }}</h2>
+                <label class="dn-field">{{ form.link.label.text }} {{ form.link() }}</label>
+                <label class="dn-field">{{ form.link_mode.label.text }} {{ form.link_mode() }}</label>
+                <p class="dn-note">{{ _('A linked deck keeps its cards in the other deck editor; the site adds collection, history, search and statistics, and "Check for changes" brings updates in. A copy is edited here.') }}</p>
+                <label class="dn-field">{{ form.decklist.label.text }} {{ form.decklist(rows=9) }}</label>
+                <p class="dn-note">{{ _('A pasted list is shown as a preview first; nothing is added until you confirm.') }}</p>
+            </section>
+        </div>
+
+        <label class="dn-check" id="dn-stats-deck">{{ form.stats_deck() }} {{ form.stats_deck.label.text }}</label>
+        <div class="dn-actions">
+            {{ form.submit(class='dn-btn dn-primary') }}
+            <a class="dn-btn" href="{{ url_for('decks.my_decks') }}">{{ _('Cancel') }}</a>
+        </div>
+    </form>
+</div>
+<script src="{{ url_for('static', filename='js/deck_new.js') }}" defer></script>
+{% endblock %}

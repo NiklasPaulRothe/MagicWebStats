@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Extras') }}</h1>
+        <p><a href="{{ url_for('collection.collection') }}">{{ _('← Back to the collection') }}</a></p>
+    </header>
+    <p>{{ _('Cards of which you own more copies than your active decks use (lines on boards that count toward the deck, any printing).') }}</p>
+    {% if not rows %}
+    <p class="collection-empty">{{ _('No extras: every copy you own is used by an active deck.') }}</p>
+    {% else %}
+    <p>{{ ngettext('%(num)s card', '%(num)s cards', rows|length) }} &middot; {{ _('value of the extras %(value)s', value=('%.2f'|format(total_value)) ~ ' €') }}
+        &middot; {{ _('Sort by') }}
+        <a href="{{ url_for('collection.collection_extras', sort='extras') }}">{{ _('extras') }}</a> &middot;
+        <a href="{{ url_for('collection.collection_extras', sort='value') }}">{{ _('value') }}</a> &middot;
+        <a href="{{ url_for('collection.collection_extras', sort='name') }}">{{ _('name') }}</a></p>
+    <table class="collection-table" id="extras">
+        <thead><tr><th>{{ _('Card') }}</th><th>{{ _('Owned') }}</th><th>{{ _('Used by active decks') }}</th><th>{{ _('Extras') }}</th><th>{{ _('Value of the extras') }}</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+        <tr>
+            <td><a href="{{ url_for('collection.collection', name=r.name) }}">{{ r.name }}</a></td>
+            <td>{{ r.owned }}</td><td>{{ r.used }}</td><td>{{ r.extras }}</td>
+            <td>{% if r.value is not none %}{{ '%.2f'|format(r.value) }} &euro;{% else %}&mdash;{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</main>
+{% endblock %}

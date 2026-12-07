@@ -14,7 +14,7 @@ import pytest
 from flask_login import FlaskLoginClient
 
 from app import db as _db
-from app.models import Player, Deck, Game, Participant, ColorIdentity, ColorComponent, Color, User
+from app.models import Player, StatsDeck, Game, Participant, ColorIdentity, ColorComponent, Color, User
 from app.services.stats_service import (
     compute_playgroup_dashboard,
     compute_cedh_commander_ranking,
@@ -30,7 +30,7 @@ def seeded(app, monkeypatch):
         query=types.SimpleNamespace(all=lambda: [])))
 
     with app.app_context():
-        for model in (Participant, Game, Deck, User, Player, ColorComponent, ColorIdentity, Color):
+        for model in (Participant, Game, StatsDeck, User, Player, ColorComponent, ColorIdentity, Color):
             _db.session.query(model).delete()
         _db.session.commit()
 
@@ -52,17 +52,17 @@ def seeded(app, monkeypatch):
         _db.session.add_all([
             # cEDH decks: two different decks with the same partner pair (in
             # opposite order) must count as ONE commander.
-            Deck(id=1, name="Blue Farm A", commander="Tymna", partner="Kraum", player_id=1,
-                 color_identity="Dimir", active=True, cedh=True),
-            Deck(id=2, name="Blue Farm B", commander="Kraum", partner="Tymna", player_id=2,
-                 color_identity="Dimir", active=True, cedh=True),
-            Deck(id=3, name="Kinnan", commander="Kinnan", player_id=3,
-                 color_identity="Mono-Blue", active=True, cedh=True),
-            Deck(id=4, name="Rare", commander="Rarely Played", player_id=4,
-                 color_identity="Mono-Blue", active=True, cedh=True),
+            StatsDeck(id=1, name="Blue Farm A", commander="Tymna", partner="Kraum", player_id=1,
+                 color_identity="Dimir", active=True),
+            StatsDeck(id=2, name="Blue Farm B", commander="Kraum", partner="Tymna", player_id=2,
+                 color_identity="Dimir", active=True),
+            StatsDeck(id=3, name="Kinnan", commander="Kinnan", player_id=3,
+                 color_identity="Mono-Blue", active=True),
+            StatsDeck(id=4, name="Rare", commander="Rarely Played", player_id=4,
+                 color_identity="Mono-Blue", active=True),
             # casual deck (must not appear in any cEDH number)
-            Deck(id=5, name="Casual", commander="Casual Guy", player_id=4,
-                 color_identity="Mono-Blue", active=True, cedh=False),
+            StatsDeck(id=5, name="Casual", commander="Casual Guy", player_id=4,
+                 color_identity="Mono-Blue", active=True),
         ])
         _db.session.flush()
 
@@ -87,7 +87,7 @@ def seeded(app, monkeypatch):
         _db.session.commit()
         yield
 
-        for model in (Participant, Game, Deck, User, Player, ColorComponent, ColorIdentity, Color):
+        for model in (Participant, Game, StatsDeck, User, Player, ColorComponent, ColorIdentity, Color):
             _db.session.query(model).delete()
         _db.session.commit()
 

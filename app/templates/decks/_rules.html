@@ -1,0 +1,45 @@
+{# Format rules summary (spec S9). Expects `rules` from format_rules_service.check_deck. #}
+{% if rules and rules.has_rules %}
+<section class="dv-rules" id="dv-rules" aria-label="{{ _('Format rules') }}">
+    <details{% if rules.problems %} open{% endif %}>
+        <summary class="dv-rules-summary{% if rules.problems %} has-problems{% endif %}">
+            {{ _('%(format)s rules', format=rules.format) }}:
+            {% if rules.problems %}
+                <span class="dv-warn">&#9888;</span> {{ ngettext('%(num)s problem', '%(num)s problems', rules.problems) }}
+            {% else %}
+                {{ _('no problems') }}
+            {% endif %}
+            {% if rules.budget %}
+                &middot; <span id="dv-budget" title="{{ _('Priced at the cheapest eligible printing of each card (TCGplayer market price from the last nightly update). Basic lands without snow are free.') }}">{{ _('USD %(used).2f of %(limit).2f', used=rules.budget.used, limit=rules.budget.limit) }}</span>
+            {% endif %}
+            {% if rules.points %}
+                &middot; <span id="dv-points">{{ _('%(used)s of %(limit)s points', used=rules.points.used, limit=rules.points.limit) }}</span>
+            {% endif %}
+        </summary>
+        {% if rules.findings %}
+        <ul class="dv-rules-list">
+            {% for f in rules.findings %}
+            <li class="dv-rules-{{ f.severity }}">{{ f.message }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if rules.budget and rules.budget.missing %}
+        <p class="dv-muted">{{ _('No price known for: %(names)s', names=rules.budget.missing|join(', ')) }}</p>
+        {% endif %}
+        {% if rules.points %}
+            {% if not rules.points.list_known %}
+            <p class="dv-muted">{{ _('The points list has not been loaded yet.') }}</p>
+            {% else %}
+            {% if rules.points.cards %}
+            <ul class="dv-rules-list">
+                {% for c in rules.points.cards %}<li>{{ c.name }}: {{ c.points }}</li>{% endfor %}
+            </ul>
+            {% endif %}
+            {% if rules.points.fetched_at %}
+            <p class="dv-muted">{{ _('Points list fetched on %(date)s', date=rules.points.fetched_at|datetime_de) }}</p>
+            {% endif %}
+            {% endif %}
+        {% endif %}
+    </details>
+</section>
+{% endif %}

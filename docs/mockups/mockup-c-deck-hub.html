@@ -1,0 +1,149 @@
+<style>
+.c *{box-sizing:border-box}
+.c{--bg:#121212;--nav:#0d0800;--s1:#1e1e1e;--s2:#232323;--s3:#282c34;--acc:#f4c430;--ink:#0d0800;--tx:antiquewhite;--mut:#c9bfa0;--faint:#9a8f70;--win:#8fd18f;--loss:#e06a5a;--warn:#e0b24a;--line:rgba(244,196,48,.22);
+font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--tx);font-size:13px;line-height:1.4;border-radius:10px;overflow:hidden}
+.c h1,.c h2,.c h3{margin:0}
+.c .hero{position:relative;height:150px;background:linear-gradient(90deg,#0d0800 0%,#0d0800cc 35%,transparent 80%),linear-gradient(135deg,#2c3a1c,#10201a 45%,#3a2f10);padding:18px 22px;display:flex;flex-direction:column;justify-content:flex-end;border-bottom:1px solid var(--line)}
+.c .hero h1{font-size:26px}
+.c .hero .sub{color:var(--mut)}
+.c .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 9px;font-size:11px;color:var(--mut);background:#000a}
+.c .pill.g{color:var(--acc);border-color:var(--acc)}.c .pill.ok{color:var(--win);border-color:#3d6b3d}.c .pill.w{color:var(--warn);border-color:#7a6226}
+.c .btn{background:var(--s3);border:1px solid #3b4049;color:var(--tx);border-radius:6px;padding:3px 10px;font-size:12px;display:inline-block}.c .btn.p{background:var(--acc);color:var(--ink);border-color:var(--acc);font-weight:600}
+.c .acts{position:absolute;right:20px;top:14px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:520px}
+.c .tabs{display:flex;gap:2px;background:var(--nav);padding:0 16px;border-bottom:1px solid var(--line)}
+.c .tabs span{padding:9px 14px;color:var(--mut)}.c .tabs .on{color:var(--acc);border-bottom:2px solid var(--acc)}.c .tabs b{background:var(--acc);color:var(--ink);border-radius:999px;font-size:10px;padding:0 6px;margin-left:4px}
+.c .body{display:flex;gap:16px;padding:14px 16px}
+.c .left{flex:1;min-width:0}.c .right{width:290px;display:flex;flex-direction:column;gap:10px}
+.c .boards{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+.c .bd{background:var(--s2);border:1px solid #333;border-radius:999px;padding:2px 11px;color:var(--mut)}.c .bd.on{background:var(--acc);color:var(--ink);font-weight:600;border-color:var(--acc)}.c .bd i{font-style:normal;opacity:.7}.c .bd.dash{border-style:dashed}
+.c .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.c .fld{background:var(--s1);border:1px solid #3b4049;border-radius:6px;padding:2px 9px;color:var(--mut)}
+.c .seg{display:inline-flex;border:1px solid #3b4049;border-radius:6px;overflow:hidden}.c .seg i{font-style:normal;padding:2px 9px;background:var(--s3);color:var(--mut);border-right:1px solid #3b4049}.c .seg i:last-child{border:0}.c .seg i.on{background:var(--acc);color:var(--ink);font-weight:600}
+.c .sec{margin-bottom:14px}
+.c .sec h3{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--acc);margin-bottom:6px;display:flex;justify-content:space-between}
+.c .sec h3 small{color:var(--faint);text-transform:none;letter-spacing:0}
+.c .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
+.c .ct{position:relative;aspect-ratio:5/7;border-radius:8px;border:1px solid #000;padding:5px 6px;font-size:11px;font-weight:600;color:#fff;box-shadow:0 2px 6px #000}
+.c .ct .q{position:absolute;left:-5px;top:-5px;background:var(--acc);color:var(--ink);border-radius:999px;font-size:10px;font-weight:700;width:17px;height:17px;text-align:center;line-height:17px}
+.c .ct .fl{position:absolute;right:5px;bottom:5px;font-size:10px;font-weight:500;background:#000b;border-radius:3px;padding:0 4px}
+.c .ct .av{position:absolute;right:5px;top:5px;width:9px;height:9px;border-radius:50%}
+.c .ct.sel{outline:2px solid var(--acc)}
+.c .kb{background:linear-gradient(#3a3340,#14111a)}.c .kg{background:linear-gradient(#2f5a30,#15271a)}.c .ka{background:linear-gradient(#7d776b,#38352f)}.c .kl{background:linear-gradient(#6a5a3a,#26200f)}.c .ku{background:linear-gradient(#2f5a8a,#14263a)}.c .kbg{background:linear-gradient(135deg,#2f5a30,#3a3340)}
+.c .card{background:var(--s2);border:1px solid #333;border-radius:10px;padding:10px 12px}
+.c .card h3{font-size:12px;color:var(--acc);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.c .curve{display:flex;align-items:flex-end;gap:5px;height:56px}.c .curve i{display:block;width:22px;background:var(--acc);opacity:.85;border-radius:2px 2px 0 0;font-style:normal;font-size:9px;text-align:center;color:var(--ink)}
+.c .pips{display:flex;gap:6px;margin-top:6px}.c .pip{width:18px;height:18px;border-radius:50%;display:inline-block;border:1px solid #000}
+.c .row{display:flex;justify-content:space-between;padding:2px 0;color:var(--mut)}.c .row b{color:var(--tx)}
+.c .warnb{background:#2a2210;border:1px solid #7a6226;color:var(--warn);border-radius:8px;padding:6px 9px}
+.c .tl{border-left:2px solid var(--line);margin-left:6px;padding-left:10px}.c .tl div{margin:4px 0;position:relative}.c .tl div:before{content:"";position:absolute;left:-15px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--acc)}.c .tl .now:before{background:var(--win)}
+.c .cm{background:var(--s1);border-radius:8px;padding:6px 8px;margin-top:5px;color:var(--mut)}.c .cm b{color:var(--tx)}
+.c details summary{cursor:pointer;color:var(--acc);font-weight:600}
+.c .tk{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}.c .tk div{background:var(--s1);border:1px solid #333;border-radius:8px;padding:5px 9px}
+.c .ed{font-family:Consolas,monospace;font-size:12px;background:#0b0b0b;border:1px solid #333;border-radius:8px;padding:8px 10px;color:var(--mut);white-space:pre}
+.c .ed b{color:var(--acc)}
+.c .phones{display:flex;gap:24px;padding:16px;background:#101010;border-top:3px solid var(--acc);flex-wrap:wrap;justify-content:center}
+.c .ph{width:250px;border:8px solid #000;border-radius:26px;background:var(--bg);overflow:hidden;position:relative;height:520px;box-shadow:0 0 0 1px #333}
+.c .ph .st{background:var(--nav);padding:8px 12px;color:var(--acc);font-weight:600;display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}
+.c .ph .pb{padding:8px 10px;font-size:12px}
+.c .li{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #262626}.c .li .n{flex:1}.c .li small{color:var(--faint)}
+.c .li .m{color:var(--mut);font-size:11px}
+.c .gh{color:var(--acc);font-size:10px;text-transform:uppercase;letter-spacing:.6px;margin:8px 0 2px}
+.c .lp{position:absolute;left:30px;top:200px;width:170px;background:#000;border:1px solid var(--acc);border-radius:10px;padding:6px;box-shadow:0 8px 20px #000}
+.c .lp .f{height:200px;border-radius:7px;background:linear-gradient(160deg,#6a5a3a,#1c1a14);padding:6px;font-size:11px}
+.c .sheet{position:absolute;left:0;right:0;bottom:0;background:#1a1a1a;border-top:2px solid var(--acc);border-radius:14px 14px 0 0;padding:10px 12px}
+.c .sheet .grab{width:40px;height:4px;background:#555;border-radius:2px;margin:0 auto 8px}
+.c .chk{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.c .chk span{border:1px solid #3b4049;border-radius:6px;padding:3px 9px;color:var(--mut)}.c .chk .on{border-color:var(--acc);color:var(--acc);background:#1d1700}
+.c .t{border:1px solid #3b4049;border-radius:6px;padding:1px 7px;font-size:11px;background:var(--s3);color:var(--mut);display:inline-block;margin:2px 2px 0 0}.c .t.r{border-color:#3d6b3d;color:var(--win)}.c .t.x{border-color:#7a3a33;color:var(--loss);text-decoration:line-through}
+.c .fab{position:absolute;right:12px;bottom:14px;background:var(--acc);color:var(--ink);border-radius:999px;padding:9px 14px;font-weight:700}
+</style>
+<div class="c">
+<div class="hero">
+ <div class="acts"><span class="pill ok">Site-wide</span><span class="pill g">v2.3.1</span><span class="btn">&#8630; Undo</span><span class="btn">&#128247; Snapshot</span><span class="btn">History</span><span class="btn">Export &#9662;</span><span class="btn p">+ Add cards</span></div>
+ <div class="sub">Commander &middot; B/G &middot; Folder: Graveyard / Reanimator &middot; linked to Archidekt &middot; updated 23.11.2026</div>
+ <h1>Meren Reanimator</h1>
+ <div class="sub">Meren of Clan Nel Toth &middot; 14 games &middot; 5 wins &middot; rating 612 &middot; <span class="pill">graveyard</span> <span class="pill">value</span> <span class="pill g">+ tag</span></div>
+</div>
+<div class="tabs"><span class="on">Cards</span><span>Statistics</span><span>Analysis</span><span>History</span><span>Comments <b>2</b></span><span>Settings</span></div>
+
+<div class="body">
+<div class="left">
+ <div class="boards"><span class="bd on">Mainboard <i>98</i></span><span class="bd">Commander <i>1</i></span><span class="bd">Maybeboard <i>12</i></span><span class="bd">Upgrades <i>6</i> &euro;</span><span class="bd">Companion</span><span class="bd dash">Sideboard hidden</span><span class="bd dash">+ Board</span></div>
+ <div class="ctl"><span class="seg"><i>Stacks</i><i class="on">Grid</i><i>Table</i><i>Text</i></span><span class="fld">Group <b>Category</b> &#9662;</span><span class="fld">Then <b>Mana value &#9650;</b></span><span class="fld">Then <b>Price &#9660;</b></span><span class="fld">Show cards in: <b>all categories</b> &#9662;</span><span class="fld">&#128269; filter</span><span class="pill g">&euro; 312,40</span></div>
+ <div class="warnb" style="margin-bottom:10px">&#9888; Rhystic Study is outside the commander's color identity. Maybe move it to Upgrades or remove it.</div>
+
+ <div class="sec"><h3>Ramp <small>12 cards &middot; &euro; 41,20</small></h3><div class="tiles">
+  <div class="ct kg sel">Birds of Paradise<span class="q">1</span><span class="av" style="background:var(--win)"></span><span class="fl">M12 &middot; Foil</span></div>
+  <div class="ct kg">Sakura-Tribe Elder<span class="q">1</span><span class="av" style="background:#777"></span><span class="fl">CMM</span></div>
+  <div class="ct ka">Sol Ring<span class="q">1</span><span class="av" style="background:var(--acc)"></span><span class="fl">CMM &middot; In deck</span></div>
+  <div class="ct ka">Arcane Signet<span class="q">1</span><span class="fl">C21</span></div>
+  <div class="ct kb">Pitiless Plunderer<span class="q">1</span><span class="fl">CLB</span></div>
+  <div class="ct kg">Tireless Provisioner<span class="q">1</span><span class="fl">ELD</span></div></div></div>
+ <div class="sec"><h3>Recursion <small>16 cards &middot; &euro; 63,00</small></h3><div class="tiles">
+  <div class="ct kb">Reanimate<span class="q">1</span><span class="fl">MB1</span></div>
+  <div class="ct kb">Animate Dead<span class="q">1</span><span class="fl">EMA</span></div>
+  <div class="ct kg">Eternal Witness<span class="q">1</span><span class="av" style="background:var(--acc)"></span><span class="fl">MH2</span></div>
+  <div class="ct kb">Entomb<span class="q">1</span><span class="fl">JMP</span></div>
+  <div class="ct kb">Grave Titan<span class="q">1</span><span class="fl">M20 &middot; Proxy</span></div></div></div>
+ <div class="sec"><h3>Draw <small>9 cards</small></h3><div class="tiles">
+  <div class="ct ku" style="outline:2px solid var(--warn)">Rhystic Study<span class="q">1</span><span class="fl">&#9888; identity</span></div>
+  <div class="ct kg">Sylvan Library<span class="q">1</span><span class="fl">EMA &middot; Etched</span></div></div></div>
+
+ <details><summary>Text editor mode (bulk edit) &#9662;</summary>
+  <div class="ed"><b>// Mainboard</b>
+1 Birds of Paradise (M12) 165 *F* #mana
+1 Sol Ring (CMM) 400 [Ramp] #mana
+1 Eternal Witness (MH2) 124 [Recursion]
+<b>// Upgrades</b>
+1 Rhystic Study (JMP) 59 #draw</div>
+  <div class="sub" style="margin-top:4px">Preview of changes comes before saving. Unknown cards are listed, the rest is imported.</div></details>
+</div>
+
+<div class="right">
+ <div class="card"><h3>Tokens <span style="float:right;color:var(--faint);font-weight:400;text-transform:none">3</span></h3>
+  <details><summary>Show tokens, each once</summary><div class="tk"><div>Treasure<br><small class="sub">2 cards</small></div><div>Food<br><small class="sub">1 card</small></div><div>Zombie 2/2<br><small class="sub">Grave Titan</small></div></div></details></div>
+ <div class="card"><h3>At a glance</h3>
+  <div class="row"><span>Legality</span><b style="color:var(--win)">Legal</b></div><div class="row"><span>Bracket estimate</span><b>&asymp; 3</b></div><div class="row"><span>Game changers</span><b>2</b></div><div class="row"><span>Tutors / extra turns</span><b>4 / 0</b></div><div class="row"><span>Lands / ramp / draw</span><b>38 / 12 / 9</b></div>
+  <div class="curve" style="margin-top:8px"><i style="height:8px">3</i><i style="height:32px">11</i><i style="height:42px">14</i><i style="height:30px">10</i><i style="height:22px">7</i><i style="height:12px">4</i><i style="height:6px">2</i></div>
+  <div class="pips"><span class="pip" style="background:#888"></span><span class="pip" style="background:#27ae60"></span><span class="sub">pips 61 B &middot; 38 G</span></div></div>
+ <div class="card"><h3>Versions &amp; snapshots</h3>
+  <div class="tl"><div class="now"><b>v2.3.1</b> &middot; played now<br><span class="sub">5 changes since v2.3 &middot; <span style="color:var(--acc)">Review and create version</span></span></div><div><b>v2.3</b> 12.11.2026<br><span class="sub">Rework: more recursion</span></div><div><b>Snapshot</b> 12.11.2026<br><span class="sub">before the rework &middot; Restore</span></div></div>
+  <div style="margin-top:6px"><span class="btn">Compare versions</span></div></div>
+ <div class="card"><h3>Comments <span style="float:right;color:var(--faint);font-weight:400;text-transform:none">2</span></h3>
+  <div class="cm"><b>anna</b> 21.11.2026<br>Cut Gravecrawler, it never does anything.</div><div class="cm"><b>tom</b> 22.11.2026<br>Nice upgrade list.</div>
+  <div class="fld" style="margin-top:6px">Write a comment&hellip;</div></div>
+</div>
+</div>
+
+<div class="phones">
+ <div class="ph"><div class="st"><span>&#9776; Meren Reanimator</span><span>&#128269;</span></div>
+  <div class="pb"><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill g">Main 98</span><span class="pill">Maybe 12</span><span class="pill">Upgrades 6</span></div>
+   <div class="sub" style="margin:6px 0">Group: Type &middot; Sort: Mana value, Name &middot; <b>&euro; 312</b></div>
+   <div class="gh">Creature 24</div>
+   <div class="li"><span>1</span><span class="n">Birds of Paradise<br><small>M12 &middot; Foil</small></span><span class="m">G</span><span style="width:9px;height:9px;border-radius:50%;background:var(--win)"></span></div>
+   <div class="li"><span>1</span><span class="n">Eternal Witness<br><small>MH2 &middot; In deck</small></span><span class="m">1GG</span><span style="width:9px;height:9px;border-radius:50%;background:var(--acc)"></span></div>
+   <div class="li"><span>1</span><span class="n">Grave Titan<br><small>M20 &middot; Proxy</small></span><span class="m">4BB</span></div>
+   <div class="gh">Enchantment 8</div>
+   <div class="li"><span>1</span><span class="n">Rhystic Study &#9888;<br><small>outside identity</small></span><span class="m">2U</span></div>
+   <div class="li"><span>1</span><span class="n">Sylvan Library<br><small>EMA &middot; Etched</small></span><span class="m">1G</span></div></div>
+  <div class="lp"><div class="f"><b>Eternal Witness</b><br>MH2 #124</div><div class="sub" style="margin-top:4px">Long press shows the selected printing</div></div>
+  <div class="fab">+ Add</div></div>
+
+ <div class="ph"><div class="st"><span>&#8592; Add cards</span><span>Preset &#9662;</span></div>
+  <div class="pb"><div class="fld">&#128269; eternal wit&hellip;</div>
+   <div style="margin:6px 0"><span class="t r">&#10003; First print</span><span class="t x">&#10005; UB</span><span class="t x">&#10005; Promo</span><span class="t r">&#10003; Identity</span><span class="t">&ndash; Mine</span></div>
+   <div class="li"><span style="width:30px;height:42px;border-radius:3px;background:linear-gradient(#2f5a30,#15271a);display:inline-block"></span><span class="n">Eternal Witness<br><small>MH2 #124 &middot; you own 1</small></span><span class="btn p">Add</span></div>
+   <div class="li"><span style="width:30px;height:42px;border-radius:3px;background:linear-gradient(#2f5a30,#15271a);display:inline-block"></span><span class="n">Eternal Witness<br><small>CMM #231 &middot; &euro; 1,10</small></span><span class="btn">Add</span></div></div>
+  <div class="sheet"><div class="grab"></div><b>Add Eternal Witness (MH2 #124) to</b>
+   <div class="chk"><span class="on">&#10003; Main</span><span>Side</span><span>Maybe</span><span class="on">&#10003; Upgrades</span></div>
+   <span class="btn p">Add to 2 boards</span> <span class="btn">Cancel</span></div></div>
+
+ <div class="ph"><div class="st"><span>&#9776; Folders</span><span>&#8942;</span></div>
+  <div class="pb"><div class="sub">All Decks / <b style="color:var(--acc)">Graveyard</b></div>
+   <div class="li"><span>&#128193;</span><span class="n">Reanimator<br><small>3 decks</small></span><span>&#8942;</span></div>
+   <div class="li"><span>&#128193;</span><span class="n">Value piles<br><small>2 decks</small></span><span>&#8942;</span></div>
+   <div class="li"><span>&#127183;</span><span class="n">Meren Reanimator<br><small>Commander &middot; 36 %</small></span><span class="pill ok">site</span></div>
+   <div class="li"><span>&#127183;</span><span class="n">Muldrotha Value<br><small>Commander &middot; 44 %</small></span><span class="pill w">private</span></div>
+   <div class="card" style="margin-top:10px"><h3>Folder summary</h3><div class="sub">6 decks &middot; &euro; 1.204,60</div><div class="sub" style="margin-top:4px">Tokens: Treasure, Food, Zombie 2/2, Clue</div><div class="sub">&#9745; subfolders &middot; &#9744; archived</div></div>
+   <div class="sub" style="margin-top:8px">Move a deck: &#8942; &rarr; Move to&hellip; (drag and drop on desktop)</div></div></div>
+</div>
+</div>

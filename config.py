@@ -23,6 +23,16 @@ class Config:
     SESSION_COOKIE_DOMAIN = False
     PERSONAL_STATS_USERNAME = os.environ.get('PERSONAL_STATS_USERNAME', 'Niklas')
     DB_SCHEMA = os.environ.get('DB_SCHEMA', 'magic_stats_owner')
+    # Deck comments are hidden for now (owner decision); True shows them and the menu entry again.
+    SHOW_COMMENTS = False
+    # Trading (S13 trade lists) is built but parked until it is refined (docs/deckbuilder-planned-later.md).
+    # False: the /trade pages answer 404 and every link to them is hidden; the data stays.
+    ENABLE_TRADING = False
+    # Collection pages that are built but not needed for now (owner decision, design pass): set completion,
+    # locations and extras (ENABLE_COLLECTION_EXTRAS), the wishlist and the acquire lists (ENABLE_ACQUIRE).
+    # False: their pages and actions answer 404 and every link to them is hidden; code and data stay.
+    ENABLE_COLLECTION_EXTRAS = False
+    ENABLE_ACQUIRE = False
 
 
 class TestingConfig:

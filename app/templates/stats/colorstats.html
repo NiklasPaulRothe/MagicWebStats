@@ -6,8 +6,8 @@
 
 {% block content %}
 <header class="dash-head">
-    <h1 class="dash-title">Color statistics</h1>
-    <p class="dash-sub">Performance by color identity across the playgroup</p>
+    <h1 class="dash-title">{{ _('Color statistics') }}</h1>
+    <p class="dash-sub">{{ _('Performance by color identity across the playgroup') }}</p>
 </header>
 
 <section class="panel">
@@ -15,10 +15,10 @@
         <table id="color-stats-table" class="ptable">
             <thead>
                 <tr>
-                    <th data-type="string" data-key="name">Color identity</th>
-                    <th data-type="number" data-key="games">Games</th>
-                    <th data-type="number" data-key="wins">Wins</th>
-                    <th data-type="number" data-key="winrate_pct">Winrate<br>%</th>
+                    <th data-type="string" data-key="name">{{ _('Color identity') }}</th>
+                    <th data-type="number" data-key="games">{{ _('Games') }}</th>
+                    <th data-type="number" data-key="wins">{{ _('Wins') }}</th>
+                    <th data-type="number" data-key="winrate_pct">{{ _('Winrate') }}<br>%</th>
                 </tr>
             </thead>
             <tbody></tbody>
@@ -44,7 +44,7 @@
                 const tbody = document.querySelector(`#${TABLE} tbody`);
                 if (tbody) {
                     const cols = document.querySelectorAll(`#${TABLE} thead th`).length;
-                    tbody.innerHTML = `<tr><td colspan="${cols}" class="ptable__empty">Daten konnten nicht geladen werden.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="${cols}" class="ptable__empty">${t('Could not load data.')}</td></tr>`;
                 }
             });
 

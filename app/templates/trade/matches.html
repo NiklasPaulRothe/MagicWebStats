@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% macro pair_table(pairs, table_id) %}
+<table class="collection-table" id="{{ table_id }}">
+    <thead><tr><th>{{ _('Card') }}</th><th>{{ _('Wanted') }}</th><th>{{ _('Offered') }}</th><th>{{ _('Total') }}</th></tr></thead>
+    <tbody>
+    {% for p in pairs %}
+    <tr>
+        <td>{{ p.want.name }}</td>
+        <td>{{ p.want.count }} {{ p.want.finish }} {{ p.want.language }}</td>
+        <td>{% for t in p.trades %}{{ t.count }} &times; {{ t.set_code|upper if t.set_code else '' }} {{ t.collector_number or '' }} {{ t.finish }} {{ t.condition }} {{ t.language }}{% if not loop.last %}; {% endif %}{% endfor %}</td>
+        <td>{% if p.value %}{{ p.value|eur }}{% else %}&mdash;{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{{ _('Trade matches') }}</h1>
+        <p><a href="{{ url_for('trade.index') }}">{{ _('Trading') }}</a></p>
+    </header>
+    <p>{{ _('Cards on the trade list of another user that are on your wishlist, and cards on your trade list that are on theirs. Only users who made their lists visible are included. The value is the current price; the site does not judge whether a trade is fair.') }}</p>
+    {% if not matches %}
+    <p class="collection-empty" id="trade-matches-empty">{{ _('No matches yet.') }}</p>
+    {% endif %}
+    {% for m in matches %}
+    <section id="match-{{ m.player_id }}">
+        <h2><a href="{{ url_for('trade.of', player_id=m.player_id) }}">{{ m.name }}</a></h2>
+        {% if m.they_have %}
+        <h3>{{ _('They offer what you want') }} ({{ m.they_have_value|eur }})</h3>
+        {{ pair_table(m.they_have, 'they-have-' ~ m.player_id) }}
+        {% endif %}
+        {% if m.i_have %}
+        <h3>{{ _('You offer what they want') }} ({{ m.i_have_value|eur }})</h3>
+        {{ pair_table(m.i_have, 'i-have-' ~ m.player_id) }}
+        {% endif %}
+    </section>
+    {% endfor %}
+</main>
+{% endblock %}

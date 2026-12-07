@@ -4,9 +4,11 @@
 
 :root {
     /* How much of each card peeks out below the one in front of it. */
-    --stack-peek: 34px;
+    --stack-peek: 30px;
+    /* Space between the lanes, and between stacks below each other. */
+    --stack-gap: 14px;
     /* Rendered card width. Cards keep MTG's 63:88 aspect ratio. */
-    --card-width: 180px;
+    --card-width: 168px;
     --card-height: calc(var(--card-width) * 88 / 63);
     /* Extra vertical room created below a hovered/focused card. */
     --reveal-gap: 10px;
@@ -16,8 +18,13 @@
 
 .deck-overview {
     padding: 20px clamp(12px, 3vw, 32px) 64px;
-    max-width: 1600px;
-    margin: 0 auto;
+    /* Full width (design pass): no cap, no centering. The global `main` rule is a centered flex column that
+       would shrink the page to its content, so the page stretches itself. */
+    max-width: none;
+    margin: 0;
+    align-self: stretch;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .deck-overview-header {
@@ -97,18 +104,18 @@
 }
 
 /* The commander sits apart to the left of the deck, separated by extra space
-   and a divider so it reads as its own section. */
+   so it reads as its own section. */
 .stack-column-commander {
-    margin-right: clamp(12px, 2vw, 32px);
-    padding-right: clamp(12px, 2vw, 32px);
-    border-right: 1px solid rgba(244, 196, 48, 0.3);
+    margin-right: clamp(16px, 3vw, 48px);
 }
 
+/* Name and count on the left, group price pushed to the right. When the three
+   don't fit the column width, the price wraps below instead of spilling out. */
 .stack-heading {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 4px 8px;
     margin: 0 0 12px;
     padding-bottom: 6px;
     border-bottom: 1px solid rgba(244, 196, 48, 0.4);
@@ -546,6 +553,12 @@ body.modal-open {
     letter-spacing: 0.04em;
 }
 
+/* The reason a printing could not be changed, across the whole grid. */
+.card-printing-list .card-printing-error {
+    grid-column: 1 / -1;
+    color: #f4a261;
+}
+
 .card-printing-empty {
     color: #9aa0a6;
     margin: 0;
@@ -560,28 +573,38 @@ body.modal-open {
     position: relative;
 }
 
-/* Small corner dot showing the card's collection status. Sits top-right over
-   the card art. Colour encodes the status. */
+/* Collection status as a coloured corner (like Archidekt): a small triangle in the card's top-left corner,
+   following its rounded edge. The name box starts further in, so the name stays readable, and the corner shows
+   on the visible top of every card in a stack. Three colours only (owner decision): green = in the deck,
+   purple = proxy or paper proxy, grey = everything else (available, other printing, no free copy, not owned).
+   The detailed status stays in the class, the tooltip, the grouping and the filters. The triangle is also the
+   click area (clip-path clips clicks too), so a click next to it still opens the card. */
 .cc-marker {
+    --cc-size: 26px;
     position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.55);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    top: 0;
+    left: 0;
+    width: var(--cc-size);
+    height: var(--cc-size);
+    display: block;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+    border-top-left-radius: 3px;
+    overflow: hidden;           /* the rounded corner also clips the colour inside */
     z-index: 2;
+    transition: width .12s ease, height .12s ease;
 }
+/* The card's own corner radius (4.75% / 3.5% of the card) in pixels, so the colour follows the card's edge. */
+.stack-card > .cc-marker { border-top-left-radius: 8px; }
+.dv-board-strip-card > .cc-marker { border-top-left-radius: 6px; }   /* strip cards are 70% wide */
 
 .cc-marker .cc-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: #9aa0a6;
+    position: absolute;
+    inset: 0;
+    background: #7d848c;        /* grey: not in the deck */
+    color: #0d1117;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
 }
 
 .cc-marker.cc-editable {
@@ -590,33 +613,30 @@ body.modal-open {
 
 .cc-marker.cc-editable:hover,
 .cc-marker.cc-editable:focus-visible {
-    outline: 2px solid #f4c430;
-    outline-offset: 1px;
+    --cc-size: 30px;
+    outline: none;
 }
+.cc-marker.cc-editable:focus-visible .cc-dot { filter: brightness(1.25); }
 
-/* Status colours. */
-.cc-in_deck_ok   .cc-dot { background: #3fb950; }  /* green: real copy in deck */
-.cc-available    .cc-dot { background: #58a6ff; }  /* blue: free copy owned */
-.cc-owned_other  .cc-dot { background: #a371f7; }  /* purple: other printing */
-.cc-owned_no_copy .cc-dot { background: #d29922; } /* amber: owned, none free */
-.cc-proxy        .cc-dot { background: #8b949e; }  /* grey: proxy */
-.cc-not_owned    .cc-dot { background: #6e7681; }  /* dim grey: not owned */
+/* Status colours: green, purple, grey (the default above). */
+/* The owner's colours (taken from Archidekt's corners). */
+.cc-in_deck_ok .cc-dot,
+.cc-in_deck_faulty .cc-dot   { background: #1fc45a; }  /* green: in the deck */
+.cc-proxy .cc-dot,
+.cc-paper_proxy .cc-dot      { background: #9b2ef0; }  /* purple: proxy, paper proxy */
 
-/* Faulty: red ring + exclamation feel. The warning the user asked for when
-   more copies are marked in decks than are digitally available. */
-.cc-in_deck_faulty {
-    background: rgba(248, 81, 73, 0.9);
-}
-.cc-in_deck_faulty .cc-dot {
-    background: #fff;
-}
-.cc-in_deck_faulty::after {
+/* The corner keeps its full colour on a card shown again in a secondary category: it lies above that card's white
+   layer, and the layer leaves the corner out (below). */
+.stack-card > .cc-marker,
+.dv-board-strip-card > .cc-marker { z-index: 3; }
+
+/* In the deck, but the collection has fewer matching copies than the decks claim: still green, with a "!" in
+   the corner. */
+.cc-in_deck_faulty .cc-dot::after {
     content: "!";
     position: absolute;
-    font-size: 11px;
-    font-weight: 700;
-    color: #f85149;
-    line-height: 1;
+    top: 4px;                   /* inside the rounded corner */
+    left: 6px;
 }
 
 /* ── Collection marker editor popover (owner only) ───────────────────────── */
@@ -651,7 +671,8 @@ body.modal-open {
 }
 
 .cc-editor-status {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 6px;
 }
 
@@ -992,10 +1013,441 @@ textarea.edit-deck-input {
     color: #0d1117;
     white-space: nowrap;
 }
-.cc-deck-status.cc-coll-in_deck_ok     { background: #3fb950; }
-.cc-deck-status.cc-coll-available      { background: #58a6ff; }
-.cc-deck-status.cc-coll-owned_other    { background: #a371f7; color: #fff; }
-.cc-deck-status.cc-coll-owned_no_copy  { background: #d29922; }
-.cc-deck-status.cc-coll-proxy          { background: #8b949e; }
-.cc-deck-status.cc-coll-not_owned      { background: #6e7681; color: #fff; }
-.cc-deck-status.cc-coll-in_deck_faulty { background: #f85149; color: #fff; }
+/* The same three colours as the markers: green in the deck, purple proxies, grey the rest. */
+.cc-deck-status                        { background: #9aa0a6; }
+.cc-deck-status.cc-coll-in_deck_ok,
+.cc-deck-status.cc-coll-in_deck_faulty { background: #1fc45a; }
+.cc-deck-status.cc-coll-proxy,
+.cc-deck-status.cc-coll-paper_proxy    { background: #9b2ef0; color: #fff; }
+
+/* ---------------------------------------------------------------------------
+   S4a: toolbar, filter, table, compact list, highlight
+   --------------------------------------------------------------------------- */
+
+.dv-muted { color: #9aa0a6; }
+.dv-price { color: #e8e8ea; font-weight: 600; }
+
+.dv-toolbar,
+.dv-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 14px;
+    margin: 0 0 16px;
+}
+
+.dv-filter {
+    padding: 12px;
+    border: 1px solid rgba(244, 196, 48, 0.25);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.dv-filter[hidden],
+.dv-highlight-note[hidden] { display: none; }
+
+.dv-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.82rem;
+    color: #9aa0a6;
+}
+
+.dv-field[hidden] { display: none; }
+.dv-field--narrow .dv-input { width: 6.5em; }
+
+.dv-input {
+    min-height: 40px;
+    padding: 6px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 6px;
+    background: #1b1b1f;
+    color: #e8e8ea;
+    font-size: 0.9rem;
+}
+
+.dv-seg {
+    display: inline-flex;
+    border: 1px solid rgba(244, 196, 48, 0.4);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.dv-seg-btn,
+.dv-btn,
+.dv-dir {
+    min-height: 40px;
+    border: none;
+    background: none;
+    color: #cfcfd4;
+    padding: 6px 14px;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.dv-seg-btn.is-active { background: rgba(244, 196, 48, 0.85); color: #141414; font-weight: 600; }
+
+.dv-btn {
+    border: 1px solid rgba(244, 196, 48, 0.4);
+    border-radius: 6px;
+}
+.dv-btn.is-active { background: rgba(244, 196, 48, 0.2); color: #f4c430; }
+.dv-btn--quiet { border-color: transparent; color: #9aa0a6; }
+.dv-dir { min-width: 40px; padding: 6px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 6px; }
+.dv-dir:disabled { opacity: 0.4; cursor: default; }
+
+.dv-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    border: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.85rem;
+}
+.dv-colors legend { color: #9aa0a6; font-size: 0.82rem; margin-bottom: 3px; }
+
+.dv-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    color: #cfcfd4;
+}
+
+.dv-highlight-note { color: #f4c430; margin: 0 0 10px; font-size: 0.9rem; }
+
+.dv-group-price {
+    margin-left: auto;
+    white-space: nowrap;
+    color: #9aa0a6;
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+
+.dv-cat-link {
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline dotted rgba(244, 196, 48, 0.6);
+    text-underline-offset: 3px;
+}
+
+/* Highlight: matching cards stay bright, the rest are dimmed. */
+.is-dim { opacity: 0.28; transition: opacity 0.15s ease; }
+.stack-card.is-hl .stack-card-img { outline-color: #f4c430; }
+
+/* Table view */
+.dv-table-wrap { overflow-x: auto; }
+.dv-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.dv-table th, .dv-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+.dv-table thead th { color: #9aa0a6; font-weight: 600; white-space: nowrap; }
+.dv-group-row th { padding-top: 16px; background: none; }
+.dv-group-row .stack-heading { margin: 0; font-size: 1rem; }
+.dv-col-count, .dv-col-price { text-align: right; white-space: nowrap; }
+.dv-th-btn { border: none; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.dv-name-btn {
+    border: none;
+    background: none;
+    color: #e8e8ea;
+    font: inherit;
+    padding: 4px 0;
+    min-height: 32px;
+    cursor: pointer;
+    text-align: left;
+}
+.dv-name-btn:hover, .dv-name-btn:focus-visible { color: #f4c430; outline: none; text-decoration: underline; }
+.dv-cat-chip {
+    margin-left: 6px;
+    padding: 1px 7px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    background: none;
+    color: #9aa0a6;
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+.dv-cat-chip.is-active { border-color: #f4c430; color: #f4c430; }
+/* In the table and the list the corner stands in the flow as a small triangle. */
+.dv-table .cc-marker,
+.dv-list-item .cc-marker {
+    --cc-size: 14px; position: relative; display: inline-block; vertical-align: middle; border-radius: 2px 0 0 0;
+}
+.dv-table .cc-marker.cc-editable:hover, .dv-table .cc-marker.cc-editable:focus-visible,
+.dv-list-item .cc-marker.cc-editable:hover, .dv-list-item .cc-marker.cc-editable:focus-visible { --cc-size: 16px; }
+.dv-columns { margin-top: 10px; font-size: 0.85rem; color: #9aa0a6; }
+.dv-columns summary { cursor: pointer; min-height: 32px; }
+.dv-columns .dv-chip { margin-right: 12px; }
+
+/* Compact list (phones) */
+.dv-list-group { margin-bottom: 14px; }
+.dv-list-group .stack-heading { font-size: 1rem; margin: 0 0 4px; }
+.dv-list-items { list-style: none; margin: 0; padding: 0; }
+.dv-list-item {
+    display: grid;
+    grid-template-columns: 2.4em 1fr auto auto auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.dv-list-count { color: #9aa0a6; text-align: right; }
+.dv-list-cost { color: #9aa0a6; font-size: 0.82rem; white-space: nowrap; }
+.dv-list-price { white-space: nowrap; font-size: 0.85rem; }
+
+
+@media (max-width: 640px) {
+    .dv-toolbar { gap: 8px; }
+    .dv-toolbar .dv-field { flex: 1 1 45%; }
+    .dv-input { width: 100%; }
+}
+
+/* Hover / long-press preview (card_preview.js). Never takes pointer events,
+   so it cannot steal the hover from the card underneath. */
+.card-preview {
+    position: fixed;
+    z-index: 2000;
+    display: flex;
+    gap: 6px;
+    pointer-events: none;
+    left: 0;
+    top: 0;
+}
+.card-preview[hidden] { display: none; }
+.card-preview img {
+    display: block;
+    width: 260px;
+    max-width: calc(100vw - 16px);
+    aspect-ratio: 488 / 680;
+    border-radius: 13px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+    background: #1e1e1e;
+}
+.card-preview.is-double img { max-width: calc((100vw - 22px) / 2); }
+@media (hover: none) {
+    [data-preview] {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+}
+@media (max-width: 640px) {
+    .card-preview img { width: 200px; }
+}
+
+/* Card popup: display price of the deck line (S4a, Requirement 10.3). */
+.card-modal-price {
+    margin: 4px 0 10px;
+    color: #f4c430;
+    font-size: 0.92rem;
+}
+.card-modal-price[hidden] { display: none; }
+
+/* Tokens and emblems section below the board (S4a, Requirement 9). */
+.dv-tokens {
+    margin-top: 24px;
+    border-top: 1px solid rgba(244, 196, 48, 0.25);
+    padding-top: 10px;
+}
+.dv-tokens-summary {
+    cursor: pointer;
+    color: #f4c430;
+    font-weight: 600;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+}
+.dv-tokens-subtitle {
+    font-size: 0.95rem;
+    color: #f4c430;
+    margin: 14px 0 6px;
+}
+.dv-token-list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+}
+.dv-token {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    background: #1e1e1e;
+    border-radius: 8px;
+    padding: 8px;
+}
+.dv-token-img {
+    width: 64px;
+    aspect-ratio: 488 / 680;
+    border-radius: 4px;
+    flex: none;
+    object-fit: cover;
+}
+.dv-token-placeholder { background: #2a2a2a; }
+.dv-token-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dv-token-name { font-weight: 600; }
+.dv-token-pt { color: #f4c430; font-weight: 400; }
+.dv-token-type, .dv-token-sources { color: #9aa0a6; font-size: 0.82rem; }
+
+/* Card popup: oracle tags and the "show all" rulings button (S4a, Requirement 10). */
+.card-modal-tags { margin-top: 14px; }
+.card-modal-tags[hidden] { display: none; }
+.card-modal-tags-title {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    color: #f4c430;
+}
+.card-modal-tags-body { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-tag-chip {
+    background: #2a2a2a;
+    border: 1px solid rgba(244, 196, 48, 0.3);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 0.8rem;
+    color: #c9bfa0;
+}
+.card-rulings-more {
+    margin-top: 6px;
+    min-height: 40px;
+    background: none;
+    border: 1px solid rgba(244, 196, 48, 0.4);
+    border-radius: 6px;
+    color: #f4c430;
+    padding: 4px 12px;
+    cursor: pointer;
+}
+.card-modal-rulings-body li[hidden] { display: none; }
+
+/* Touch screens: every tap target at least 40 px (S4a, Requirement 20.2).
+   Visual size stays the same where a bigger box would look wrong; the
+   collection dot gets an invisible 40 px hit area instead. */
+@media (pointer: coarse) {
+    .dv-chip,
+    .dv-name-btn,
+    .dv-th-btn,
+    .dv-cat-link,
+    .dv-columns summary,
+    .card-modal-close,
+    .card-printing-back,
+    .edit-deck-btn {
+        min-height: 40px;
+    }
+    .card-modal-close { min-width: 40px; }
+    .dv-cat-chip {
+        min-height: 40px;
+        padding: 4px 12px;
+        margin: 2px 0 2px 6px;
+    }
+    .dv-chip input { width: 22px; height: 22px; }
+    /* Touch: a larger corner to tap, still clear of the name box. */
+    .stack-card > .cc-marker.cc-editable,
+    .dv-board-strip-card > .cc-marker.cc-editable { --cc-size: 32px; }
+    .dv-list-item .dv-name-btn { width: 100%; }
+    /* In table and list the dot is in the flow; make it the hit area's anchor. */
+    .dv-table .cc-marker,
+    .dv-list-item .cc-marker { position: relative; }
+}
+
+/* Compact list at 375 px: long names wrap instead of widening the row. */
+.dv-list-item .dv-name-btn { min-width: 0; overflow-wrap: anywhere; }
+
+/* Card outside the commander's colors (spec S6c): a warning mark, never a block. */
+.dv-warn { color: #f4c430; margin-left: 6px; cursor: help; }
+.stack-card { position: relative; }
+/* Top left, just right of the collection corner. */
+.stack-card > .dv-warn,
+.dv-board-strip-card > .dv-warn {
+    position: absolute; top: 4px; left: 28px; margin: 0; padding: 0 4px;
+    background: rgba(20, 20, 20, 0.85); border-radius: 4px; font-size: 14px; line-height: 1.3;
+}
+
+/* Card tags (spec S6e). */
+.dv-tag-chip { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px;
+               background: rgba(78, 205, 196, 0.15); color: #4ecdc4; font-size: 0.85em; }
+
+/* Format rules summary (spec S9) */
+.dv-rules { margin: 0.5rem 0 0.75rem; }
+.dv-rules-summary { cursor: pointer; }
+.dv-rules-summary.has-problems { color: #f4c430; }
+.dv-rules-list { margin: 0.4rem 0 0.4rem 1.2rem; padding: 0; }
+.dv-rules-note { opacity: 0.75; }
+.dv-warn { color: #f4c430; }
+
+/* "All categories": a card shown again in a secondary category is greyed out there; full on hover or focus. */
+/* Like Archidekt: a white, partly opaque layer over the whole card, so dark and white cards are both marked. */
+.stack-card.is-secondary .stack-card-btn::after {
+    content: '';
+    position: absolute;
+    /* No z-index here: the button makes no stacking context, so a z-index would lift this layer over the cards
+       stacked below it in the column. */
+    inset: 0;
+    /* Leave the collection corner (26px legs, its edge ~18.4px from the card's corner) out of the white layer. */
+    -webkit-mask-image: linear-gradient(135deg, transparent 0 19px, #000 19px);
+    mask-image: linear-gradient(135deg, transparent 0 19px, #000 19px);
+    border-radius: 4.75% / 3.5%;
+    background: rgba(255, 255, 255, 0.55);
+    pointer-events: none;
+    transition: opacity .15s ease;
+}
+.stack-card.is-secondary .stack-card-qty { z-index: 2; }
+.stack-card.is-secondary:hover .stack-card-btn::after,
+.stack-card.is-secondary:focus-within .stack-card-btn::after { opacity: 0; }
+
+/* ---------------------------------------------------------------------------
+   Categories of the card line in the popup (design pass): below "Change printing".
+   --------------------------------------------------------------------------- */
+.card-modal-cats { margin-top: 12px; }
+.card-modal-cats[hidden] { display: none; }
+.card-modal-cats h3 {
+    margin: 0 0 6px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em;
+    color: rgba(244, 196, 48, 0.9);
+}
+.card-modal-cats-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.card-modal-cat { display: flex; align-items: center; gap: 6px; }
+.card-modal-cat-name {
+    flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 8px; font-size: 0.85rem;
+    background: rgba(255, 255, 255, 0.06); color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px;
+}
+.card-modal-cat-name:focus { outline: none; border-color: rgba(244, 196, 48, 0.8); }
+.card-modal-cat-name[readonly] { background: transparent; border-color: transparent; padding-left: 0; }
+.card-modal-cat-main {
+    flex: 0 0 auto; padding: 1px 6px; font-size: 0.7rem; border-radius: 999px;
+    background: rgba(244, 196, 48, 0.18); color: rgba(244, 196, 48, 0.95);
+}
+.card-modal-cat-main[hidden] { display: none; }
+.card-modal-cat-remove {
+    flex: 0 0 auto; width: 26px; height: 26px; padding: 0; line-height: 1; font-size: 1rem; cursor: pointer;
+    background: transparent; color: inherit; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px;
+}
+.card-modal-cat-remove:hover, .card-modal-cat-remove:focus-visible {
+    background: rgba(220, 53, 69, 0.2); border-color: rgba(255, 110, 110, 0.6); outline: none;
+}
+.card-modal-cat-remove[hidden] { display: none; }
+.card-modal-cats-empty { margin: 0; font-size: 0.85rem; opacity: 0.7; }
+.card-modal-cats-empty[hidden] { display: none; }
+.card-modal-cats-add { display: flex; gap: 6px; margin-top: 8px; }
+.card-modal-cats-add[hidden] { display: none; }
+.card-modal-cats-add input {
+    flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 8px; font-size: 0.85rem;
+    background: rgba(255, 255, 255, 0.06); color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px;
+}
+.card-modal-cats-add button {
+    flex: 0 0 auto; height: 28px; padding: 0 10px; cursor: pointer; font-size: 0.85rem;
+    background: rgba(244, 196, 48, 0.12); color: inherit;
+    border: 1px solid rgba(244, 196, 48, 0.5); border-radius: 6px;
+}
+.card-modal-cats-add button:hover { background: rgba(244, 196, 48, 0.22); }
+.card-modal-cats-msg { margin: 6px 0 0; font-size: 0.8rem; color: #ff8a8a; }
+.card-modal-cats-msg[hidden] { display: none; }
+
+/* "Don't play the new version yet" in the version forms (design pass). */
+.edit-deck-check { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; font-size: 0.85rem; color: #c9ccd1; cursor: pointer; }
+.edit-deck-check input { margin-top: 2px; accent-color: #f4c430; }

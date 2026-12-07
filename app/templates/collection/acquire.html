@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="collection" id="main-content">
+    <header class="collection-header">
+        <h1>{% if deck %}{{ _('Acquire list of %(name)s', name=deck.name) }}{% else %}{{ _('Wishlist') }}{% endif %}</h1>
+        <p><a href="{{ url_for('collection.collection') }}">{{ _('← Back to the collection') }}</a>
+           {% if deck %}&middot; <a href="{{ url_for('decks.deck_missing', deck_id=deck.id) }}">{{ _('Missing cards of this deck') }}</a>{% endif %}</p>
+    </header>
+
+    <p class="collection-links" id="acquire-lists">
+        <a href="{{ url_for('collection.acquire_list') }}">{{ _('Wishlist') }}</a>
+        {% for l in lists if l.deck_id %}&middot; <a href="{{ url_for('collection.acquire_list', deck_id=l.deck_id) }}">{{ l.name }} ({{ l.copies }})</a>{% endfor %}
+    </p>
+
+    <form method="post" action="{{ url_for('collection.acquire_add') }}" class="cf-bar cf-plain">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if deck %}<input type="hidden" name="deck_id" value="{{ deck.id }}">{% endif %}
+        <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+        <input type="text" name="name" placeholder="{{ _('Card name') }}" required maxlength="200">
+        <input type="number" name="count" value="1" min="1" max="99" style="width: 4.5em;" aria-label="{{ _('Copies') }}">
+        <select name="finish" aria-label="{{ _('Finish') }}">{% for f in finish_choices %}<option value="{{ f }}">{{ f }}</option>{% endfor %}</select>
+        <select name="language" aria-label="{{ _('Language') }}">{% for code, label in language_choices %}<option value="{{ code }}">{{ code }}</option>{% endfor %}</select>
+        <input type="text" name="note" placeholder="{{ _('Note') }}" maxlength="200">
+        <button type="submit" class="btn">{{ _('Add') }}</button>
+    </form>
+
+    {% if not rows %}
+    <p class="collection-empty" id="acquire-empty">{{ _('This list is empty.') }}</p>
+    {% else %}
+    <p id="acquire-total">{{ ngettext('%(num)s card', '%(num)s cards', totals.copies) }} &middot; {{ totals.total|eur }}
+        {% if totals.unpriced %}&middot; {{ ngettext('%(num)s item without a price', '%(num)s items without a price', totals.unpriced) }}{% endif %}
+        &middot; <a href="{{ url_for('collection.acquire_export', deck_id=deck.id if deck else None, format='cardmarket') }}">{{ _('Cardmarket wants list') }}</a>
+        &middot; <a href="{{ url_for('collection.acquire_export', deck_id=deck.id if deck else None, format='csv') }}">{{ _('CSV') }}</a></p>
+
+    <form method="post" action="{{ url_for('collection.acquire_selected') }}" class="collection-bulk" id="acquire-selected">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if deck %}<input type="hidden" name="deck_id" value="{{ deck.id }}">{% endif %}
+        <div class="cf-bar">
+            <label class="cf-check"><input type="checkbox" id="cb-all"> {{ _('select all') }}</label>
+            <label class="cf-field">{{ _('Condition') }}
+                <select name="condition">{% for x in condition_choices %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select></label>
+            <input type="text" name="location" maxlength="60" placeholder="{{ _('location') }}">
+            <input type="number" name="price_each" step="0.01" min="0" placeholder="{{ _('price paid per copy') }}" style="width: 9em;">
+            <button type="submit" name="action" value="bought" class="btn">{{ _('Bought: move into the collection') }}</button>
+            <button type="submit" name="action" value="remove" class="btn">{{ _('Remove from the list') }}</button>
+        </div>
+        <table class="collection-table" id="acquire-items">
+            <thead><tr><th></th><th>{{ _('Card') }}</th><th>{{ _('Printing') }}</th><th>{{ _('Finish') }}</th><th>{{ _('Language') }}</th><th>{{ _('Copies') }}</th><th>{{ _('Price') }}</th><th>{{ _('Total') }}</th><th>{{ _('Note') }}</th></tr></thead>
+            <tbody>
+            {% for r in rows %}
+            <tr>
+                <td><input type="checkbox" class="cb-entry" name="item_id" value="{{ r.id }}" aria-label="{{ _('Select %(name)s', name=r.name) }}"></td>
+                <td>{{ r.name }}{% if r.covered %} <small>({{ _('you own a free copy now') }})</small>{% endif %}</td>
+                <td>{{ r.set_name or r.set_code or '' }}{% if r.collector_number %} #{{ r.collector_number }}{% endif %}</td>
+                <td>{{ r.finish }}</td><td>{{ r.language }}</td>
+                <td>{{ r.count }}</td>
+                <td>{% if r.unit_price is not none %}{{ r.unit_price|eur }}{% else %}&mdash;{% endif %}</td>
+                <td>{% if r.line_price is not none %}{{ r.line_price|eur }}{% else %}&mdash;{% endif %}</td>
+                <td>{{ r.note or '' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </form>
+
+    <details class="collection-views">
+        <summary>{{ _('Change the number of copies or the note') }}</summary>
+        {% for r in rows %}
+        <form method="post" action="{{ url_for('collection.acquire_item_action', item_id=r.id) }}" class="cf-bar cf-plain">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <strong>{{ r.name }}</strong> ({{ r.finish }}, {{ r.language }})
+            <input type="number" name="count" value="{{ r.count }}" min="1" max="99" style="width: 4.5em;" aria-label="{{ _('Copies') }}">
+            <input type="text" name="note" value="{{ r.note or '' }}" maxlength="200" aria-label="{{ _('Note') }}">
+            <button type="submit" name="action" value="update" class="btn">{{ _('Save') }}</button>
+            <button type="submit" name="action" value="remove" class="btn">{{ _('Remove') }}</button>
+        </form>
+        {% endfor %}
+    </details>
+    {% endif %}
+</main>
+<script src="{{ url_for('static', filename='js/collection_bulk.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{# Card packages as tiles, like My Decks (design pass): my packages and the public ones of others, filtered by
+   name or card, format and colors, sorted by name, size, price or last change. Expects `own`, `public` (tiles
+   from package_view_service.tiles), `formats` (offered for a new package), `filter_formats` (also the formats
+   existing packages still have), `decks`. #}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/packages.css') }}">
+{% endblock %}
+
+{% macro pips(letters) %}{% for c in letters %}<span class="pk-pip pk-pip-{{ c }}" title="{{ c }}"></span>{% else %}<span class="pk-pip pk-pip-C" title="C"></span>{% endfor %}{% endmacro %}
+
+{% macro tile(p, mine) %}
+<article class="pk-tile" data-tab="{{ 'own' if mine else 'public' }}" data-format="{{ p.format or '' }}"
+         data-identity="{{ p.identity }}" data-search="{{ p.search }}" data-name="{{ p.name|lower }}"
+         data-cards="{{ p.totals.cards }}" data-price="{{ p.totals.price }}" data-updated="{{ p.updated }}"{% if not mine %} hidden{% endif %}>
+    <a class="pk-tile-art" href="{{ url_for('packages.show', package_id=p.id) }}"{% if p.cover %} style="--pk-cover: url('{{ p.cover }}')"{% endif %} aria-label="{{ p.name }}">
+        <span class="pk-pill pk-tile-format{% if p.format %} is-gold{% endif %}">{{ p.format or _('any format') }}</span>
+        {% if p.has_rules %}
+        {% if p.problems %}<span class="pk-pill pk-tile-check is-warn" title="{{ p.findings|join('\n') }}">&#9888; {{ ngettext('%(num)s problem', '%(num)s problems', p.problems) }}</span>
+        {% else %}<span class="pk-pill pk-tile-check is-ok">&#10003; {{ _('legal') }}</span>{% endif %}
+        {% endif %}
+    </a>
+    <div class="pk-tile-body">
+        <h3 class="pk-tile-name"><a href="{{ url_for('packages.show', package_id=p.id) }}">{{ p.name }}</a></h3>
+        <p class="pk-tile-meta"><span class="pk-pips">{{ pips(p.identity) }}</span>
+            {{ p.identity or _('colorless') }} &middot; {{ ngettext('%(num)s card', '%(num)s cards', p.totals.cards) }} &middot; {{ ngettext('%(num)s line', '%(num)s lines', p.totals.lines) }}</p>
+        {% if p.problems %}
+        <p class="pk-tile-names pk-warn">{{ p.findings|join(' · ') }}</p>
+        {% else %}
+        <p class="pk-tile-names">{{ p.names|join(', ') }}{% if p.more %} &hellip;{% endif %}{% if not p.names %}{{ _('No cards yet.') }}{% endif %}</p>
+        {% endif %}
+        <div class="pk-tile-foot">
+            <span>{{ p.totals.price|eur }}</span>
+            {% if current_user.player_id is not none and p.totals.cards %}<span class="{{ 'pk-ok' if p.totals.owned >= p.totals.cards else 'pk-warn' }}">&#9679; {{ _('%(owned)s of %(cards)s owned', owned=p.totals.owned, cards=p.totals.cards) }}</span>{% endif %}
+            <span class="pk-tile-who">{% if mine %}{{ _('public') if p.public else _('only me') }}{% else %}{{ _('by %(owner)s', owner=p.owner or _('deleted user')) }}{% endif %}</span>
+        </div>
+        <div class="pk-tile-actions">
+            {% if decks and p.totals.cards %}<a class="pk-btn pk-primary" href="{{ url_for('packages.show', package_id=p.id, add=1) }}">{{ _('Add to deck…') }}</a>{% endif %}
+            <a class="pk-btn" href="{{ url_for('packages.show', package_id=p.id) }}">{{ _('Open') }}</a>
+            {% if not mine %}
+            <form method="post" action="{{ url_for('packages.copy', package_id=p.id) }}" class="pk-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="pk-btn">{{ _('Copy') }}</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</article>
+{% endmacro %}
+
+{% block content %}
+<div class="pk-page">
+    <header class="pk-head">
+        <div>
+            <h1 class="pk-h1">{{ _('Card packages') }}</h1>
+            <p class="pk-muted">{{ _('Groups of cards you add to a deck in one step: a mana base, a removal suite, a combo. Public packages can be copied by everyone.') }}</p>
+        </div>
+        <button type="button" class="pk-btn pk-primary pk-new-btn" data-pk-new="1">{{ _('+ New package') }}</button>
+    </header>
+
+    <div class="pk-toolbar" id="pk-toolbar">
+        <div class="pk-tabs" role="tablist">
+            <button type="button" class="pk-tab is-active" data-pk-tab="own" role="tab" aria-selected="true">{{ _('My packages') }} <small>{{ own|length }}</small></button>
+            <button type="button" class="pk-tab" data-pk-tab="public" role="tab" aria-selected="false">{{ _('Public') }} <small>{{ public|length }}</small></button>
+        </div>
+        <input type="search" class="pk-search" id="pk-search" placeholder="{{ _('Search packages or cards inside…') }}" aria-label="{{ _('Search packages') }}">
+        <span class="pk-muted">{{ _('Format') }}</span>
+        <div class="pk-chips" role="group" aria-label="{{ _('Format') }}">
+            <button type="button" class="pk-chip is-active" data-pk-format="">{{ _('All') }}</button>
+            {% for fm in filter_formats %}<button type="button" class="pk-chip" data-pk-format="{{ fm }}">{{ fm }}</button>{% endfor %}
+            <button type="button" class="pk-chip" data-pk-format="-">{{ _('any format') }}</button>
+        </div>
+        <span class="pk-muted">{{ _('Colors') }}</span>
+        <div class="pk-color-filter" role="group" aria-label="{{ _('Colors') }}">
+            {% for c, label in [('W', _('White')), ('U', _('Blue')), ('B', _('Black')), ('R', _('Red')), ('G', _('Green'))] %}
+            <button type="button" class="pk-pip-btn pk-pip pk-pip-{{ c }}" data-pk-color="{{ c }}" aria-pressed="false" title="{{ label }}" aria-label="{{ label }}"></button>
+            {% endfor %}
+        </div>
+        <select class="pk-sort" id="pk-sort" aria-label="{{ _('Sort by') }}">
+            {% for key, label in [('name', _('Name')), ('updated', _('Last change')), ('cards', _('Cards')), ('price', _('Price'))] %}
+            <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <section class="pk-grid" id="packages-own" aria-label="{{ _('My packages') }}">
+        {% for p in own %}{{ tile(p, true) }}{% endfor %}
+        {% for p in public %}{{ tile(p, false) }}{% endfor %}
+        <button type="button" class="pk-tile pk-tile-new" data-tab="own" data-pk-new="1">
+            <span class="pk-tile-plus">+</span>
+            <span class="pk-tile-new-title">{{ _('New package') }}</span>
+            <span class="pk-muted">{{ _('empty, or from a pasted list') }}</span>
+        </button>
+    </section>
+    <p class="pk-empty" id="packages-own-empty"{% if own %} hidden{% endif %} data-empty-for="own">{{ _('You have no packages yet.') }}</p>
+    <p class="pk-empty" id="packages-public-empty" hidden data-empty-for="public">{{ _('No public packages yet.') }}</p>
+    <p class="pk-empty" id="packages-nomatch" hidden>{{ _('No package matches the filters.') }}</p>
+</div>
+
+{# New package: name, format, public. The cards are added on the package page (by name or a pasted list). #}
+<div class="ch-modal" id="pk-new-modal" hidden role="dialog" aria-modal="true" aria-labelledby="pk-new-title">
+    <div class="ch-backdrop" data-pk-close="1"></div>
+    <div class="ch-dialog pk-dialog" role="document">
+        <button type="button" class="ch-close" data-pk-close="1" aria-label="{{ _('Close') }}">&times;</button>
+        <h2 class="ch-title" id="pk-new-title">{{ _('New package') }}</h2>
+        <form method="post" action="{{ url_for('packages.create') }}" id="packages-new" class="pk-settings-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>{{ _('Name') }} <input type="text" name="name" maxlength="100" required></label>
+            <label>{{ _('Format') }}
+                <select name="format"><option value="">{{ _('any format') }}</option>{% for fm in formats %}<option value="{{ fm }}">{{ fm }}</option>{% endfor %}</select>
+            </label>
+            <label class="pk-wide">{{ _('Description') }} <textarea name="description" rows="3" maxlength="2000"></textarea></label>
+            <label class="pk-check"><input type="checkbox" name="public" value="1"> {{ _('public: every logged-in user can see, copy and use this package') }}</label>
+            <div class="pk-settings-actions"><button type="submit" class="pk-btn pk-primary">{{ _('Create') }}</button></div>
+        </form>
+    </div>
+</div>
+<script src="{{ url_for('static', filename='js/packages.js') }}" defer></script>
+{% endblock %}

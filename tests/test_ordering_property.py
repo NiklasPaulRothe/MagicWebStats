@@ -17,13 +17,13 @@ from hypothesis import strategies as st
 
 from app.models import (
     Player,
-    Deck,
+    StatsDeck,
     Game,
     Participant,
     ColorIdentity,
     Color,
     ColorComponent,
-    DeckTag,
+    StatsDeckTag,
 )
 from app.api.queries import get_deck_data, get_user_decks
 
@@ -121,12 +121,12 @@ def test_deck_data_ordered_by_commander(app, db_session, data):
     """Property 6a: get_deck_data results are ordered by commander name ascending."""
     with app.app_context():
         # Clean existing data
-        db_session.query(DeckTag).delete()
+        db_session.query(StatsDeckTag).delete()
         db_session.query(ColorComponent).delete()
         db_session.query(Color).delete()
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -139,7 +139,7 @@ def test_deck_data_ordered_by_commander(app, db_session, data):
         db_session.flush()
 
         for i, commander in enumerate(data["commanders"], start=1):
-            deck = Deck(
+            deck = StatsDeck(
                 id=i,
                 name=f"Deck_{i}",
                 commander=commander,
@@ -165,12 +165,12 @@ def test_user_decks_ordered_by_name(app, db_session, data):
     """Property 6b: get_user_decks results are ordered by deck name ascending."""
     with app.app_context():
         # Clean existing data
-        db_session.query(DeckTag).delete()
+        db_session.query(StatsDeckTag).delete()
         db_session.query(ColorComponent).delete()
         db_session.query(Color).delete()
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -183,7 +183,7 @@ def test_user_decks_ordered_by_name(app, db_session, data):
         db_session.flush()
 
         for i, name in enumerate(data["deck_names"], start=1):
-            deck = Deck(
+            deck = StatsDeck(
                 id=i,
                 name=name,
                 commander=f"Commander_{i}",
@@ -209,12 +209,12 @@ def test_color_images_ordered_alphabetically(app, db_session, data):
     """Property 6c: Color images within any result are ordered alphabetically by color name."""
     with app.app_context():
         # Clean existing data
-        db_session.query(DeckTag).delete()
+        db_session.query(StatsDeckTag).delete()
         db_session.query(ColorComponent).delete()
         db_session.query(Color).delete()
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -245,7 +245,7 @@ def test_color_images_ordered_alphabetically(app, db_session, data):
         db_session.add(player)
         db_session.flush()
 
-        deck = Deck(
+        deck = StatsDeck(
             id=1,
             name="Test Deck",
             commander="TestCommander",
@@ -284,12 +284,12 @@ def test_tags_ordered_alphabetically(app, db_session, data):
     """Property 6d: Tags within any result are ordered alphabetically."""
     with app.app_context():
         # Clean existing data
-        db_session.query(DeckTag).delete()
+        db_session.query(StatsDeckTag).delete()
         db_session.query(ColorComponent).delete()
         db_session.query(Color).delete()
         db_session.query(Participant).delete()
         db_session.query(Game).delete()
-        db_session.query(Deck).delete()
+        db_session.query(StatsDeck).delete()
         db_session.query(Player).delete()
         db_session.query(ColorIdentity).delete()
         db_session.flush()
@@ -301,7 +301,7 @@ def test_tags_ordered_alphabetically(app, db_session, data):
         db_session.add(player)
         db_session.flush()
 
-        deck = Deck(
+        deck = StatsDeck(
             id=1,
             name="Tagged Deck",
             commander="TestCommander",
@@ -314,7 +314,7 @@ def test_tags_ordered_alphabetically(app, db_session, data):
 
         # Add tags in reversed order to ensure query sorts them
         for tag_name in reversed(data["tags"]):
-            tag = DeckTag(deck_id=1, tag=tag_name)
+            tag = StatsDeckTag(deck_id=1, tag=tag_name)
             db_session.add(tag)
         db_session.flush()
 

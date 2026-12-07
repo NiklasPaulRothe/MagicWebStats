@@ -1,0 +1,233 @@
+<style>
+.a *{box-sizing:border-box}
+.a{--bg:#121212;--nav:#0d0800;--s1:#1e1e1e;--s2:#232323;--s3:#282c34;--el:#333;--acc:#f4c430;--acc2:#ffd84a;--ink:#0d0800;--tx:antiquewhite;--mut:#c9bfa0;--faint:#9a8f70;--win:#8fd18f;--loss:#e06a5a;--warn:#e0b24a;--info:#3a7bd5;--line:rgba(244,196,48,.22);
+font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--tx);font-size:13px;line-height:1.4;padding:0;border-radius:10px;overflow:hidden}
+.a h1,.a h2,.a h3{margin:0;font-weight:600}
+.a .bar{background:var(--nav);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:8px 16px}
+.a .bar b{color:var(--acc);letter-spacing:.5px}
+.a .bar span{color:var(--mut)}
+.a .bar .on{color:var(--acc);border-bottom:2px solid var(--acc);padding-bottom:2px}
+.a .sp{flex:1}
+.a .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:11px;color:var(--mut);background:var(--s2)}
+.a .pill.g{color:var(--acc);border-color:var(--acc)}
+.a .pill.ok{color:var(--win);border-color:#3d6b3d}
+.a .pill.w{color:var(--warn);border-color:#7a6226}
+.a .btn{background:var(--s3);border:1px solid #3b4049;color:var(--tx);border-radius:6px;padding:4px 10px;font-size:12px;display:inline-block}
+.a .btn.p{background:var(--acc);color:var(--ink);border-color:var(--acc);font-weight:600}
+.a .head{display:flex;gap:14px;align-items:center;padding:12px 16px;background:linear-gradient(90deg,#1b1508,#161616 60%)}
+.a .art{width:64px;height:48px;border-radius:6px;background:linear-gradient(135deg,#2c3a1c,#0e1a12 55%,#3a2f10);border:1px solid var(--line)}
+.a .head h1{font-size:20px}
+.a .sub{color:var(--mut);font-size:12px;margin-top:2px}
+.a .tabs{display:flex;gap:6px;padding:8px 16px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.a .tab{padding:5px 11px;border:1px solid transparent;border-bottom:none;border-radius:6px 6px 0 0;color:var(--mut);background:var(--s1)}
+.a .tab.on{color:var(--acc);border-color:var(--line);background:var(--s2)}
+.a .tab small{color:var(--faint)}
+.a .tab.hid{opacity:.55;font-style:italic}
+.a .tab.cust small.e{color:var(--acc)}
+.a .tool{display:flex;gap:10px;align-items:center;padding:8px 16px;background:var(--s2);flex-wrap:wrap}
+.a .seg{display:inline-flex;border:1px solid #3b4049;border-radius:6px;overflow:hidden}
+.a .seg i{font-style:normal;padding:3px 9px;background:var(--s3);color:var(--mut);border-right:1px solid #3b4049}
+.a .seg i:last-child{border:none}.a .seg i.on{background:var(--acc);color:var(--ink);font-weight:600}
+.a .fld{background:var(--s1);border:1px solid #3b4049;border-radius:6px;padding:3px 9px;color:var(--mut)}
+.a .alert{margin:10px 16px 0;background:#2a2210;border:1px solid #7a6226;border-radius:6px;padding:6px 10px;color:var(--warn);display:flex;gap:10px;align-items:center}
+.a .main{display:flex;gap:0}
+.a .board{flex:1;padding:12px 16px;min-width:0}
+.a .side{width:310px;border-left:1px solid var(--line);background:var(--s1);padding:12px}
+.a .cols{display:flex;gap:16px;flex-wrap:wrap}
+.a .grp{width:122px}
+.a .grp h3{font-size:12px;color:var(--acc);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;border-bottom:1px solid var(--line);padding-bottom:3px}
+.a .grp h3 small{color:var(--faint);float:right;text-transform:none;letter-spacing:0}
+.a .stack{position:relative}
+.a .c{position:relative;width:112px;height:44px;border-radius:6px 6px 0 0;border:1px solid #000;margin-bottom:-4px;padding:3px 6px;font-size:11px;font-weight:600;color:#fff;overflow:visible;box-shadow:0 1px 3px #000}
+.a .c:hover{z-index:5;height:150px;margin-bottom:4px;border-radius:7px}
+.a .c .m{position:absolute;top:3px;right:5px;font-size:10px;font-weight:500;opacity:.9}
+.a .c .q{position:absolute;left:-6px;top:-6px;background:var(--acc);color:var(--ink);border-radius:999px;width:17px;height:17px;text-align:center;font-size:10px;font-weight:700;line-height:17px}
+.a .c .dot{position:absolute;left:6px;bottom:4px;width:8px;height:8px;border-radius:50%;display:none}
+.a .c:hover .dot{display:block}
+.a .c .pv{display:none;position:absolute;left:118px;top:-20px;width:200px;background:#000;border:1px solid var(--acc);border-radius:10px;padding:8px;z-index:20;font-weight:400}
+.a .c:hover .pv{display:block}
+.a .pv .face{height:150px;border-radius:7px;background:linear-gradient(160deg,#4a3a18,#1a1a1a);margin-bottom:6px;padding:6px;font-size:11px}
+.a .pv .meta{color:var(--acc);font-size:11px}
+.a .k-b{background:linear-gradient(#3a3340,#17141c)}.a .k-g{background:linear-gradient(#2f5a30,#15271a)}
+.a .k-a{background:linear-gradient(#7d776b,#3e3b35)}.a .k-bg{background:linear-gradient(#2f5a30,#3a3340)}
+.a .k-u{background:linear-gradient(#2f5a8a,#14263a)}.a .k-l{background:linear-gradient(#6a5a3a,#2a2418)}
+.a .k-w{background:linear-gradient(#bdb78a,#6d6a4a);color:#111}
+.a .mk{position:absolute;right:4px;bottom:3px;font-size:9px;display:none;background:#000a;padding:0 4px;border-radius:3px}
+.a .c:hover .mk{display:block}
+.a .sec{margin-bottom:12px}
+.a .sec h2{font-size:13px;color:var(--acc);margin-bottom:6px}
+.a .tri{display:flex;flex-wrap:wrap;gap:5px}
+.a .t{border:1px solid #3b4049;border-radius:6px;padding:2px 7px;font-size:11px;background:var(--s3);color:var(--mut)}
+.a .t.req{border-color:#3d6b3d;color:var(--win)}.a .t.exc{border-color:#7a3a33;color:var(--loss);text-decoration:line-through}
+.a .res{display:flex;gap:8px;padding:6px;background:var(--s2);border-radius:7px;margin-bottom:6px;align-items:center}
+.a .th{width:34px;height:48px;border-radius:4px;border:1px solid #000;flex:none}
+.a .res .n{font-weight:600;font-size:12px}.a .res .s{color:var(--faint);font-size:11px}
+.a .addto{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.a .addto label{font-size:10px;border:1px solid #3b4049;border-radius:4px;padding:0 5px;color:var(--mut)}
+.a .addto label.on{border-color:var(--acc);color:var(--acc)}
+.a details{border-top:1px solid var(--line);padding:8px 16px;background:var(--s1)}
+.a summary{cursor:pointer;color:var(--acc);font-weight:600}
+.a .tokrow{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+.a .tok{display:flex;gap:8px;align-items:center;background:var(--s2);border-radius:7px;padding:5px 8px;border:1px solid #333}
+.a .tok .tc{width:30px;height:40px;border-radius:4px;background:linear-gradient(#d4b64a,#6b5b20);border:1px solid #000}
+.a .tok .tc.z{background:linear-gradient(#3a3340,#111)}.a .tok .tc.f{background:linear-gradient(#8aa86a,#38502a)}
+.a .curve{display:flex;align-items:flex-end;gap:5px;height:50px;margin-top:6px}
+.a .curve i{display:block;width:20px;background:var(--acc);opacity:.85;border-radius:2px 2px 0 0;font-style:normal;font-size:9px;text-align:center;color:var(--ink)}
+.a .foot{display:flex;gap:18px;padding:8px 16px;background:var(--nav);border-top:1px solid var(--line);color:var(--mut);font-size:12px;flex-wrap:wrap}
+.a .foot b{color:var(--tx)}
+.a .sheet{padding:16px;border-top:3px solid var(--acc);background:#101010}
+.a .crumb{color:var(--mut);margin-bottom:8px}.a .crumb b{color:var(--acc)}
+.a .lay{display:flex;gap:14px}
+.a .tree{width:200px;background:var(--s1);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px}
+.a .tree div{padding:2px 0 2px 12px;color:var(--mut)}.a .tree .on{color:var(--acc);font-weight:600}.a .tree .l2{padding-left:26px}
+.a .grid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-content:start}
+.a .fo{background:var(--s2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;gap:8px;align-items:center}
+.a .fo.drop{border:2px dashed var(--acc);background:#1d1700}
+.a .dk{background:var(--s2);border:1px solid #333;border-radius:8px;overflow:hidden}
+.a .dk .im{height:56px}.a .dk .bd{padding:6px 9px}.a .dk b{display:block}
+.a .sum{width:240px;background:var(--s1);border:1px solid var(--line);border-radius:8px;padding:10px}
+.a .sum label{display:block;color:var(--mut);font-size:12px;margin:3px 0}
+.a .tg{display:inline-block;background:var(--s3);border-radius:999px;padding:0 8px;font-size:10px;color:var(--mut);margin:2px 2px 0 0}
+</style>
+<div class="a">
+<div class="bar"><b>MAGIC STATS</b><span>Dashboard</span><span>Stats</span><span class="on">Decks</span><span>Collection</span><span>Games</span><span class="sp"></span><span class="pill">&#128276; 2</span><span>paul</span></div>
+
+<div class="head">
+ <div class="art"></div>
+ <div style="flex:1">
+  <h1>Meren Reanimator <span class="pill">Commander</span> <span class="pill ok">Site-wide</span> <span class="pill g">Legal</span></h1>
+  <div class="sub">Meren of Clan Nel Toth &middot; B/G &middot; 14 games, 5 wins &middot; Rating 612 &middot; last played 18.11.2026 &middot; <span style="color:var(--acc)">Linked to Archidekt</span> <span class="btn" style="padding:0 7px">Check for updates</span></div>
+ </div>
+ <div style="text-align:right">
+  <div><span class="pill g">v2.3.1</span> <span class="sub">5 cards changed since v2.3</span> <span class="btn p">Create version&hellip;</span></div>
+  <div style="margin-top:6px"><span class="btn">&#8630; Undo</span> <span class="btn">History</span> <span class="btn">&#128247; Snapshot</span> <span class="btn">Export &#9662;</span> <span class="btn">&#128172; Comments 2</span> <span class="btn">&#8942;</span></div>
+ </div>
+</div>
+
+<div class="tabs">
+ <span class="tab on">Mainboard <small>98</small></span>
+ <span class="tab">Commander <small>1</small></span>
+ <span class="tab">Companion <small>&ndash;</small></span>
+ <span class="tab">Maybeboard <small>12</small></span>
+ <span class="tab cust">Upgrades <small>6</small> <small class="e">&euro; counts</small></span>
+ <span class="tab hid">Sideboard (hidden)</span>
+ <span class="tab" style="color:var(--acc)">+ Board</span>
+ <span class="sp" style="flex:1"></span>
+ <span class="tab" style="background:none;color:var(--faint)">Boards: 2 from your templates, 1 deck-specific</span>
+</div>
+
+<div class="tool">
+ <span class="seg"><i class="on">Stacks</i><i>Grid</i><i>Table</i><i>Text</i></span>
+ <span class="fld">Group: <b>Type</b> &#9662;</span>
+ <span class="fld">Sort 1: <b>Mana value</b> &#9650; &#9662;</span>
+ <span class="fld">Sort 2: <b>Name</b> &#9650; &#9662;</span>
+ <span class="fld">&#128269; Filter cards in deck&hellip;</span>
+ <span class="fld">Categories: <b>main only</b> &#9662;</span>
+ <span class="sp" style="flex:1"></span>
+ <span class="pill g">Price: &euro; 312,40</span> <span class="pill">Owned/free: 71 &middot; Marked in deck: 24</span>
+</div>
+
+<div class="alert">&#9888; 1 card is outside the commander's color identity: <b>Rhystic Study</b> (Blue). Flag only, nothing is blocked.</div>
+
+<div class="main">
+<div class="board">
+ <div class="cols">
+  <div class="grp"><h3>Commander <small>1</small></h3><div class="stack">
+    <div class="c k-bg" style="height:150px;border-radius:7px">Meren of Clan Nel Toth<span class="m">2BG</span><span class="q">1</span></div></div></div>
+  <div class="grp"><h3>Creature <small>24</small></h3><div class="stack">
+    <div class="c k-g">Birds of Paradise<span class="m">G</span><span class="q">1</span><span class="dot" style="background:var(--win)"></span><span class="mk">free copy</span>
+      <div class="pv"><div class="face">Birds of Paradise<br><br>Flying. Tap: add one mana of any color.</div><div class="meta">Selected printing: Magic 2012 &middot; #165 &middot; Foil</div><div style="color:var(--faint);font-size:11px">Cardmarket foil &euro; 4,20 &middot; Marked in deck</div></div></div>
+    <div class="c k-g">Sakura-Tribe Elder<span class="m">1G</span><span class="q">1</span></div>
+    <div class="c k-b">Eternal Witness<span class="m">1GG</span><span class="q">1</span></div>
+    <div class="c k-b">Pitiless Plunderer<span class="m">3B</span><span class="q">1</span></div>
+    <div class="c k-g">Tireless Provisioner<span class="m">2G</span><span class="q">1</span></div>
+    <div class="c k-b">Grave Titan<span class="m">4BB</span><span class="q">1</span></div>
+    <div class="c k-b">Reveillark<span class="m">4W</span><span class="q">1</span></div>
+    <div class="c k-b" style="height:48px">+ 17 more</div></div></div>
+  <div class="grp"><h3>Instant / Sorcery <small>15</small></h3><div class="stack">
+    <div class="c k-b">Entomb<span class="m">B</span><span class="q">1</span></div>
+    <div class="c k-b">Reanimate<span class="m">B</span><span class="q">1</span></div>
+    <div class="c k-b">Animate Dead<span class="m">1B</span><span class="q">1</span></div>
+    <div class="c k-b">Eerie Interlude<span class="m">2W</span><span class="q">1</span></div>
+    <div class="c k-b" style="height:48px">+ 11 more</div></div></div>
+  <div class="grp"><h3>Artifact <small>11</small></h3><div class="stack">
+    <div class="c k-a">Sol Ring<span class="m">1</span><span class="q">1</span><span class="dot" style="background:var(--acc)"></span><span class="mk">in deck</span></div>
+    <div class="c k-a">Arcane Signet<span class="m">2</span><span class="q">1</span></div>
+    <div class="c k-a">Lightning Greaves<span class="m">2</span><span class="q">1</span></div>
+    <div class="c k-a" style="height:48px">+ 8 more</div></div></div>
+  <div class="grp"><h3>Enchantment <small>8</small></h3><div class="stack">
+    <div class="c k-u" style="outline:2px solid var(--warn)">Rhystic Study<span class="m">2U</span><span class="q">1</span></div>
+    <div class="c k-g">Sylvan Library<span class="m">1G</span><span class="q">1</span></div>
+    <div class="c k-b" style="height:48px">+ 6 more</div></div></div>
+  <div class="grp"><h3>Land <small>38</small></h3><div class="stack">
+    <div class="c k-l">Overgrown Tomb<span class="q">1</span></div>
+    <div class="c k-l">Woodland Cemetery<span class="q">1</span></div>
+    <div class="c k-l">Forest<span class="q">7</span><span class="m">2 printings</span></div>
+    <div class="c k-l">Swamp<span class="q">6</span></div>
+    <div class="c k-l" style="height:48px">+ 32 more</div></div></div>
+ </div>
+ <div class="sub" style="margin-top:10px">Hover a card for its <b>selected printing</b> (on a phone: long press). Dots: green = a free copy exists, gold = you marked it "in deck". Drag a card onto a board tab, a category or the search panel's board boxes.</div>
+</div>
+
+<div class="side">
+ <div class="sec"><h2>Search cards</h2>
+  <div class="fld" style="margin-bottom:6px">&#128269; Name, type or text&hellip;</div>
+  <div class="sub" style="margin-bottom:4px">Preset: <b>My defaults (this deck)</b> &#9662; <span class="btn" style="padding:0 6px">Save</span></div>
+  <div class="tri">
+   <span class="t req">&#10003; First printing only</span><span class="t exc">&#10005; Universes Beyond</span><span class="t exc">&#10005; Promo</span>
+   <span class="t">&ndash; Foil</span><span class="t req">&#10003; In color identity</span><span class="t req">&#10003; Legal in Commander</span><span class="t">&ndash; Only my collection</span>
+  </div>
+  <div class="sub" style="margin-top:4px">Each filter cycles: require &#10003; &middot; ignore &ndash; &middot; exclude &#10005;</div>
+  <div class="sub" style="margin-top:4px">Show: <span class="seg"><i>One per card</i><i class="on">Every printing</i></span> &nbsp;Sort: Price &#9660;</div>
+ </div>
+ <div class="sec"><h2>Results <span class="sub">(owned printings first)</span></h2>
+  <div class="res"><div class="th k-g"></div><div style="flex:1"><div class="n">Eternal Witness</div><div class="s">Modern Horizons 2 &middot; #124 &middot; you own 1</div>
+   <div class="addto"><label class="on">Main</label><label>Side</label><label>Maybe</label><label class="on">Upgrades</label></div></div><span class="btn p">Add</span></div>
+  <div class="res"><div class="th k-g"></div><div style="flex:1"><div class="n">Eternal Witness</div><div class="s">Commander Masters &middot; #231 &middot; &euro; 1,10</div>
+   <div class="addto"><label>Main</label><label>Side</label><label>Maybe</label><label>Upgrades</label></div></div><span class="btn">Add</span></div>
+  <div class="res"><div class="th k-b"></div><div style="flex:1"><div class="n">Living Death</div><div class="s">Time Spiral Remastered &middot; #118 &middot; &euro; 2,40</div>
+   <div class="addto"><label>Main</label><label>Side</label><label class="on">Maybe</label><label>Upgrades</label></div></div><span class="btn">Add</span></div>
+ </div>
+ <div class="sec"><h2>Also in your decks</h2><div class="sub">Eternal Witness: Meren Reanimator, Muldrotha Value</div></div>
+</div>
+</div>
+
+<details><summary>Tokens this deck makes (3, each once) &#9662;</summary>
+ <div class="tokrow">
+  <div class="tok"><div class="tc"></div><div><b>Treasure</b> artifact<br><span class="sub">Pitiless Plunderer, Tireless Provisioner</span></div></div>
+  <div class="tok"><div class="tc f"></div><div><b>Food</b> artifact<br><span class="sub">Tireless Provisioner</span></div></div>
+  <div class="tok"><div class="tc z"></div><div><b>Zombie</b> 2/2 black<br><span class="sub">Grave Titan</span></div></div>
+ </div>
+</details>
+<details><summary>Analysis &#9662; <span class="pill w">Bracket &asymp; 3 (estimate)</span> <span class="pill ok">Legal</span></summary>
+ <div style="display:flex;gap:30px;flex-wrap:wrap;margin-top:8px">
+  <div><div class="sub">Mana curve</div><div class="curve"><i style="height:8px">3</i><i style="height:30px">11</i><i style="height:38px">14</i><i style="height:28px">10</i><i style="height:20px">7</i><i style="height:12px">4</i><i style="height:6px">2</i></div></div>
+  <div class="sub">Facts behind the estimate:<br>Game changers: 2 &middot; Tutors: 4 &middot; Extra turns: 0<br>Ramp 12 &middot; Draw 9 &middot; Removal 7 &middot; Lands 38</div>
+  <div class="sub">Compare: <b>v2.3 &rarr; v2.3.1</b><br><span style="color:var(--win)">+ Eternal Witness (MH2)</span> &nbsp; <span style="color:var(--loss)">&minus; Gravecrawler</span> &nbsp; 3 printing changes</div>
+ </div>
+</details>
+<div class="foot"><span><b>Mainboard</b> 98/98</span><span><b>Boards counted in price:</b> Mainboard, Commander, Upgrades</span><span><b>Cardmarket:</b> nonfoil/foil/etched by chosen finish</span><span>Snapshot: &ldquo;before the rework&rdquo; 12.11.2026</span><span>Saved view: this deck</span></div>
+
+<div class="sheet">
+ <div class="sub" style="margin-bottom:8px">&#9660; <b>Second screen</b>: My Decks with folders, drag and drop and the folder summary</div>
+ <div class="crumb">All Decks / <b>Graveyard</b> / Reanimator</div>
+ <div class="lay">
+  <div class="tree"><b style="color:var(--acc)">Folders</b>
+   <div>&#128193; All Decks</div><div class="l2">&#128193; Pods night</div><div class="on l2">&#128193; Graveyard</div><div style="padding-left:40px;color:var(--acc)">&#128193; Reanimator</div><div class="l2">&#128193; Tokens</div><div class="l2">&#128193; Archive</div>
+   <div style="margin-top:6px;color:var(--faint)">Rename / delete: &#8942;. Deleting moves the content up one level.</div></div>
+  <div class="grid">
+   <div class="fo">&#8617; Up one level</div><div class="fo">&#128193; Reanimator <span class="pill">3</span></div><div class="fo drop">&#128193; Value piles &mdash; drop here</div>
+   <div class="dk"><div class="im k-bg"></div><div class="bd"><b>Meren Reanimator</b><span class="sub">Commander &middot; 14 games &middot; 36%</span><br><span class="tg">graveyard</span><span class="tg">Bracket 3</span></div></div>
+   <div class="dk"><div class="im k-b"></div><div class="bd"><b>Muldrotha Value</b><span class="sub">Commander &middot; 9 games &middot; 44%</span><br><span class="tg">value</span> <span class="pill w">private</span></div></div>
+   <div class="dk" style="opacity:.8;border:2px dashed var(--acc)"><div class="im k-g"></div><div class="bd"><b>Dragging: Titania Elves</b><span class="sub">drop onto a folder</span></div></div>
+  </div>
+  <div class="sum"><h2 style="color:var(--acc);font-size:13px">Folder summary: Graveyard</h2>
+   <div class="sub">6 decks &middot; &euro; 1.204,60</div>
+   <label>&#9745; Include subfolders</label><label>&#9744; Include archived decks</label>
+   <div class="sub" style="margin-top:6px"><b>Tokens needed (each once)</b></div>
+   <div class="tg">Treasure</div><div class="tg">Food</div><div class="tg">Zombie 2/2 black</div><div class="tg">Clue</div><div class="tg">Spirit 1/1 white flying</div>
+   <div class="sub" style="margin-top:6px">Sort decks: Updated &#9660; &middot; Filter: tag, color, format</div>
+  </div>
+ </div>
+</div>
+</div>

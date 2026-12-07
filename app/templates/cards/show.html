@@ -7,16 +7,16 @@
 {% endblock %}
 
 {% block content %}
-    <h2>Kartenmeta</h2>
+    <h2>{{ _('Card metadata') }}</h2>
     <cardpage>
         <div id="left">
-            <h3>Anzahl Decks: {{ count }}</h3>
+            <h3>{{ _('Number of decks: %(count)s', count=count) }}</h3>
             <table>
                 <thead>
                     <tr>
-                        <th data-type="string">Name</th>
-                        <th data-type="string">Commander</th>
-                        <th data-type="string">Spieler</th>
+                        <th data-type="string">{{ _('Name') }}</th>
+                        <th data-type="string">{{ _('Commander') }}</th>
+                        <th data-type="string">{{ _('Player') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -31,14 +31,14 @@
             </table>
         </div>
         <div id="right">
-            <input type="text" id="name-filter" placeholder="Filter by Name">
-            <input type="number" id="anzahl-filter" placeholder="Minimum Anzahl">
-            <button id="apply-filters">Apply Filters</button>
+            <input type="text" id="name-filter" placeholder="{{ _('Filter by Name') }}">
+            <input type="number" id="anzahl-filter" placeholder="{{ _('Minimum count') }}">
+            <button id="apply-filters">{{ _('Apply Filters') }}</button>
             <table id="user-deck-stats-table">
                 <thead>
                     <tr>
-                        <th data-type="string">Name</th>
-                        <th data-type="number">Anzahl</th>
+                        <th data-type="string">{{ _('Name') }}</th>
+                        <th data-type="number">{{ _('Count') }}</th>
                     </tr>
                 </thead>
                 <tbody>

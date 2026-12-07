@@ -43,6 +43,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.models import Card, PlayerCollectionCard
+from app.i18n import _, _l
 
 # CSV header names (exact, as exported).
 COL_QUANTITY = "Quantity"
@@ -257,14 +258,14 @@ def parse_collection_csv(stream: TextIO) -> tuple[list[CollapsedEntry], ImportRe
         missing = MANABOX_REQUIRED_COLUMNS - header
         if missing:
             raise ValueError(
-                "ManaBox CSV is missing required column(s): " + ", ".join(sorted(missing))
+                _("ManaBox CSV is missing required column(s): %(columns)s", columns=", ".join(sorted(missing)))
             )
         return collapse_rows(_manabox_to_standard(row) for row in reader)
 
     missing = REQUIRED_COLUMNS - header
     if missing:
         raise ValueError(
-            "CSV is missing required column(s): " + ", ".join(sorted(missing))
+            _("CSV is missing required column(s): %(columns)s", columns=", ".join(sorted(missing)))
         )
     return collapse_rows(reader)
 
@@ -317,7 +318,8 @@ def import_player_collection(
     existing_by_key: dict[tuple, PlayerCollectionCard] = {}
     if not replace:
         for row in PlayerCollectionCard.query.filter(
-            PlayerCollectionCard.player_id == player_id
+            PlayerCollectionCard.player_id == player_id,
+            PlayerCollectionCard.location == '',     # entries without a location (S10b)
         ).all():
             existing_by_key[(
                 row.scryfall_id, row.finish, row.condition, row.language
@@ -455,17 +457,17 @@ def add_single_card(
     ValueError for an invalid count/finish/language/condition.
     """
     if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_SINGLE_ADD_COUNT:
-        raise ValueError(f"Amount must be a whole number between 1 and {MAX_SINGLE_ADD_COUNT}.")
+        raise ValueError(_("Amount must be a whole number between 1 and %(max)s.", max=MAX_SINGLE_ADD_COUNT))
     if finish not in FINISH_CHOICES:
-        raise ValueError("Unknown finish.")
+        raise ValueError(_("Unknown finish."))
     if language not in {code for code, _label in LANGUAGE_CHOICES}:
-        raise ValueError("Unknown language.")
+        raise ValueError(_("Unknown language."))
     if condition not in CONDITION_CHOICES:
-        raise ValueError("Unknown condition.")
+        raise ValueError(_("Unknown condition."))
 
     card = db.session.get(Card, card_id) if card_id else None
     if card is None:
-        raise LookupError("Card not found.")
+        raise LookupError(_("Card not found."))
 
     existing = db.session.scalar(
         sa.select(PlayerCollectionCard).where(
@@ -474,6 +476,7 @@ def add_single_card(
             PlayerCollectionCard.finish == finish,
             PlayerCollectionCard.condition == condition,
             PlayerCollectionCard.language == language,
+            PlayerCollectionCard.location == '',
         )
     )
     if existing is not None:
@@ -513,10 +516,10 @@ def remove_collection_entry(player_id: int, entry_id: int, amount: str) -> int:
     belongs to another player, and ValueError for an unknown amount.
     """
     if amount not in (REMOVE_ONE, REMOVE_ALL):
-        raise ValueError("Amount must be 'one' or 'all'.")
+        raise ValueError(_("Amount must be 'one' or 'all'."))
     entry = db.session.get(PlayerCollectionCard, entry_id)
     if entry is None:
-        raise LookupError("Collection entry not found.")
+        raise LookupError(_("Collection entry not found."))
     if entry.player_id != player_id:
         raise PermissionError("Not your collection entry.")
 
@@ -689,6 +692,7 @@ def classify_deck_ownership(player_id: int, card_ids: Iterable[str]) -> dict[str
 DECK_STATUS_IN_DECK_OK = "in_deck_ok"
 DECK_STATUS_IN_DECK_FAULTY = "in_deck_faulty"
 DECK_STATUS_PROXY = "proxy"
+DECK_STATUS_PAPER_PROXY = "paper_proxy"
 DECK_STATUS_AVAILABLE = "available"
 DECK_STATUS_OWNED_NO_COPY = "owned_no_copy"
 DECK_STATUS_OWNED_OTHER = "owned_other"
@@ -701,7 +705,9 @@ COLL_STATUS_OTHER_PRINTING = "owned_different_printing_available"
 COLL_STATUS_NO_COPY = "owned_no_copy_available"
 COLL_STATUS_NOT_OWNED = "not_owned"
 
-VALID_PHYSICAL_STATUSES = ("unset", "in_deck", "proxy")
+VALID_PHYSICAL_STATUSES = ("unset", "in_deck", "proxy", "paper_proxy")
+# Marks that are proxies: they never claim a copy of the collection (migration deckbuilder/030).
+PROXY_STATUSES = ("proxy", "paper_proxy")
 
 
 def _norm(value: str | None) -> str:
@@ -802,22 +808,20 @@ def get_collection_finish_language_options(player_id: int) -> dict[str, list[str
 
 
 def compute_deck_collection_status(player_id: int, deck_id: int) -> dict[int, dict]:
-    """Resolve each in-deck component's collection status for a deck.
+    """Resolve the collection status of every component of a deck, on every board (the sideboard and the
+    maybeboard show markers too).
 
     Returns a mapping deck_component_id -> {
         'status': one of DECK_STATUS_*,
-        'physical_status': 'unset'|'in_deck'|'proxy',
+        'physical_status': 'unset'|'in_deck'|'proxy'|'paper_proxy',
         'finish': str|None, 'language': str|None,
         'owned': int, 'claimed': int,
     }. Mirrors v_deck_card_collection_status.
     """
-    from app.models import Deck, DeckComponent
+    from app.models import DeckComponent
 
     components = db.session.scalars(
-        sa.select(DeckComponent).where(
-            DeckComponent.deck_id == deck_id,
-            DeckComponent.in_deck.is_(True),
-        )
+        sa.select(DeckComponent).where(DeckComponent.deck_id == deck_id)
     ).all()
     if not components:
         return {}
@@ -871,6 +875,8 @@ def compute_deck_collection_status(player_id: int, deck_id: int) -> dict[int, di
             )
         elif comp.physical_status == "proxy":
             status = DECK_STATUS_PROXY
+        elif comp.physical_status == "paper_proxy":
+            status = DECK_STATUS_PAPER_PROXY
         else:  # unset
             if owned_n > claimed_n:
                 # A free copy of this exact printing+finish+language exists.
@@ -993,13 +999,14 @@ def get_collection_statuses(player_id: int) -> dict[tuple, str]:
 # a card appears in (e.g. the collection-page card popup). Mirrors the status
 # vocabulary used on the deck overview.
 DECK_STATUS_LABELS = {
-    DECK_STATUS_IN_DECK_OK: "In deck (physical)",
-    DECK_STATUS_IN_DECK_FAULTY: "In deck (copy missing)",
-    DECK_STATUS_PROXY: "Proxy",
-    DECK_STATUS_AVAILABLE: "Available",
-    DECK_STATUS_OWNED_NO_COPY: "No free copy",
-    DECK_STATUS_OWNED_OTHER: "Owned (other printing)",
-    DECK_STATUS_NOT_OWNED: "Not owned",
+    DECK_STATUS_IN_DECK_OK: _l("In deck (physical)"),
+    DECK_STATUS_IN_DECK_FAULTY: _l("In deck (copy missing)"),
+    DECK_STATUS_PROXY: _l("Proxy"),
+    DECK_STATUS_PAPER_PROXY: _l("Paper proxy"),
+    DECK_STATUS_AVAILABLE: _l("Available"),
+    DECK_STATUS_OWNED_NO_COPY: _l("No free copy"),
+    DECK_STATUS_OWNED_OTHER: _l("Owned (other printing)"),
+    DECK_STATUS_NOT_OWNED: _l("Not owned"),
 }
 
 
@@ -1031,7 +1038,7 @@ def get_decks_containing_card(player_id: int, oracle_id: str) -> list[dict]:
     Statuses are computed via compute_deck_collection_status (one call per deck
     that contains the card), so the numbers match the deck overview exactly.
     """
-    from app.models import Deck, DeckComponent, Card
+    from app.models import Deck, DeckBoard, DeckComponent, Card
 
     if not oracle_id:
         return []
@@ -1048,12 +1055,13 @@ def get_decks_containing_card(player_id: int, oracle_id: str) -> list[dict]:
         )
         .select_from(DeckComponent)
         .join(Deck, Deck.id == DeckComponent.deck_id)
+        .join(DeckBoard, DeckBoard.id == DeckComponent.board_id)
         .join(Card, Card.id == DeckComponent.card_id)
         .where(
             Deck.player_id == player_id,
             Deck.active.is_(True),
             Card.oracle_id == oracle_id,
-            DeckComponent.in_deck.is_(True),
+            DeckBoard.counts_deck.is_(True),
         )
         .order_by(Deck.name.asc(), Deck.id.asc(), DeckComponent.id.asc())
     ).all()
@@ -1079,7 +1087,7 @@ def get_decks_containing_card(player_id: int, oracle_id: str) -> list[dict]:
             "count": count or 1,
             "physical_status": phys_status,
             "status": status,
-            "status_label": DECK_STATUS_LABELS.get(status, status),
+            "status_label": str(DECK_STATUS_LABELS.get(status, status)),
             "finish": finish,
             "language": language,
             "same_printing": False,  # caller fills this against the clicked card

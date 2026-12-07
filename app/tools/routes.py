@@ -9,6 +9,7 @@ from flask_login import login_required
 from app.services.pod_balancer import PodBalancerError
 from app.services.pod_builder_service import get_pod_builder_data, suggest_pods
 from app.tools import bp
+from app.i18n import _
 
 # --- CSRF Audit ---
 # ``pod_suggest`` is a POST that only reads data. It still goes through the
@@ -35,7 +36,7 @@ def pod_suggest():
     "preference": "low" | "balanced" | "high"}."""
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
-        return jsonify(error='Invalid request.'), 400
+        return jsonify(error=_('Invalid request.')), 400
     try:
         player_ids = [int(i) for i in body.get('players', [])]
         raw_fixed = body.get('fixed') or {}
@@ -47,7 +48,7 @@ def pod_suggest():
         if not isinstance(preference, str):
             raise ValueError
     except (TypeError, ValueError):
-        return jsonify(error='Invalid request.'), 400
+        return jsonify(error=_('Invalid request.')), 400
 
     try:
         pods = suggest_pods(player_ids, fixed, top_n, preference)

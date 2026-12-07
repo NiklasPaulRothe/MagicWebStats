@@ -1,66 +1,312 @@
 {% extends "base.html" %}
 
+{# Full width: the stacks use the whole screen (no content cap), as the collection and My Decks do. #}
+{% block main_inner_class %}app-main__inner--full{% endblock %}
+
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/deck_overview.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/card_search.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/search_panel.css') }}">
+{# The primer and the comments use the deck page's card styles. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/deckdetail.css') }}">
 {% endblock %}
 
 {% block content %}
-{# Board + marker macros live in a shared partial so the collection-board
-   fragment endpoint renders them identically. #}
-{% import "decks/_stack_board.html" as sb %}
-{% set cc_titles = sb.cc_titles %}
-
 <main class="deck-overview" id="main-content"
       data-deck-id="{{ deck_id }}"
       data-is-owner="{{ '1' if is_owner else '' }}">
+    {% set hub_tab = 'cards' %}
+    {% include 'decks/_hub.html' %}
     <header class="deck-overview-header">
-        <div class="deck-overview-titlebar">
-            <h1>{{ deckname }}</h1>
-            {% if is_owner %}
-            <button type="button" class="edit-deck-btn" id="edit-deck-btn">Edit deck</button>
-            {% endif %}
-        </div>
         <p class="deck-overview-sub">
-            {% if commander %}<span class="deck-overview-commander">{{ commander }}</span> &middot; {% endif %}
-            {{ total_cards }} card{{ '' if total_cards == 1 else 's' }}
-            {% if is_owner %}&middot; <span class="deck-overview-version">v{{ deck_version }}</span>{% endif %}
+            <span id="dv-count">{{ ngettext('%(num)s card', '%(num)s cards', total_cards) }}</span>
+            &middot; <span id="dv-price" class="dv-price" title="{{ _('Price of the boards that count toward price: %(boards)s. Whole deck: %(total)s', boards=price_boards.boards|join(', '), total=price_boards.total|eur) }}">{{ prices.total|eur }}</span>
+            <span id="dv-price-missing" class="dv-muted"{% if not prices.missing %} hidden{% endif %}>({{ ngettext('%(num)s card without a price', '%(num)s cards without a price', prices.missing) }})</span>
+            {% if budget and budget.over %}&middot; <a href="{{ url_for('decks.deck_analysis', deck_id=deck_id) }}" id="dv-over-budget" class="dv-warn">&#9888; {{ _('%(diff)s over the budget of %(limit)s', diff=budget.difference|eur, limit=budget.limit|eur) }}</a>{% endif %}
+            {% if missing %}&middot; <a href="{{ url_for('decks.deck_missing', deck_id=deck_id) }}" id="dv-missing">{{ _('%(n)s cards missing, %(price)s', n=missing.copies, price=missing.total|eur) }}</a>{% endif %}
+            {% if is_owner %}<button type="button" class="edit-deck-btn" id="edit-deck-btn">{{ _('Edit deck') }}</button>{% endif %}
         </p>
-
-        {% if card_groups %}
-        <div class="view-toggle" role="group" aria-label="Group cards by">
-            <button type="button" class="view-toggle-btn is-active"
-                    data-view="type" aria-pressed="true">By type</button>
-            <button type="button" class="view-toggle-btn"
-                    data-view="category" aria-pressed="false">By category</button>
-            {% if ownership_card_groups %}
-            <button type="button" class="view-toggle-btn"
-                    data-view="collection" aria-pressed="false">By collection</button>
-            {% endif %}
-        </div>
-        {% endif %}
     </header>
 
-    {% if card_groups %}
-    <div class="deck-view" data-view="type">
-        {{ sb.stack_board(card_groups, is_owner, cc_titles) }}
-    </div>
-    <div class="deck-view" data-view="category" hidden>
-        {{ sb.stack_board(category_card_groups, is_owner, cc_titles) }}
-    </div>
-    {% if ownership_card_groups %}
-    {# The collection board is swapped in place after a status/printing edit
-       (see collection_marker.js), so wrap it in a stable container the JS can
-       replace wholesale. #}
-    <div class="deck-view" data-view="collection" hidden>
-        <div id="collection-board-wrap">
-            {{ sb.stack_board(ownership_card_groups, is_owner, cc_titles) }}
+    <div class="dv-workspace{% if search %} has-search{% endif %}" id="dv-workspace">
+    <div class="dv-main">
+    <nav class="dv-seg" id="dv-boards" aria-label="{{ _('Boards') }}">
+        {% for tab in board_tabs %}
+        <a class="dv-seg-btn{% if tab.key == board_selected %} is-active{% endif %}" data-board-key="{{ tab.key }}"
+           href="{{ url_for('decks.deck_overview', deck_id=deck_id, board=tab.key) if tab.key != 'counted' else url_for('decks.deck_overview', deck_id=deck_id) }}"
+           {% if tab.key == board_selected %}aria-current="page"{% endif %}>{{ tab.name }} <small>{{ tab.count }}</small></a>
+        {% endfor %}
+        {# Sideboard and maybeboard open as a side-scrolling list above the stacks, so both can be seen at once. #}
+        {% for sb in strip_boards %}
+        <button type="button" class="dv-btn dv-board-toggle" data-strip="{{ sb.id }}" aria-pressed="false"
+                aria-controls="dv-strips">{{ sb.name }} <small>{{ sb.count }}</small></button>
+        {% endfor %}
+        {% if is_owner %}
+        {# A new board works like the maybeboard: not part of the deck, not in the price. #}
+        <details class="dv-new-board" id="dv-new-board">
+            <summary class="dv-btn dv-new-board-btn" title="{{ _('New board') }}" aria-label="{{ _('New board') }}">+</summary>
+            <form method="post" action="{{ url_for('decks.deck_board_create', deck_id=deck_id) }}" class="dv-new-board-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="text" name="name" class="dv-input" maxlength="100" required autocomplete="off"
+                       placeholder="{{ _('Name of the board') }}" aria-label="{{ _('Name of the board') }}">
+                <button type="submit" class="dv-btn">{{ _('Create') }}</button>
+                <p class="dv-muted">{{ _('Like the maybeboard: not part of the deck and not in the price.') }}</p>
+            </form>
+        </details>
+        {% endif %}
+        {% if search %}<button type="button" class="dv-btn dv-search-toggle" id="dv-search-toggle" aria-pressed="true" aria-controls="dv-search">{{ _('Search cards') }}</button>{% endif %}
+        {% if is_owner and not deck_linked %}
+        {# Add a card by name: suggestions forgive typos; picking one adds it at once (deck_add_card.js). Without
+           a script the form still adds the card by its exact name. #}
+        <form method="post" action="{{ url_for('decks.deck_card_add', deck_id=deck_id) }}" class="dv-add-card" id="dv-add-card"
+              data-suggest-url="{{ url_for('decks.deck_card_suggest', deck_id=deck_id) }}"
+              data-add-url="{{ url_for('decks.deck_card_drop_new', deck_id=deck_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="overview">
+            <input type="hidden" name="rev" value="{{ deck_rev(deck_id) }}">
+            {% if board_selected != 'counted' %}<input type="hidden" name="board_id" value="{{ board_selected }}">{% endif %}
+            <div class="dv-ac">
+                <input type="text" name="name" id="dv-add-name" maxlength="255" required autocomplete="off" spellcheck="false"
+                       placeholder="{{ _('Add a card') }}" aria-label="{{ _('Card name') }}"
+                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dv-add-list">
+                <ul class="dv-ac-list" id="dv-add-list" role="listbox" aria-label="{{ _('Suggestions') }}" hidden></ul>
+            </div>
+            <input type="number" name="quantity" id="dv-add-qty" value="1" min="1" max="999" aria-label="{{ _('Quantity') }}">
+            {# No visible button: a suggestion adds the card. This one keeps Enter working without the script. #}
+            <button type="submit" class="dv-sr-only">{{ _('Add') }}</button>
+        </form>
+        {% endif %}
+        {# Check for changes and export are actions on the deck, not boards: they sit on the right. #}
+        <div class="dv-boards-right">
+        {% if is_owner %}
+        <form method="post" action="{{ url_for('decks.deck_optimize_printings', deck_id=deck_id) }}" class="dv-inline-form"
+              onsubmit="return confirm({{ _('Set every unmarked card to a printing you own? One undo step reverts it.')|tojson }});">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="dv-seg-btn" title="{{ _('Set every unmarked card to a printing you own, one with a free copy where possible') }}">{{ _('Optimize printings') }}</button>
+        </form>
+        {% endif %}
+        {% if is_owner and deck_has_source %}<a class="dv-seg-btn" href="{{ url_for('decks.deck_sync_check', deck_id=deck_id) }}">{{ _('Check for changes') }}</a>{% endif %}
+        <details class="dv-export" id="dv-export">
+            <summary class="dv-seg-btn">{{ _('Export') }}</summary>
+            <form method="get" action="{{ url_for('decks.deck_export', deck_id=deck_id) }}">
+                <select name="format" aria-label="{{ _('Format') }}">
+                    <option value="text">{{ _('Plain text') }}</option>
+                    <option value="arena">{{ _('MTG Arena') }}</option>
+                    <option value="mtgo">{{ _('MTGO (text)') }}</option>
+                    <option value="moxfield">{{ _('Moxfield') }}</option>
+                    <option value="archidekt">{{ _('Archidekt') }}</option>
+                    <option value="csv">{{ _('CSV') }}</option>
+                    <option value="cardmarket">{{ _('Cardmarket wants list') }}</option>
+                </select>
+                <select name="boards" aria-label="{{ _('Boards') }}">
+                    <option value="counted">{{ _('boards that count toward the deck') }}</option>
+                    <option value="all">{{ _('all boards') }}</option>
+                </select>
+                <button type="submit" class="dv-btn">{{ _('Download') }}</button>
+            </form>
+        </details>
         </div>
-    </div>
+    </nav>
+    {# Undo and redo live in the "Change history" popup of the deck tabs. The "add a card" box sits in the board
+       bar, next to "Search cards". #}
+
+    {% if show_board %}
+    <section class="dv-toolbar" aria-label="{{ _('View options') }}">
+        <div class="dv-seg" role="group" aria-label="{{ _('View mode') }}">
+            <button type="button" class="dv-seg-btn" data-mode="stacks" aria-pressed="false">{{ _('Stacks') }}</button>
+            <button type="button" class="dv-seg-btn" data-mode="table" aria-pressed="false">{{ _('Table') }}</button>
+            <button type="button" class="dv-seg-btn" data-mode="list" aria-pressed="false">{{ _('List') }}</button>
+        </div>
+        <label class="dv-field">{{ _('Group by') }}
+            <select id="dv-group" class="dv-input">
+                <option value="type">{{ _('Type') }}</option>
+                <option value="category">{{ _('Category') }}</option>
+                <option value="tag">{{ _('Tag') }}</option>
+                <option value="color">{{ _('Color') }}</option>
+                <option value="color_identity">{{ _('Color identity') }}</option>
+                <option value="cmc">{{ _('Mana value') }}</option>
+                <option value="rarity">{{ _('Rarity') }}</option>
+                <option value="set">{{ _('Set') }}</option>
+                {% if has_viewer %}<option value="collection">{{ _('Collection status') }}</option>{% endif %}
+                <option value="price">{{ _('Price') }}</option>
+                <option value="none">{{ _('None') }}</option>
+            </select>
+        </label>
+        <label class="dv-field" id="dv-catmode-wrap">{{ _('Categories') }}
+            <select id="dv-catmode" class="dv-input">
+                <option value="main">{{ _('Main category only') }}</option>
+                <option value="all">{{ _('All categories') }}</option>
+            </select>
+        </label>
+        <button type="button" class="dv-btn" id="dv-layout-reset" hidden
+                title="{{ _('Put the stacks back in their automatic order') }}">{{ _('Reset stack layout') }}</button>
+        {% for n in (1, 2) %}
+        <label class="dv-field">{{ _('Sort by') if n == 1 else _('then by') }}
+            <select id="dv-sort{{ n }}" class="dv-input">
+                {% if n == 2 %}<option value="">{{ _('(nothing)') }}</option>{% endif %}
+                <option value="name">{{ _('Name') }}</option>
+                <option value="cmc">{{ _('Mana value') }}</option>
+                <option value="type">{{ _('Type') }}</option>
+                <option value="color">{{ _('Color') }}</option>
+                <option value="rarity">{{ _('Rarity') }}</option>
+                <option value="set">{{ _('Set') }}</option>
+                <option value="price">{{ _('Price') }}</option>
+                <option value="count">{{ _('Count') }}</option>
+                {% if has_viewer %}<option value="collection">{{ _('Collection status') }}</option>{% endif %}
+            </select>
+        </label>
+        <button type="button" class="dv-dir" id="dv-dir{{ n }}" data-dir="asc"
+                aria-label="{{ _('Toggle sort direction') }}" title="{{ _('Ascending') }}">&#9650;</button>
+        {% endfor %}
+        <button type="button" class="dv-btn" id="dv-filter-toggle" aria-expanded="false" aria-controls="dv-filter">{{ _('Filter') }}</button>
+        <button type="button" class="dv-btn dv-btn--quiet" id="dv-save-default" title="{{ _('Use these view settings for decks you have not set up yet') }}">{{ _('Save as my default') }}</button>
+    </section>
+
+    <section class="dv-filter" id="dv-filter" hidden aria-label="{{ _('Filter cards') }}">
+        <label class="dv-field">{{ _('Name') }}<input type="search" class="dv-input" data-filter="name" autocomplete="off"></label>
+        <label class="dv-field">{{ _('Card text') }}<input type="search" class="dv-input" data-filter="text" autocomplete="off"></label>
+        <label class="dv-field">{{ _('Type') }}<input type="search" class="dv-input" data-filter="type" autocomplete="off"></label>
+        <label class="dv-field">{{ _('Category') }}<input type="search" class="dv-input" data-filter="category" autocomplete="off"></label>
+        <label class="dv-field">{{ _('Tag') }}<input type="search" class="dv-input" data-filter="tag" autocomplete="off"></label>
+        <fieldset class="dv-colors">
+            <legend>{{ _('Color') }}</legend>
+            {% for c, label in [('W', _('White')), ('U', _('Blue')), ('B', _('Black')), ('R', _('Red')), ('G', _('Green')), ('C', _('Colorless')), ('M', _('Multicolor'))] %}
+            <label class="dv-chip"><input type="checkbox" data-filter-color="{{ c }}"> {{ label }}</label>
+            {% endfor %}
+        </fieldset>
+        <label class="dv-field dv-field--narrow">{{ _('Mana value from') }}<input type="number" min="0" max="20" class="dv-input" data-filter="cmc_min"></label>
+        <label class="dv-field dv-field--narrow">{{ _('to') }}<input type="number" min="0" max="20" class="dv-input" data-filter="cmc_max"></label>
+        <label class="dv-field dv-field--narrow">{{ _('Price from (€)') }}<input type="number" min="0" step="0.5" class="dv-input" data-filter="price_min"></label>
+        <label class="dv-field dv-field--narrow">{{ _('to') }}<input type="number" min="0" step="0.5" class="dv-input" data-filter="price_max"></label>
+        {% if has_viewer %}
+        <fieldset class="dv-colors">
+            <legend>{{ _('Collection status') }}</legend>
+            {% for s in ['in_deck_ok', 'in_deck_faulty', 'proxy', 'paper_proxy', 'available', 'owned_no_copy', 'owned_other', 'not_owned'] %}
+            <label class="dv-chip"><input type="checkbox" data-filter-status="{{ s }}"> <span data-status-label="{{ s }}"></span></label>
+            {% endfor %}
+        </fieldset>
+        {% endif %}
+        <button type="button" class="dv-btn" id="dv-filter-clear">{{ _('Clear filter') }}</button>
+    </section>
+
+    <p class="dv-highlight-note" id="dv-highlight-note" hidden></p>
+    {# Sideboard and maybeboard have their own sort and filter: deck_view.js puts a copy of these controls into the
+       head of each open list. All their text is here, so the script builds none. #}
+    <template id="dv-strip-tools-tpl">
+        <div class="dv-strip-tools">
+            <input type="search" class="dv-input dv-strip-search" data-strip-filter="name" autocomplete="off"
+                   placeholder="{{ _('Search') }}" aria-label="{{ _('Name') }}">
+            <span class="dv-strip-colors" role="group" aria-label="{{ _('Color') }}">
+                {% for c, label in [('W', _('White')), ('U', _('Blue')), ('B', _('Black')), ('R', _('Red')), ('G', _('Green')), ('C', _('Colorless')), ('M', _('Multicolor'))] %}
+                <button type="button" class="dv-strip-color dv-strip-color-{{ c }}" data-strip-color="{{ c }}" aria-pressed="false" title="{{ label }}" aria-label="{{ label }}">{{ c }}</button>
+                {% endfor %}
+            </span>
+            <select class="dv-input dv-strip-sort" aria-label="{{ _('Sort by') }}">
+                <option value="name">{{ _('Name') }}</option>
+                <option value="cmc">{{ _('Mana value') }}</option>
+                <option value="type">{{ _('Type') }}</option>
+                <option value="color">{{ _('Color') }}</option>
+                <option value="rarity">{{ _('Rarity') }}</option>
+                <option value="set">{{ _('Set') }}</option>
+                <option value="price">{{ _('Price') }}</option>
+                <option value="count">{{ _('Count') }}</option>
+                {% if has_viewer %}<option value="collection">{{ _('Collection status') }}</option>{% endif %}
+            </select>
+            <button type="button" class="dv-dir dv-strip-dir" data-dir="asc" aria-label="{{ _('Toggle sort direction') }}">&#9650;</button>
+            <button type="button" class="dv-btn dv-btn--quiet dv-strip-clear" hidden>{{ _('Clear filter') }}</button>
+        </div>
+    </template>
+    {% if is_owner %}
+    {# Rename and delete for a custom board's list. The script sets the addresses and the current name. #}
+    <template id="dv-strip-custom-tpl">
+        <details class="dv-strip-manage">
+            <summary class="dv-btn dv-btn--quiet" title="{{ _('Rename or delete this board') }}" aria-label="{{ _('Rename or delete this board') }}">&#8943;</summary>
+            <div class="dv-strip-manage-menu">
+                <form method="post" class="dv-strip-rename">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="text" name="name" class="dv-input" maxlength="100" required autocomplete="off" aria-label="{{ _('Name of the board') }}">
+                    <button type="submit" class="dv-btn">{{ _('Rename') }}</button>
+                </form>
+                <form method="post" class="dv-strip-delete" data-confirm="{{ _('Delete this board and every card on it? You can undo it on the History tab.') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="dv-btn dv-btn--danger">{{ _('Delete the board and its cards') }}</button>
+                </form>
+            </div>
+        </details>
+    </template>
     {% endif %}
+    <div id="dv-strips" class="dv-strips"></div>
+    <div id="dv-board" class="dv-board" aria-live="polite"></div>
+    <p class="deck-overview-empty" id="dv-no-match" hidden>{{ _('No cards match the filter.') }}</p>
+
+    {# Tokens and emblems this deck makes, each once (spec S4a, Requirement 9).
+       Open/closed is part of the saved view settings (deck_view.js). #}
+    {% macro token_item(tk) %}
+    <li class="dv-token" data-preview="{{ tk.image_front or '' }}"{% if tk.image_back %} data-preview-back="{{ tk.image_back }}"{% endif %}>
+        {% if tk.image_front %}
+        <img class="dv-token-img" src="{{ tk.image_front }}" alt="{{ tk.name }}" loading="lazy">
+        {% else %}
+        <div class="dv-token-img dv-token-placeholder" aria-hidden="true"></div>
+        {% endif %}
+        <div class="dv-token-info">
+            <span class="dv-token-name">{{ tk.name }}{% if tk.power is not none and tk.toughness is not none %} <span class="dv-token-pt">{{ tk.power }}/{{ tk.toughness }}</span>{% endif %}</span>
+            <span class="dv-token-type">{{ tk.type_line }}</span>
+            <span class="dv-token-sources">{{ _('Made by: %(cards)s', cards=tk.sources|map(attribute='name')|join(', ')) }}</span>
+        </div>
+    </li>
+    {% endmacro %}
+    <details class="dv-tokens" id="dv-tokens"{% if tokens_open %} open{% endif %}>
+        <summary class="dv-tokens-summary">
+            {{ ngettext('%(num)s token', '%(num)s tokens', tokens|length) }}{% if emblems %} &middot; {{ ngettext('%(num)s emblem', '%(num)s emblems', emblems|length) }}{% endif %}
+        </summary>
+        {% if tokens %}
+        <ul class="dv-token-list">{% for tk in tokens %}{{ token_item(tk) }}{% endfor %}</ul>
+        {% elif not emblems %}
+        <p class="dv-muted">{{ _('This deck makes no tokens.') }}</p>
+        {% endif %}
+        {% if emblems %}
+        <h3 class="dv-tokens-subtitle">{{ _('Emblems') }}</h3>
+        <ul class="dv-token-list">{% for tk in emblems %}{{ token_item(tk) }}{% endfor %}</ul>
+        {% endif %}
+    </details>
     {% else %}
-    <p class="deck-overview-empty">This deck has no cards to display yet.</p>
+    <p class="deck-overview-empty">{{ _('This deck has no cards to display yet.') }}</p>
     {% endif %}
+
+    {# The primer and the comments, below the cards (they used to be on the Statistics tab). #}
+    {% include 'decks/_comments.html' %}
+    </div>
+
+    {# The card search beside the cards (spec S7 panel, now on the cards page). It collapses; the choice is remembered. #}
+    {% if search %}
+    {% include 'decks/_search_panel.html' %}
+    <script>
+    // Open or collapse the card search; the choice is remembered in this browser. A search that was just
+    // sent (s=1) always shows the panel.
+    (function () {
+        var ws = document.getElementById('dv-workspace'), toggle = document.getElementById('dv-search-toggle');
+        var close = document.getElementById('dv-search-close');
+        var KEY = 'mtgstats.deck.search.collapsed';
+        function apply(collapsed) {
+            ws.classList.toggle('is-search-collapsed', collapsed);
+            if (toggle) { toggle.setAttribute('aria-pressed', collapsed ? 'false' : 'true'); }
+        }
+        function set(collapsed) {
+            apply(collapsed);
+            try { localStorage.setItem(KEY, collapsed ? '1' : '0'); } catch (e) { /* storage blocked */ }
+        }
+        var stored = null;
+        try { stored = localStorage.getItem(KEY); } catch (e) { /* storage blocked */ }
+        apply(location.search.indexOf('s=1') === -1 && stored === '1');
+        if (toggle) { toggle.addEventListener('click', function () { set(!ws.classList.contains('is-search-collapsed')); }); }
+        if (close) { close.addEventListener('click', function () { set(true); }); }
+    })();
+    </script>
+    {% endif %}
+    </div>
 </main>
+
+<script type="application/json" id="deck-data">{{ payload|tojson }}</script>
 
 {% if is_owner and edit_form %}
 {# Edit-deck modal (owner only). Mirrors the standalone edit page's options —
@@ -71,11 +317,11 @@
      role="dialog" aria-modal="true" aria-labelledby="edit-deck-title">
     <div class="edit-deck-backdrop" data-edit-close="1"></div>
     <div class="edit-deck-dialog" role="document">
-        <button type="button" class="edit-deck-close" data-edit-close="1" aria-label="Close">&times;</button>
-        <h2 class="edit-deck-title" id="edit-deck-title">Edit deck</h2>
-        <p class="edit-deck-version">Version {{ deck_version }}</p>
+        <button type="button" class="edit-deck-close" data-edit-close="1" aria-label="{{ _('Close') }}">&times;</button>
+        <h2 class="edit-deck-title" id="edit-deck-title">{{ _('Edit deck') }}</h2>
+        <p class="edit-deck-version">{{ _('Version %(version)s', version=deck_version) }}</p>
 
-        {% set edit_action = url_for('decks.deck_edit', deckname=deckname) %}
+        {% set edit_action = url_for('decks.deck_edit', deck_id=deck_id) %}
 
         <!-- Rename + decklist -->
         <form action="{{ edit_action }}" method="post" class="edit-deck-form">
@@ -88,7 +334,10 @@
             <span class="edit-deck-error">{{ error }}</span>
             {% endfor %}
             <label class="edit-deck-label">{{ edit_form.decklist.label.text }}
-                {{ edit_form.decklist(class="edit-deck-input", placeholder="Archidekt / Moxfield / ManaBox URL (optional)") }}
+                {{ edit_form.decklist(class="edit-deck-input", placeholder=_('Archidekt / Moxfield / ManaBox URL (optional)')) }}
+            </label>
+            <label class="edit-deck-label">{{ edit_form.visibility.label.text }}
+                {{ edit_form.visibility(class="edit-deck-input") }}
             </label>
             <div class="edit-deck-actions">
                 {{ edit_form.submit(class="btn btn-primary") }}
@@ -97,74 +346,145 @@
 
         <!-- Reload from source link -->
         <div class="edit-deck-section">
-            <h3 class="edit-deck-subtitle">Reload from link</h3>
+            <h3 class="edit-deck-subtitle">{{ _('Update from link') }}</h3>
             {% if deck_has_source %}
-            <button type="button" class="btn" id="reload-deck-btn" data-deck-id="{{ deck_id }}">Reload deck from link</button>
-            <p class="edit-deck-hint" id="reload-deck-note">
-                Re-imports the card list from the deck's Archidekt/Moxfield/ManaBox link
-                (the same as the nightly refresh). Your in-deck / proxy marks are
-                kept where the card is still in the list.
+            <a class="btn" id="sync-deck-link" href="{{ url_for('decks.deck_sync_check', deck_id=deck_id) }}">{{ _('Check for changes') }}</a>
+            <p class="edit-deck-hint">
+                {{ _('Shows what changed in the deck\'s Archidekt/Moxfield/ManaBox list before anything is saved. Your collection marks are kept where the printing is still in the list.') }}
             </p>
             {% else %}
-            <p class="edit-deck-hint">This deck has no source link to reload from.</p>
+            <p class="edit-deck-hint">{{ _('This deck has no source link to reload from.') }}</p>
             {% endif %}
         </div>
 
         <!-- Version update -->
         <div class="edit-deck-section">
-            <h3 class="edit-deck-subtitle">Version update</h3>
+            <h3 class="edit-deck-subtitle">{{ _('Version update') }}</h3>
             <form action="{{ edit_action }}" method="post" class="edit-deck-form">
                 {{ edit_form.hidden_tag() }}
                 <input type="hidden" name="next" value="overview">
                 {{ edit_form.version_comment(class="edit-deck-input", rows="2",
-                    placeholder="What changed in this version? (optional)") }}
+                    placeholder="{{ _('What changed in this version? (optional)') }}") }}
+                <label class="edit-deck-check">{{ edit_form.keep_played_version(id="ed-keep-played") }} {{ edit_form.keep_played_version.label.text }}</label>
                 <div class="edit-deck-actions edit-deck-version-actions">
                     {{ edit_form.version_reworked(class="btn") }}
                     {{ edit_form.version_patched(class="btn") }}
                     {{ edit_form.version_changed(class="btn") }}
                 </div>
                 <p class="edit-deck-hint">
-                    <strong>Reworked</strong> bumps the major version (concept / power-level
-                    change), <strong>Patched</strong> the patch version (notable fixes), and
-                    <strong>Changed</strong> the change version (single-card swaps).
+                    <strong>{{ _('Reworked') }}</strong> {{ _('bumps the major version (concept / power-level change),') }} <strong>{{ _('Patched') }}</strong> {{ _('the patch version (notable fixes), and') }}
+                    <strong>{{ _('Changed') }}</strong> {{ _('the change version (single-card swaps).') }}
                 </p>
             </form>
         </div>
 
         <!-- Archive -->
         <div class="edit-deck-section">
-            <h3 class="edit-deck-subtitle">Danger zone</h3>
+            <h3 class="edit-deck-subtitle">{{ _('Danger zone') }}</h3>
             <form action="{{ edit_action }}" method="post" class="edit-deck-form">
                 {{ edit_form.hidden_tag() }}
                 {{ edit_form.archive_button(class="btn btn-danger") }}
-                <p class="edit-deck-hint">Archiving removes the deck from your active list.</p>
+                <p class="edit-deck-hint">{{ _('Archiving removes the deck from your active list.') }}</p>
             </form>
         </div>
     </div>
 </div>
 {% endif %}
 
+{% if is_owner and edit_form %}
+{# "Create version…" from the header: only the version change (rework, patch or change), not the whole edit dialog. #}
+<div class="edit-deck-modal" id="version-modal" hidden
+     role="dialog" aria-modal="true" aria-labelledby="version-modal-title">
+    <div class="edit-deck-backdrop" data-version-close="1"></div>
+    <div class="edit-deck-dialog" role="document">
+        <button type="button" class="edit-deck-close" data-version-close="1" aria-label="{{ _('Close') }}">&times;</button>
+        <h2 class="edit-deck-title" id="version-modal-title">{{ _('Create version') }}</h2>
+        <p class="edit-deck-version">{{ _('Current version %(version)s', version=deck_version) }}</p>
+        <form action="{{ url_for('decks.deck_edit', deck_id=deck_id) }}" method="post" class="edit-deck-form">
+            {{ edit_form.hidden_tag() }}
+            <input type="hidden" name="next" value="overview">
+            {{ edit_form.version_comment(id="vm-comment", class="edit-deck-input", rows="2",
+                placeholder=_('What changed in this version? (optional)')) }}
+            {# Unticked (the default): the new version becomes the played version. #}
+            <label class="edit-deck-check">{{ edit_form.keep_played_version(id="vm-keep-played") }} {{ edit_form.keep_played_version.label.text }}</label>
+            <div class="edit-deck-actions edit-deck-version-actions">
+                {{ edit_form.version_reworked(id="vm-reworked", class="btn") }}
+                {{ edit_form.version_patched(id="vm-patched", class="btn") }}
+                {{ edit_form.version_changed(id="vm-changed", class="btn") }}
+            </div>
+            <p class="edit-deck-hint">
+                <strong>{{ _('Reworked') }}</strong> {{ _('bumps the major version (concept / power-level change),') }} <strong>{{ _('Patched') }}</strong> {{ _('the patch version (notable fixes), and') }}
+                <strong>{{ _('Changed') }}</strong> {{ _('the change version (single-card swaps).') }}
+            </p>
+        </form>
+    </div>
+</div>
+<script>
+// The header button opens the version dialog on this page.
+(function () {
+    var modal = document.getElementById('version-modal'), open = document.getElementById('hub-create-version');
+    if (!modal || !open) { return; }
+    function show() { modal.hidden = false; }
+    function hide() { modal.hidden = true; }
+    open.addEventListener('click', function (e) { e.preventDefault(); show(); });
+    modal.addEventListener('click', function (e) { if (e.target.getAttribute('data-version-close')) { hide(); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) { hide(); } });
+})();
+</script>
+{% endif %}
+
 {# Card popup. Hidden until a card is clicked; populated client-side from the
    /decks/card/<id> endpoint. #}
 <div class="card-modal" id="card-modal" hidden
-     data-deck-id="{{ deck_id }}"
+     data-deck-id="{{ deck_id }}" data-can-edit="{{ '1' if is_owner and not deck_linked else '0' }}"
      role="dialog" aria-modal="true" aria-labelledby="card-modal-title">
     <div class="card-modal-backdrop" data-close="1"></div>
     <div class="card-modal-dialog" role="document">
         <button type="button" class="card-modal-close" data-close="1"
-                aria-label="Close">&times;</button>
+                aria-label="{{ _('Close') }}">&times;</button>
         <div class="card-modal-body" id="card-modal-body">
             <div class="card-modal-image-wrap">
                 <img class="card-modal-image" id="card-modal-image" src="" alt="">
                 <button type="button" class="card-modal-printing-btn"
-                        id="card-modal-printing-btn" hidden>Change printing</button>
+                        id="card-modal-printing-btn" hidden>{{ _('Change printing') }}</button>
+                {# The categories of this card in the deck (card_modal.js). The first one is the main category. #}
+                <section class="card-modal-cats" id="card-modal-cats" hidden>
+                    <h3>{{ _('Categories') }}</h3>
+                    <ol class="card-modal-cats-list" id="card-modal-cats-list"></ol>
+                    <p class="card-modal-cats-empty" id="card-modal-cats-empty" hidden>{{ _('No categories') }}</p>
+                    <form class="card-modal-cats-add" id="card-modal-cats-add" hidden>
+                        <input type="text" name="category" maxlength="60" autocomplete="off" list="card-modal-cats-known"
+                               placeholder="{{ _('New category') }}" aria-label="{{ _('New category') }}">
+                        <datalist id="card-modal-cats-known"></datalist>
+                        <button type="submit">{{ _('Add') }}</button>
+                    </form>
+                    <p class="card-modal-cats-msg" id="card-modal-cats-msg" role="status" hidden></p>
+                    <template id="card-modal-cat-tpl">
+                        <li class="card-modal-cat">
+                            <input type="text" class="card-modal-cat-name" maxlength="60" autocomplete="off"
+                                   aria-label="{{ _('Category name') }}" title="{{ _('Change the name and press Enter') }}">
+                            <span class="card-modal-cat-main" hidden>{{ _('Main') }}</span>
+                            <button type="button" class="card-modal-cat-remove" title="{{ _('Remove this category from the card') }}"
+                                    aria-label="{{ _('Remove this category from the card') }}">&times;</button>
+                        </li>
+                    </template>
+                </section>
             </div>
             <div class="card-modal-info">
                 <h2 class="card-modal-title" id="card-modal-title"></h2>
                 <div class="card-modal-type" id="card-modal-type"></div>
+                <p class="card-modal-price" id="card-modal-price" hidden></p>
                 <div class="card-modal-text" id="card-modal-text"></div>
+                <section class="card-modal-tags" id="card-modal-tags" hidden>
+                    <h3 class="card-modal-tags-title">{{ _('Oracle tags') }}</h3>
+                    <div class="card-modal-tags-body" id="card-modal-tags-body"></div>
+                </section>
+                <section class="card-modal-rulings" id="card-modal-rulings">
+                    <h3>{{ _('Rulings') }}</h3>
+                    <div class="card-modal-rulings-body" id="card-modal-rulings-body"></div>
+                </section>
                 <section class="card-modal-decks" id="card-modal-decks">
-                    <h3 class="card-modal-decks-title">In your decks</h3>
+                    <h3 class="card-modal-decks-title">{{ _('In your decks') }}</h3>
                     <div class="card-modal-decks-body" id="card-modal-decks-body"></div>
                 </section>
             </div>
@@ -175,63 +495,14 @@
         <div class="card-printing-picker" id="card-printing-picker" hidden>
             <div class="card-printing-header">
                 <button type="button" class="card-printing-back" id="card-printing-back"
-                        aria-label="Back to card">&larr;</button>
-                <h2 class="card-printing-title" id="card-printing-title">Choose a printing</h2>
+                        aria-label="{{ _('Back to card') }}">&larr;</button>
+                <h2 class="card-printing-title" id="card-printing-title">{{ _('Choose a printing') }}</h2>
             </div>
             <div class="card-printing-list" id="card-printing-list"></div>
         </div>
     </div>
 </div>
 
-<script>
-// Seamless toggle between the "by type" and "by category" groupings. Both
-// boards are rendered server-side; we just show one and hide the other.
-(function () {
-    'use strict';
-    var buttons = document.querySelectorAll('.view-toggle-btn');
-    var views = document.querySelectorAll('.deck-view');
-    if (!buttons.length || !views.length) {
-        return;
-    }
-    // Persist the active view per deck so a reload (e.g. after a collection
-    // edit) returns to the same board instead of resetting to "by type".
-    var main = document.getElementById('main-content');
-    var deckId = main ? main.getAttribute('data-deck-id') : '';
-    var storeKey = 'deckView:' + deckId;
-
-    function viewExists(view) {
-        return Array.prototype.some.call(buttons, function (b) {
-            return b.getAttribute('data-view') === view;
-        });
-    }
-
-    function show(view, persist) {
-        views.forEach(function (v) {
-            v.hidden = (v.getAttribute('data-view') !== view);
-        });
-        buttons.forEach(function (b) {
-            var active = (b.getAttribute('data-view') === view);
-            b.classList.toggle('is-active', active);
-            b.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-        if (persist !== false) {
-            try { sessionStorage.setItem(storeKey, view); } catch (e) { /* noop */ }
-        }
-    }
-    buttons.forEach(function (b) {
-        b.addEventListener('click', function () {
-            show(b.getAttribute('data-view'));
-        });
-    });
-
-    // Restore the saved view on load (if that board still exists).
-    var saved = null;
-    try { saved = sessionStorage.getItem(storeKey); } catch (e) { /* noop */ }
-    if (saved && viewExists(saved)) {
-        show(saved, false);
-    }
-})();
-</script>
 
 {% if is_owner %}
 <script>
@@ -264,7 +535,7 @@
             reloadBtn.disabled = true;
             var prev = reloadBtn.textContent;
             reloadBtn.textContent = 'Reloading…';
-            if (note) { note.textContent = 'Fetching the latest card list from the deck link…'; }
+            if (note) { note.textContent = t('Fetching the latest card list from the deck link…'); }
             var meta = document.querySelector('meta[name="csrf-token"]');
             fetch('/decks/' + encodeURIComponent(deckId) + '/reload', {
                 method: 'POST',
@@ -281,9 +552,9 @@
                 var ctype = resp.headers.get('content-type') || '';
                 if (ctype.indexOf('application/json') === -1) {
                     if (resp.status === 401 || resp.status === 403) {
-                        throw new Error('Your session expired or you are not allowed to reload this deck. Reload the page and sign in again.');
+                        throw new Error(t('Your session expired or you are not allowed to reload this deck. Reload the page and sign in again.'));
                     }
-                    throw new Error('The server returned an unexpected response (HTTP ' + resp.status + '). The deck was not reloaded.');
+                    throw new Error(t('The server returned an unexpected response (HTTP %(status)s). The deck was not reloaded.', {status: resp.status}));
                 }
                 return resp.json().then(function (data) {
                     if (!resp.ok || !data.ok) {
@@ -312,17 +583,18 @@
    the exact tokens present in the owner's collection, so an edit always
    targets a real collection pool. The printing picker reuses the card modal's
    existing flow. #}
-<div class="cc-editor" id="cc-editor" hidden role="dialog" aria-label="Edit collection status">
+<div class="cc-editor" id="cc-editor" hidden role="dialog" aria-label="{{ _('Edit collection status') }}">
     <div class="cc-editor-row">
-        <label class="cc-editor-label">Status</label>
+        <label class="cc-editor-label">{{ _('Status') }}</label>
         <div class="cc-editor-status" role="group">
-            <button type="button" class="cc-status-btn" data-value="unset">Unset</button>
-            <button type="button" class="cc-status-btn" data-value="in_deck">In deck</button>
-            <button type="button" class="cc-status-btn" data-value="proxy">Proxy</button>
+            <button type="button" class="cc-status-btn" data-value="unset">{{ _('Unset') }}</button>
+            <button type="button" class="cc-status-btn" data-value="in_deck">{{ _('In deck') }}</button>
+            <button type="button" class="cc-status-btn" data-value="proxy">{{ _('Proxy') }}</button>
+            <button type="button" class="cc-status-btn" data-value="paper_proxy">{{ _('Paper proxy') }}</button>
         </div>
     </div>
     <div class="cc-editor-row">
-        <label class="cc-editor-label" for="cc-finish">Finish</label>
+        <label class="cc-editor-label" for="cc-finish">{{ _('Finish') }}</label>
         <select class="cc-editor-input" id="cc-finish">
             {% for f in finish_options %}
             <option value="{{ f }}">{{ f }}</option>
@@ -330,7 +602,7 @@
         </select>
     </div>
     <div class="cc-editor-row">
-        <label class="cc-editor-label" for="cc-language">Language</label>
+        <label class="cc-editor-label" for="cc-language">{{ _('Language') }}</label>
         <select class="cc-editor-input" id="cc-language">
             {% for l in language_options %}
             <option value="{{ l }}">{{ l }}</option>
@@ -339,13 +611,17 @@
     </div>
     <p class="cc-editor-note" id="cc-editor-note" hidden></p>
     <div class="cc-editor-actions">
-        <button type="button" class="btn btn-secondary" id="cc-editor-cancel">Cancel</button>
-        <button type="button" class="btn btn-primary" id="cc-editor-save">Save</button>
+        <button type="button" class="btn btn-secondary" id="cc-editor-cancel">{{ _('Cancel') }}</button>
+        <button type="button" class="btn btn-primary" id="cc-editor-save">{{ _('Save') }}</button>
     </div>
 </div>
 {% endif %}
 
+<script src="{{ url_for('static', filename='js/deck_view.js') }}" defer></script>
+{% if is_owner and not deck_linked %}<script src="{{ url_for('static', filename='js/deck_add_card.js') }}" defer></script>{% endif %}
+{% if search %}<script src="{{ url_for('static', filename='js/deck_search_panel.js') }}" defer></script>{% endif %}
 <script src="{{ url_for('static', filename='js/card_modal.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/card_preview.js') }}" defer></script>
 {% if is_owner %}
 <script src="{{ url_for('static', filename='js/collection_marker.js') }}" defer></script>
 {% endif %}

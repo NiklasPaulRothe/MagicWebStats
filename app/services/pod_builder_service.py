@@ -12,7 +12,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 
 from app import db
-from app.models import Deck, Player
+from app.models import StatsDeck, Player
+from app.services.deck_mode_service import in_mode_clause
 from app.services.pod_balancer import (
     MAX_PLAYERS,
     MIN_PLAYERS,
@@ -22,6 +23,7 @@ from app.services.pod_balancer import (
     PodBalancerError,
     balance_pod,
 )
+from app.i18n import _
 
 # A pod whose Elo spread is above this is outside the range we aim for.
 MAX_SPREAD = 100
@@ -34,18 +36,18 @@ MIN_RATED_GAMES = 5
 
 def _eligible_decks_stmt():
     return (
-        sa.select(Deck)
+        sa.select(StatsDeck)
         .where(
-            Deck.active.is_(True),
-            sa.or_(Deck.cedh.is_(False), Deck.cedh.is_(None)),
-            Deck.elo_rating.is_not(None),
-            Deck.elo_games >= MIN_RATED_GAMES,
+            StatsDeck.active.is_(True),
+            in_mode_clause(StatsDeck.id, False),              # casual mode (deck_mode_service)
+            StatsDeck.elo_rating.is_not(None),
+            StatsDeck.elo_games >= MIN_RATED_GAMES,
         )
-        .order_by(Deck.name, Deck.id)
+        .order_by(StatsDeck.name, StatsDeck.id)
     )
 
 
-def _commander(deck: Deck) -> str:
+def _commander(deck: StatsDeck) -> str:
     return f"{deck.commander} / {deck.partner}" if deck.partner else deck.commander
 
 
@@ -55,7 +57,7 @@ def get_pod_builder_data() -> dict:
         sa.select(Player)
         .where(
             Player.id.in_(
-                sa.select(Deck.player_id).where(Deck.active.is_(True))
+                sa.select(StatsDeck.player_id).where(StatsDeck.active.is_(True))
             )
         )
         .order_by(sa.func.lower(Player.name))
@@ -104,34 +106,34 @@ def suggest_pods(
     Raises ``PodBalancerError`` for invalid input.
     """
     if not 1 <= top_n <= MAX_PODS:
-        raise PodBalancerError(f"Number of pods must be 1 to {MAX_PODS}.")
+        raise PodBalancerError(_("Number of pods must be 1 to %(max)s.", max=MAX_PODS))
     if preference not in PREFERENCES:
-        raise PodBalancerError("Unknown power preference.")
+        raise PodBalancerError(_("Unknown power preference."))
     if len(set(player_ids)) != len(player_ids):
-        raise PodBalancerError("Each player may only be listed once.")
+        raise PodBalancerError(_("Each player may only be listed once."))
     if not MIN_PLAYERS <= len(player_ids) <= MAX_PLAYERS:
         raise PodBalancerError(
-            f"A pod needs {MIN_PLAYERS} to {MAX_PLAYERS} players."
+            _("A pod needs %(min)s to %(max)s players.", min=MIN_PLAYERS, max=MAX_PLAYERS)
         )
     if not set(fixed) <= set(player_ids):
-        raise PodBalancerError("A chosen deck belongs to a player not in the pod.")
+        raise PodBalancerError(_("A chosen deck belongs to a player not in the pod."))
     fixed_ids = list(fixed.values())
     if len(set(fixed_ids)) != len(fixed_ids):
-        raise PodBalancerError("The same deck is chosen for more than one player.")
+        raise PodBalancerError(_("The same deck is chosen for more than one player."))
 
     players = {
         p.id: p
         for p in db.session.scalars(sa.select(Player).where(Player.id.in_(player_ids)))
     }
     if len(players) != len(player_ids):
-        raise PodBalancerError("Unknown player.")
+        raise PodBalancerError(_("Unknown player."))
 
     decks = {d.id: d for d in db.session.scalars(_eligible_decks_stmt())}
     for deck_id in fixed_ids:
         if deck_id not in decks:
-            raise PodBalancerError("A chosen deck is not available.")
+            raise PodBalancerError(_("A chosen deck is not available."))
 
-    def option(deck: Deck) -> DeckOption:
+    def option(deck: StatsDeck) -> DeckOption:
         return DeckOption(deck.id, deck.name, float(deck.elo_rating), _commander(deck))
 
     by_player: dict[str, list[DeckOption]] = {}
@@ -145,8 +147,7 @@ def suggest_pods(
             ]
         if not pool:
             raise PodBalancerError(
-                f"No rated decks available for {players[pid].name}. "
-                "Choose a deck for them."
+                _("No rated decks available for %(name)s. Choose a deck for them.", name=players[pid].name)
             )
         by_player[str(pid)] = [option(d) for d in pool]
 

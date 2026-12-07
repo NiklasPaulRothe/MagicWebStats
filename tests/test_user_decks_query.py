@@ -11,13 +11,13 @@ from datetime import date
 
 from app.models import (
     Player,
-    Deck,
+    StatsDeck,
     Game,
     Participant,
     ColorIdentity,
     ColorComponent,
     Color,
-    DeckTag,
+    StatsDeckTag,
 )
 from app.api.queries import get_user_decks
 
@@ -39,14 +39,14 @@ class TestGetUserDecks:
             db_session.flush()
 
             # Alice has 2 active decks and 1 inactive
-            deck_active1 = Deck(id=1, name="Deck A", commander="Cmd A",
+            deck_active1 = StatsDeck(id=1, name="Deck A", commander="Cmd A",
                                 player_id=1, active=True, color_identity="Azorius")
-            deck_active2 = Deck(id=2, name="Deck B", commander="Cmd B",
+            deck_active2 = StatsDeck(id=2, name="Deck B", commander="Cmd B",
                                 player_id=1, active=True, color_identity="Azorius")
-            deck_inactive = Deck(id=3, name="Deck C", commander="Cmd C",
+            deck_inactive = StatsDeck(id=3, name="Deck C", commander="Cmd C",
                                  player_id=1, active=False, color_identity="Azorius")
             # Bob has 1 active deck
-            deck_bob = Deck(id=4, name="Deck D", commander="Cmd D",
+            deck_bob = StatsDeck(id=4, name="Deck D", commander="Cmd D",
                             player_id=2, active=True, color_identity="Azorius")
             db_session.add_all([deck_active1, deck_active2, deck_inactive, deck_bob])
             db_session.flush()
@@ -71,11 +71,11 @@ class TestGetUserDecks:
             db_session.add(player)
             db_session.flush()
 
-            deck_z = Deck(id=1, name="Zebra Deck", commander="Cmd Z",
+            deck_z = StatsDeck(id=1, name="Zebra Deck", commander="Cmd Z",
                           player_id=1, active=True, color_identity="Gruul")
-            deck_a = Deck(id=2, name="Alpha Deck", commander="Cmd A",
+            deck_a = StatsDeck(id=2, name="Alpha Deck", commander="Cmd A",
                           player_id=1, active=True, color_identity="Gruul")
-            deck_m = Deck(id=3, name="Middle Deck", commander="Cmd M",
+            deck_m = StatsDeck(id=3, name="Middle Deck", commander="Cmd M",
                           player_id=1, active=True, color_identity="Gruul")
             db_session.add_all([deck_z, deck_a, deck_m])
             db_session.flush()
@@ -97,7 +97,7 @@ class TestGetUserDecks:
             db_session.add_all([player1, player2])
             db_session.flush()
 
-            deck = Deck(id=1, name="My Deck", commander="Cmd",
+            deck = StatsDeck(id=1, name="My Deck", commander="Cmd",
                         player_id=1, active=True, color_identity="Izzet")
             db_session.add(deck)
             db_session.flush()
@@ -133,7 +133,7 @@ class TestGetUserDecks:
             db_session.add_all([player1, player2])
             db_session.flush()
 
-            deck = Deck(id=1, name="My Deck", commander="Cmd",
+            deck = StatsDeck(id=1, name="My Deck", commander="Cmd",
                         player_id=1, active=True, color_identity="Dimir")
             db_session.add(deck)
             db_session.flush()
@@ -165,7 +165,7 @@ class TestGetUserDecks:
             db_session.add_all([player1, player2])
             db_session.flush()
 
-            deck = Deck(id=1, name="My Deck", commander="Cmd",
+            deck = StatsDeck(id=1, name="My Deck", commander="Cmd",
                         player_id=1, active=True, color_identity="Rakdos")
             db_session.add(deck)
             db_session.flush()
@@ -202,7 +202,7 @@ class TestGetUserDecks:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(id=1, name="My Deck", commander="Cmd",
+            deck = StatsDeck(id=1, name="My Deck", commander="Cmd",
                         player_id=1, active=True, color_identity="Selesnya")
             db_session.add(deck)
             db_session.flush()
@@ -234,7 +234,7 @@ class TestGetUserDecks:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(id=1, name="My Deck", commander="Cmd",
+            deck = StatsDeck(id=1, name="My Deck", commander="Cmd",
                         player_id=1, active=True, color_identity="Boros")
             db_session.add(deck)
             db_session.flush()
@@ -267,7 +267,7 @@ class TestGetUserDecks:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(id=1, name="My Deck", commander="Cmd",
+            deck = StatsDeck(id=1, name="My Deck", commander="Cmd",
                         player_id=1, active=True, color_identity="Izzet")
             db_session.add(deck)
             db_session.flush()
@@ -287,15 +287,15 @@ class TestGetUserDecks:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(id=1, name="My Deck", commander="Cmd",
+            deck = StatsDeck(id=1, name="My Deck", commander="Cmd",
                         player_id=1, active=True, color_identity="Simic")
             db_session.add(deck)
             db_session.flush()
 
             # Add tags in non-alphabetical order
-            db_session.add(DeckTag(deck_id=1, tag="Voltron"))
-            db_session.add(DeckTag(deck_id=1, tag="Aggro"))
-            db_session.add(DeckTag(deck_id=1, tag="Midrange"))
+            db_session.add(StatsDeckTag(deck_id=1, tag="Voltron"))
+            db_session.add(StatsDeckTag(deck_id=1, tag="Aggro"))
+            db_session.add(StatsDeckTag(deck_id=1, tag="Midrange"))
             db_session.flush()
 
             results = get_user_decks(db_session, player_id=1)
@@ -313,7 +313,7 @@ class TestGetUserDecks:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(id=1, name="My Deck", commander="Cmd",
+            deck = StatsDeck(id=1, name="My Deck", commander="Cmd",
                         player_id=1, active=True, color_identity="Mono")
             db_session.add(deck)
             db_session.flush()
@@ -333,7 +333,7 @@ class TestGetUserDecks:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(id=1, name="My Deck", commander="Cmd",
+            deck = StatsDeck(id=1, name="My Deck", commander="Cmd",
                         player_id=1, active=True, color_identity="Esper")
             db_session.add(deck)
             db_session.flush()
@@ -359,7 +359,7 @@ class TestGetUserDecks:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(id=1, name="My Deck", commander="Cmd",
+            deck = StatsDeck(id=1, name="My Deck", commander="Cmd",
                         player_id=1, active=True, color_identity="Golgari")
             db_session.add(deck)
             db_session.flush()
@@ -379,7 +379,7 @@ class TestGetUserDecks:
             db_session.add(player)
             db_session.flush()
 
-            deck = Deck(id=1, name="My Deck", commander="Cmd",
+            deck = StatsDeck(id=1, name="My Deck", commander="Cmd",
                         player_id=1, active=True, color_identity="Mardu",
                         decklist="https://moxfield.com/deck/xyz")
             db_session.add(deck)

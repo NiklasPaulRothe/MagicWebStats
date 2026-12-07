@@ -80,7 +80,7 @@
     /* ── Step 1 → 2: load printings ─────────────────────────────────────── */
     function loadPrintings() {
         var name = nameInput.value.trim();
-        if (!name) { showError(1, 'Please enter a card name.'); return; }
+        if (!name) { showError(1, t('Please enter a card name.')); return; }
         if (state.loading) { return; }
         state.loading = true;
         showError(1, '');
@@ -88,7 +88,7 @@
         fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
             .then(function (r) {
                 return r.json().then(function (data) {
-                    if (!r.ok || !data.ok) { throw new Error(data.message || 'Could not load printings.'); }
+                    if (!r.ok || !data.ok) { throw new Error(data.message || t('Could not load printings.')); }
                     return data;
                 });
             })
@@ -103,7 +103,7 @@
 
     function renderPrintings(printings) {
         list.innerHTML = '';
-        hint.textContent = 'Choose the printing of ' + state.name + ' (' + printings.length + ')';
+        hint.textContent = t('Choose the printing of %(name)s (%(count)s)', {name: state.name, count: printings.length});
         printings.forEach(function (p) {
             var li = document.createElement('li');
             var btn = document.createElement('button');
@@ -156,7 +156,7 @@
         var count = parseInt(countInput.value, 10);
         var max = parseInt(countInput.getAttribute('max'), 10) || 999;
         if (!count || count < 1 || count > max || String(count) !== countInput.value.trim()) {
-            showError(3, 'Amount must be a whole number between 1 and ' + max + '.');
+            showError(3, t('Amount must be a whole number between 1 and %(max)s.', {max: max}));
             countInput.focus();
             return;
         }
@@ -179,7 +179,7 @@
         })
             .then(function (r) {
                 return r.json().then(function (data) {
-                    if (!r.ok || !data.ok) { throw new Error(data.message || 'The card could not be added.'); }
+                    if (!r.ok || !data.ok) { throw new Error(data.message || t('The card could not be added.')); }
                     return data;
                 });
             })
@@ -233,8 +233,8 @@
             var mode = importForm.querySelector('input[name="mode"]:checked');
             var total = parseInt(importForm.getAttribute('data-total-cards'), 10) || 0;
             if (mode && mode.value === 'replace' && total > 0 &&
-                !window.confirm('Replace your whole collection (' + total + ' cards) with this file?\n\n' +
-                                'Choose "Add to collection" to keep your current cards.')) {
+                !window.confirm(t('Replace your whole collection (%(total)s cards) with this file?', {total: total}) + '\n\n' +
+                                t('Choose "Add to collection" to keep your current cards.'))) {
                 e.preventDefault();
             }
         });
