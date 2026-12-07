@@ -413,11 +413,13 @@ def commander_board_names(deck_id: int) -> list[str]:
     return out
 
 
-def follow_commander_board(deck: Deck, automatic: bool = False) -> bool:
+def follow_commander_board(deck: Deck, automatic: bool = False, prefer: str | None = None) -> bool:
     """Take the commander, partner and colour identity from the Commander board. Returns True on a change.
 
     Only for formats with Commander rules and a non-empty board. ``automatic``: the board came from a source site
-    (a reload, possibly the nightly one); a new commander then only unlinks the statistics deck. Does not commit."""
+    (a reload, possibly the nightly one); a new commander then only unlinks the statistics deck. ``prefer``: the
+    board card that becomes the commander ("Set as commander"); the other board card is the partner.
+    Does not commit."""
     from app.models import COMMANDER_RULE_FORMATS
     from app.services.deck_view_service import name_keys
     if deck.format not in COMMANDER_RULE_FORMATS:
@@ -429,12 +431,28 @@ def follow_commander_board(deck: Deck, automatic: bool = False) -> bool:
     # A board card that is the deck's commander or partner keeps the deck's spelling ("A // B" is "A").
     def same(name, deck_name):
         return bool(deck_name) and bool(name_keys(name) & name_keys(deck_name))
-    first = next((n for n in names if same(n, deck.commander)), None)
-    commander = deck.commander if first else names[0]
+    chosen = prefer if prefer in names else None
+    if chosen is not None:
+        first = chosen
+        commander = deck.commander if same(chosen, deck.commander) else chosen
+    else:
+        first = next((n for n in names if same(n, deck.commander)), None)
+        if first is None:
+            # The commander left the board: the partner stays the partner while another card is there
+            # (an undo of "Set as commander" brings the old commander back, not the partner).
+            first = next((n for n in names if not same(n, deck.partner)), names[0])
+            commander = first
+        else:
+            commander = deck.commander
     others = [n for n in names if n != (first or names[0])]
     partner = None
     if others:
-        partner = deck.partner if same(others[0], deck.partner) else others[0]
+        if same(others[0], deck.partner):
+            partner = deck.partner
+        elif same(others[0], deck.commander):
+            partner = deck.commander     # commander and partner swapped places
+        else:
+            partner = others[0]
     if commander == deck.commander and partner == deck.partner:
         return False
     identity = identity_of(commander, partner)['name'] or deck.color_identity

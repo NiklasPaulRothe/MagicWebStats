@@ -437,6 +437,7 @@
    /decks/card/<id> endpoint. #}
 <div class="card-modal" id="card-modal" hidden
      data-deck-id="{{ deck_id }}" data-can-edit="{{ '1' if is_owner and not deck_linked else '0' }}"
+     data-commander-zone="{{ '1' if has_commander_zone else '0' }}"
      role="dialog" aria-modal="true" aria-labelledby="card-modal-title">
     <div class="card-modal-backdrop" data-close="1"></div>
     <div class="card-modal-dialog" role="document">
@@ -447,6 +448,10 @@
                 <img class="card-modal-image" id="card-modal-image" src="" alt="">
                 <button type="button" class="card-modal-printing-btn"
                         id="card-modal-printing-btn" hidden>{{ _('Change printing') }}</button>
+                {# Moves the card to the Commander board and makes it the deck's commander (card_modal.js). #}
+                <button type="button" class="card-modal-printing-btn card-modal-commander-btn"
+                        id="card-modal-commander-btn" hidden>{{ _('Set as commander') }}</button>
+                <p class="card-modal-cats-msg" id="card-modal-commander-msg" role="status" hidden></p>
                 {# The categories of this card in the deck (card_modal.js). The first one is the main category. #}
                 <section class="card-modal-cats" id="card-modal-cats" hidden>
                     <h3>{{ _('Categories') }}</h3>

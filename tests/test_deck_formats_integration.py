@@ -271,3 +271,86 @@ def test_an_implausible_list_replaces_nothing():
     conn.commit.assert_not_called()
     executed = " ".join(str(c) for c in conn.cursor.return_value.execute.call_args_list)
     assert "DELETE" not in executed
+
+
+# --- "Set as commander" from the card popup -------------------------------------------------------
+
+def _line(name):
+    return _db.session.scalar(sa.select(DeckComponent).where(DeckComponent.name == name,
+                                                             DeckComponent.deck_id == 1))
+
+
+def _on(name):
+    return _db.session.get(DeckBoard, _line(name).board_id).kind
+
+
+def test_set_as_commander_swaps_the_commander_and_the_card(app, base):
+    from app.services.deck_board_service import set_as_commander
+    svc.add_card(_deck(), _alice(), "Other Boss")                       # on the Mainboard
+    _db.session.commit()
+    assert set_as_commander(_deck(), _alice(), _line("Other Boss").id)
+    _db.session.commit()
+    assert (_deck().commander, _deck().partner) == ("Other Boss", None)
+    assert _on("Other Boss") == "commander" and _on("Leader") == "main"
+
+
+def test_undo_of_set_as_commander_brings_the_old_commander_back(app, base):
+    from app.services import deck_undo_service as undo_svc
+    from app.services.deck_board_service import set_as_commander
+    svc.add_card(_deck(), _alice(), "Other Boss")
+    _db.session.commit()
+    set_as_commander(_deck(), _alice(), _line("Other Boss").id)
+    _db.session.commit()
+    undo_svc.undo(_deck(), _alice())
+    _db.session.commit()
+    assert _deck().commander == "Leader"
+    assert _on("Leader") == "commander" and _on("Other Boss") == "main"
+
+
+def test_set_as_commander_keeps_the_partner(app, base):
+    from app.services.deck_board_service import set_as_commander
+    _card("third", "Third Boss", "Legendary Creature — Elf")
+    _db.session.commit()
+    svc.add_card(_deck(), _alice(), "Other Boss", board=_board(1, "commander"))   # the partner
+    svc.add_card(_deck(), _alice(), "Third Boss")
+    _db.session.commit()
+    assert (_deck().commander, _deck().partner) == ("Leader", "Other Boss")
+    assert set_as_commander(_deck(), _alice(), _line("Third Boss").id)
+    _db.session.commit()
+    assert (_deck().commander, _deck().partner) == ("Third Boss", "Other Boss")
+    assert _on("Leader") == "main" and _on("Other Boss") == "commander"
+
+
+def test_set_as_commander_of_the_partner_swaps_the_roles(app, base):
+    from app.services.deck_board_service import set_as_commander
+    svc.add_card(_deck(), _alice(), "Other Boss", board=_board(1, "commander"))
+    _db.session.commit()
+    assert set_as_commander(_deck(), _alice(), _line("Other Boss").id)
+    _db.session.commit()
+    assert (_deck().commander, _deck().partner) == ("Other Boss", "Leader")
+    assert _on("Leader") == "commander"
+
+
+def test_set_as_commander_refuses_several_copies_and_the_commander_itself(app, base):
+    from app.services.deck_board_service import set_as_commander
+    with pytest.raises(DeckEditError):
+        set_as_commander(_deck(), _alice(), _line("Forest").id)        # 3 copies
+    assert set_as_commander(_deck(), _alice(), _line("Leader").id) is False
+    assert _db.session.scalar(sa.select(sa.func.count()).select_from(DeckEvent)
+                              .where(DeckEvent.kind == "board_move")) == 0
+
+
+def test_set_as_commander_route(app, base):
+    svc.add_card(_deck(), _alice(), "Other Boss")
+    _db.session.commit()
+    resp = _client(app, 1).post(f"/decks/1/cards/{_line('Other Boss').id}/set-commander", json={})
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    assert resp.get_json()["commander"] == "Other Boss"
+
+
+def test_set_as_commander_route_needs_the_owner(app, base):
+    svc.add_card(_deck(), _alice(), "Other Boss")
+    _db.session.commit()
+    line_id = _line("Other Boss").id
+    assert _client(app, 2).post(f"/decks/1/cards/{line_id}/set-commander", json={}).status_code == 403
+    assert _deck().commander == "Leader"
