@@ -138,6 +138,10 @@
         hide();
         swallowClick = false;
         if (!t) { pressStart = null; return; }
+        // A card search row can be dragged into the deck with a mouse. On touch a long press is the preview:
+        // Safari would also lift the row for a native drag and draw it over the preview, so touch does not drag.
+        var row = t.closest('.cs-result[draggable="true"]');
+        if (row) { row.setAttribute('draggable', 'false'); }
         pressStart = { x: e.clientX, y: e.clientY };
         current = t;
         lastX = e.clientX;

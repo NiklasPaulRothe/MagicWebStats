@@ -354,7 +354,10 @@
         var n = parseFloat(raw);
         return isNaN(n) ? fallback : n;
     }
+    // A phone keeps the full card size and puts every stack below the other (owner decision): one lane.
+    function narrowScreen() { return !!(window.matchMedia && window.matchMedia('(max-width: 640px)').matches); }
     function laneCount() {
+        if (narrowScreen()) { return 1; }
         var width = board.clientWidth || (board.parentNode && board.parentNode.clientWidth) || 1000;
         var card = cssNumber('--card-width', 168), gap = cssNumber('--stack-gap', 14);
         return Math.max(1, Math.floor((width + gap) / (card + gap)));
@@ -445,7 +448,12 @@
             if (lane.childNodes.length) { wrap.appendChild(lane); }
             else if (arranged) { lane.classList.add('is-empty'); wrap.appendChild(lane); }
         });
-        if (companionLane) { wrap.appendChild(companionLane); }
+        if (companionLane && narrowScreen() && wrap.firstChild) {
+            // One lane on a phone: the companion goes at the end of it, not into a second lane beside it.
+            while (companionLane.firstChild) { wrap.firstChild.appendChild(companionLane.firstChild); }
+        } else if (companionLane) {
+            wrap.appendChild(companionLane);
+        }
         return wrap;
     }
 

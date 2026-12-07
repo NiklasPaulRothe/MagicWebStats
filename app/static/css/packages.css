@@ -136,6 +136,8 @@ button.pk-tile-new {
 @media (max-width: 1100px) { .pk-work { grid-template-columns: minmax(0, 1fr); } }
 .pk-stacks { gap: var(--stack-gap) var(--space-4); }
 .pk-stacks .stack-column { margin: 0; padding: 0; box-shadow: none; background: none; }
+/* Phones: full-size cards, every stack below the other (as on the deck page). */
+@media (max-width: 640px) { .pk-stacks { flex-direction: column; } }
 .pk-stack-head { display: block; margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--accent-border); border-radius: 7px; background: var(--color-surface); }
 .pk-stack-name { display: block; color: var(--color-accent); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pk-stack-meta { display: block; color: var(--color-muted); font-size: 11px; font-weight: var(--fw-normal); }

@@ -296,6 +296,8 @@
         // card is actually in it (opened from a stack card).
         var canChange = !!(deckId && currentTriggerBtn && currentCardId);
         printingBtn.hidden = !canChange;
+        commanderSay('');
+        renderCommanderButton();
     }
 
     /* Display price of the deck line the popup was opened from: Cardmarket EUR
@@ -427,6 +429,52 @@
             .then(function () { catsBusy = false; });
     }
 
+    /* "Set as commander": the card goes to the Commander board and becomes the deck's commander. Shown to the
+       owner of a deck that is not linked, in a format with a commander zone, for every card but the commander. */
+    var commanderBtn = document.getElementById('card-modal-commander-btn');
+    var commanderMsg = document.getElementById('card-modal-commander-msg');
+    var hasCommanderZone = modal.getAttribute('data-commander-zone') === '1';
+    var commanderBusy = false;
+
+    function commanderSay(text) {
+        if (!commanderMsg) { return; }
+        commanderMsg.textContent = text || '';
+        commanderMsg.hidden = !text;
+    }
+
+    function renderCommanderButton() {
+        if (!commanderBtn) { return; }
+        var entry = currentEntry();
+        commanderBtn.hidden = !(entry && catsEditable && hasCommanderZone && deckId && !entry.is_deck_commander);
+    }
+
+    if (commanderBtn) {
+        commanderBtn.addEventListener('click', function () {
+            var entry = currentEntry();
+            if (!entry || commanderBusy || !deckId) { return; }
+            commanderBusy = true;
+            commanderSay('');
+            fetch(deckBase() + encodeURIComponent(deckId) + '/cards/' + encodeURIComponent(entry.component_id) + '/set-commander', {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+                body: JSON.stringify({})
+            })
+                .then(function (resp) {
+                    return resp.json().catch(function () { return null; }).then(function (data) {
+                        if (!resp.ok || !data || !data.ok) {
+                            throw new Error((data && data.message) || t('Could not save the change.'));
+                        }
+                        // The header shows the commander and the colour identity: load the page again.
+                        window.location.reload();
+                    });
+                })
+                .catch(function (err) {
+                    commanderSay(String(err.message || err));
+                    commanderBusy = false;
+                });
+        });
+    }
+
     if (catsAdd) {
         catsAdd.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -444,7 +492,7 @@
     // After a printing, status or category change the deck lines are re-fetched; show the
     // new price and categories if the popup is still open.
     document.addEventListener('deckview:rendered', function () {
-        if (!modal.hidden) { renderPrice(); renderCategories(); }
+        if (!modal.hidden) { renderPrice(); renderCategories(); renderCommanderButton(); }
     });
 
     function loadCard(cardId, triggerBtn) {
@@ -453,6 +501,7 @@
         if (priceEl) { priceEl.hidden = true; }
         if (catsSection) { catsSection.hidden = true; }
         printingBtn.hidden = true;
+        if (commanderBtn) { commanderBtn.hidden = true; }
         exitPickerMode();
         openModal();
         fetch(cardBase + encodeURIComponent(cardId), {

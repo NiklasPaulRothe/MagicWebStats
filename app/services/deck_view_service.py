@@ -137,8 +137,6 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None, board=BOARD
         from app.services.collection_service import compute_deck_collection_status
         statuses = compute_deck_collection_status(viewer_player_id, deck.id)
 
-    commander_keys = name_keys(deck.commander) | name_keys(deck.partner)
-
     # Colours the deck may use (S6c, C20); None when the deck's identity is unknown, then nothing is flagged.
     from app.services.my_decks_service import _color_lookup
     known = _color_lookup().get(deck.color_identity)
@@ -156,9 +154,13 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None, board=BOARD
         image_back = faces[1].image_uri if len(faces) > 1 else None
 
         keys = name_keys(name) | (name_keys(card.name) if card else set())
-        # Commander and partner are both commanders: a card on the commander board, or one named as the deck's
-        # commander or partner, goes into the one Commander stack.
-        is_commander = bool(keys & commander_keys) or boards_by_line[comp.id].kind == 'commander'
+        # Only the Commander board makes a card a commander. A copy of the commander on another board stays in
+        # its own stack, so a commander that is missing from the Commander board shows (format check
+        # "commander_sync").
+        on_commander_board = boards_by_line[comp.id].kind == 'commander'
+        is_commander = on_commander_board
+        # The deck's commander itself (not the partner): the popup offers "Set as commander" for every other card.
+        is_deck_commander = on_commander_board and bool(keys & name_keys(deck.commander))
         # The commander shows its own chosen printing like every other card.
         # deck.image_uri (the deck's cover image) is used for deck tiles only.
 
@@ -195,6 +197,7 @@ def build_deck_entries(deck, viewer_player_id: Optional[int] = None, board=BOARD
             'tags': tags_by_line.get(comp.id, []),
             'is_commander': is_commander and boards_by_line[comp.id].kind != 'companion',
             'is_companion': boards_by_line[comp.id].kind == 'companion',
+            'is_deck_commander': is_deck_commander,
             'physical_status': comp.physical_status,
             # A warning only, never a block: the card has a colour the deck's identity lacks.
             'outside_identity': bool(card and deck_letters is not None

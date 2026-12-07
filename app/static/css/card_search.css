@@ -5,6 +5,8 @@
 .cs-tri, .cs-check { white-space: nowrap; }
 .cs-results { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .cs-result { display: flex; gap: 10px; background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 8px; }
+/* Touch screens: a long press shows the preview, without a native drag image or callout over it. */
+@media (hover: none) { .cs-result { -webkit-user-drag: none; -webkit-touch-callout: none; } }
 .cs-img { width: 90px; height: auto; border-radius: 5px; flex: 0 0 auto; }
 .cs-info { min-width: 0; }
 .cs-cost { color: #aaa; font-size: 0.9em; }

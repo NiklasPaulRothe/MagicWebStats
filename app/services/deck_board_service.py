@@ -174,6 +174,53 @@ def move_lines(deck, user, line_ids, target) -> int:
     return len(lines)
 
 
+def set_as_commander(deck, user, line_id) -> bool:
+    """Make one card line the deck's commander (card popup). Returns False when it already is.
+
+    The line moves to the Commander board, the old commander moves to the Mainboard, a partner stays. The deck's
+    commander, partner and colour identity follow (``follow_commander_board``), and a linked statistics deck
+    follows the commander change like after any board edit. One undoable board move. Owner only, not while the
+    deck is linked to its source. Does not commit.
+    """
+    from app.i18n import _
+    from app.services.deck_card_service import _event_lines, _states, check_cards_editable
+    from app.services.deck_edit_service import follow_commander_board
+    from app.services.deck_view_service import name_keys
+    check_cards_editable(deck, user)
+    if deck.format not in COMMANDER_FORMATS:
+        raise DeckEditError(_('This format has no commander zone.'))
+    line = db.session.get(DeckComponent, int(line_id))
+    if line is None or line.deck_id != deck.id:
+        raise DeckEditError(_('Card not found in this deck.'))
+    boards = {b.kind: b for b in deck_boards(deck.id) if b.kind in (BOARD_COMMANDER, BOARD_MAIN)}
+    zone, main = boards.get(BOARD_COMMANDER), boards.get(BOARD_MAIN)
+    if zone is None or main is None:
+        raise DeckEditError(_('Board not found.'))
+    commander_keys = name_keys(deck.commander)
+    if line.board_id == zone.id and name_keys(line.name) & commander_keys:
+        return False
+    if (line.count or 1) > 1:
+        raise DeckEditError(_('Only one copy can be the commander. Set the quantity to 1 first.'))
+
+    on_zone = list(db.session.scalars(sa.select(DeckComponent).where(DeckComponent.board_id == zone.id)))
+    moving = []
+    if line.board_id != zone.id:
+        # The old commander makes room; the partner stays.
+        moving = [ln for ln in on_zone if name_keys(ln.name) & commander_keys] + [line]
+        if len(on_zone) - (len(moving) - 1) + 1 > COMMANDER_ZONE_LIMIT:
+            raise DeckEditError(_('The commander zone holds at most %(max)s cards.', max=COMMANDER_ZONE_LIMIT))
+    if moving:
+        from_boards = {db.session.get(DeckBoard, ln.board_id).name for ln in moving}
+        before = _event_lines(_states(moving))   # one undo puts every moved line back
+        for ln in moving:
+            ln.board_id = main.id if ln is not line else zone.id
+        db.session.flush()
+        record_event(deck.id, 'board_move', {
+            'to': zone.name, 'from': sorted(from_boards), 'count': len(moving),
+            'cards': [ln.name for ln in moving][:EVENT_NAME_LIMIT], 'before': before, 'set_commander': True})
+    return follow_commander_board(deck, prefer=line.name) or bool(moving)
+
+
 def delete_board(deck, user, board) -> int:
     """Delete a custom board together with its cards (owner decision, design pass). Returns the lines deleted.
 

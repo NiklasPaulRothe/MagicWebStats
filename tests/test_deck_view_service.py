@@ -4,10 +4,11 @@ from decimal import Decimal
 
 import pytest
 from hypothesis import given, strategies as st
+import sqlalchemy as sa
 from sqlalchemy import event
 
 from app import db as _db
-from app.models import (Card, CardColor, CardColorIdentity, CardFace, ColorIdentity, Deck,
+from app.models import (Card, CardColor, CardColorIdentity, CardFace, ColorIdentity, Deck, DeckBoard,
                         DeckComponent, DeckComponentCategory, Player, PlayerCollectionCard, User)
 from app.services.deck_view_service import (
     COMMANDER_GROUP, build_deck_entries, classify_type, display_price, price_summary)
@@ -88,10 +89,15 @@ def test_query_count_does_not_grow_with_deck_size(app, deck, viewer):
     assert small == large, (small, large)
 
 
+def _zone_id():
+    return _db.session.scalar(sa.select(DeckBoard.id).where(DeckBoard.deck_id == 1, DeckBoard.kind == "commander"))
+
+
 def test_entry_fields(app, deck):
     _db.session.add(_card("cmd", "Leader", type_line="Legendary Creature — Elf", price=Decimal("2.00")))
     _db.session.add(_card("x", "Llanowar Elves", foil=Decimal("3.20")))
-    _db.session.add(DeckComponent(deck_id=1, card_id="cmd", name="Leader", count=1, in_deck=True))
+    _db.session.add(DeckComponent(deck_id=1, card_id="cmd", name="Leader", count=1, in_deck=True,
+                                  board_id=_zone_id()))
     comp = DeckComponent(deck_id=1, card_id="x", name="Llanowar Elves", count=2, in_deck=True,
                          physical_finish="Foil")
     comp.categories = [DeckComponentCategory(category="Ramp", position=0),
@@ -117,12 +123,24 @@ def test_the_partner_is_a_commander_too(app, deck):
     deck.partner = "Buddy"
     _db.session.add(_card("cmd", "Leader", type_line="Legendary Creature — Elf"))
     _db.session.add(_card("p", "Buddy", type_line="Legendary Creature — Dog"))
-    _db.session.add(DeckComponent(deck_id=1, card_id="cmd", name="Leader", count=1, in_deck=True))
-    _db.session.add(DeckComponent(deck_id=1, card_id="p", name="Buddy", count=1, in_deck=True))
+    zone = _zone_id()
+    _db.session.add(DeckComponent(deck_id=1, card_id="cmd", name="Leader", count=1, in_deck=True, board_id=zone))
+    _db.session.add(DeckComponent(deck_id=1, card_id="p", name="Buddy", count=1, in_deck=True, board_id=zone))
     _db.session.commit()
     entries = {e["name"]: e for e in build_deck_entries(_db.session.get(Deck, 1))}
     assert entries["Leader"]["is_commander"] and entries["Buddy"]["is_commander"]
     assert entries["Buddy"]["type_group"] == COMMANDER_GROUP
+    assert entries["Leader"]["is_deck_commander"] and not entries["Buddy"]["is_deck_commander"]
+
+
+def test_a_commander_copy_off_the_commander_board_stays_in_its_own_stack(app, deck):
+    """Mottenman2: the deck's commander only on the Mainboard must not look like it is on the Commander board."""
+    _db.session.add(_card("cmd", "Leader", type_line="Legendary Creature — Elf"))
+    _db.session.add(DeckComponent(deck_id=1, card_id="cmd", name="Leader", count=1, in_deck=True))
+    _db.session.commit()
+    leader = build_deck_entries(_db.session.get(Deck, 1))[0]
+    assert not leader["is_commander"] and not leader["is_deck_commander"]
+    assert leader["type_group"] == "Creature"
 
 
 def test_missing_price_is_none_and_not_counted(app, deck):

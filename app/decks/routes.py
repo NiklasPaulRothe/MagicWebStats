@@ -1400,6 +1400,7 @@ def deck_overview(deck_id):
         budget=budget,
         deckname=deck.name,
         commander=deck.commander,
+        has_commander_zone=_has_commander_zone(deck),
         payload=payload,
         rules=rules,
         has_cards=bool(entries),
@@ -1471,6 +1472,11 @@ def _drop_action(deck_id, action, audit_action):
     return jsonify({'ok': True, **result})
 
 
+def _has_commander_zone(deck) -> bool:
+    from app.services.deck_board_service import COMMANDER_FORMATS
+    return deck.format in COMMANDER_FORMATS
+
+
 def _int_or_none(value):
     if isinstance(value, bool):
         return None
@@ -1516,6 +1522,20 @@ def deck_card_categories(deck_id, line_id):
         return {'changed': set_line_categories(deck, current_user, line_id, categories)}
 
     return _drop_action(deck_id, action, 'deck_card_categories')
+
+
+@bp.route('/<int:deck_id>/cards/<int:line_id>/set-commander', methods=['POST'], strict_slashes=False)
+@login_required
+def deck_card_set_commander(deck_id, line_id):
+    """"Set as commander" from the card popup: the line goes to the Commander board and becomes the deck's
+    commander (the old one moves to the Mainboard). Owner of a deck that is not linked; one undoable change."""
+    from app.services.deck_board_service import set_as_commander
+
+    def action(deck, payload):
+        changed = set_as_commander(deck, current_user, line_id)
+        return {'changed': changed, 'commander': deck.commander}
+
+    return _drop_action(deck_id, action, 'deck_card_set_commander')
 
 
 @bp.route('/<int:deck_id>/cards/drop-new', methods=['POST'], strict_slashes=False)

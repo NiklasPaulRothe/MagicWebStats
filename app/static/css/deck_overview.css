@@ -239,13 +239,7 @@
     border: 1px dashed rgba(255, 255, 255, 0.25);
 }
 
-/* On small screens shrink cards so columns still fit side by side. */
-@media (max-width: 640px) {
-    :root {
-        --card-width: 132px;
-        --stack-peek: 26px;
-    }
-}
+/* Small screens keep the full card size; the stacks go below each other instead (one lane, deck_view.js). */
 
 /* Respect reduced-motion preferences. */
 @media (prefers-reduced-motion: reduce) {
