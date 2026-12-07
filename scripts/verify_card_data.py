@@ -38,6 +38,18 @@ def main(argv=None) -> int:
     conn.set_session(readonly=True, autocommit=True)
     try:
         cur = conn.cursor()
+        # Which database this is, so the script can also be used to check the target before go-live.
+        cur.execute('SELECT current_database(), inet_server_addr()')
+        database, host = cur.fetchone()
+        print(f'Connected ({args.target}, read-only): database {database} on {host or "local socket"}')
+        # Before migration 001 the new card columns do not exist yet: say so instead of failing on them.
+        cur.execute("SELECT 1 FROM information_schema.columns WHERE table_schema = 'magic_stats_owner' "
+                    "AND table_name = 'cards' AND column_name = 'first_print'")
+        if cur.fetchone() is None:
+            print('The deckbuilder migrations are not applied here yet (cards.first_print is missing), '
+                  'so there are no card-data counts to check. Expected before go-live.')
+            print('RESULT: NOT MIGRATED')
+            return 3
         counts = collect_counts(cur)
         cur.close()
     finally:
