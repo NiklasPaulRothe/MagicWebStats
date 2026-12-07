@@ -218,7 +218,9 @@
 .sp-panel .sp-all { width: 100%; height: 32px; margin-top: var(--space-3); color: var(--color-accent); border-color: var(--accent-border-strong); font-size: var(--fs-sm); }
 
 /* ── "View all": tiles in the popup ───────────────────────────────────────────────────────────── */
-.sp-all-dialog { width: min(1280px, 100%); max-height: 90vh; }
+.sp-all-dialog { width: min(1280px, 100%); max-height: 90vh; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* The page behind the open "View all" popup stays put; swipes scroll the popup (deck_search_panel.js). */
+html.has-modal, body.has-modal { overflow: hidden; }
 .sa-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); color: var(--color-text-strong); }
 .sa-paging { margin-left: auto; display: inline-flex; gap: 6px; }
 /* Mockup C: a gallery of whole cards, the name and one line of facts underneath. */
@@ -249,4 +251,11 @@
 @media (max-width: 640px) {
     .sp-grid2 { grid-template-columns: 1fr; }
     #sp-all-modal form.sa-add { opacity: 1; transform: none; }
+    /* Phones: the popup fills the visible screen (dvh leaves out Safari's toolbars) and scrolls by itself. */
+    #sp-all-modal { padding: 0; align-items: stretch; }
+    #sp-all-modal .sp-all-dialog {
+        width: 100%; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh;
+        border-radius: 0; padding: var(--space-4) var(--space-3);
+    }
+    .sa-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-4) var(--space-3); }
 }

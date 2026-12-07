@@ -77,6 +77,31 @@
         return v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '\u00a0€';
     }
     function fold(s) { return (s || '').toLocaleLowerCase(); }
+
+    /* A mana cost such as "{2}{W}{U/B}" as Scryfall's symbol images; generic mana is shown as its number.
+       The faces of a double-faced card ("{1}{U} // {3}") keep the separator. A symbol whose image does not load
+       shows its letters instead. */
+    var SYMBOL_BASE = 'https://svgs.scryfall.io/card-symbols/';
+    function manaCost(cost) {
+        var wrap = el('span', 'dv-mana');
+        (cost || '').split(' // ').forEach(function (face, i) {
+            if (i > 0) { wrap.appendChild(el('span', 'dv-mana-sep', '//')); }
+            (face.match(/\{[^}]+\}/g) || []).forEach(function (token) {
+                var sym = token.slice(1, -1);
+                if (/^\d+$/.test(sym)) { wrap.appendChild(el('span', 'dv-mana-num', sym)); return; }
+                var img = el('img', 'dv-mana-sym');
+                img.src = SYMBOL_BASE + encodeURIComponent(sym.replace(/\//g, '').toUpperCase()) + '.svg';
+                img.alt = token;
+                img.loading = 'lazy';
+                img.draggable = false;
+                img.addEventListener('error', function () {
+                    img.replaceWith(el('span', 'dv-mana-num', sym));
+                });
+                wrap.appendChild(img);
+            });
+        });
+        return wrap;
+    }
     function byName(a, b) { return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }); }
     function csrfToken() {
         var meta = document.querySelector('meta[name="csrf-token"]');
@@ -497,7 +522,7 @@
                     td.appendChild(chip);
                 });
                 break;
-            case 'mana_cost': td.textContent = e.mana_cost || ''; break;
+            case 'mana_cost': td.appendChild(manaCost(e.mana_cost)); break;
             case 'type': td.textContent = e.type_line || ''; break;
             case 'set': td.textContent = (e.set_code || '').toUpperCase(); td.title = e.set_name || ''; break;
             case 'finish': td.textContent = e.finish || ''; break;
@@ -591,7 +616,9 @@
                 var b = cardButton(e, 'stack-card-btn dv-name-btn');
                 b.textContent = e.name;
                 li.appendChild(b);
-                li.appendChild(el('span', 'dv-list-cost', e.mana_cost || ''));
+                var cost = el('span', 'dv-list-cost');
+                cost.appendChild(manaCost(e.mana_cost));
+                li.appendChild(cost);
                 li.appendChild(el('span', 'dv-list-price' + (e.price_total === null ? ' dv-muted' : ''), eur(e.price_total)));
                 var m = marker(e);
                 if (m) { li.appendChild(m); }

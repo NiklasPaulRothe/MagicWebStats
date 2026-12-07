@@ -701,3 +701,9 @@
 .dv-btn--danger:hover { background: rgba(220, 53, 69, .18); }
 .dv-board-strip-head .dv-strip-manage + .dv-board-strip-close { margin-left: 0; }
 .dv-board-strip-head .dv-strip-manage { margin-left: auto; }
+
+/* Mana cost in the table and list views (deck_view.js manaCost): Scryfall symbols, generic mana as a number. */
+.dv-mana { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; vertical-align: middle; }
+.dv-mana-sym { width: 15px; height: 15px; display: block; }
+.dv-mana-num { min-width: 15px; text-align: center; font-weight: 600; color: var(--color-text-strong); }
+.dv-mana-sep { margin: 0 3px; color: var(--color-muted); }

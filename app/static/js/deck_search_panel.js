@@ -113,8 +113,18 @@
             .catch(function () { body.textContent = t('Could not load data.'); })
             .then(function () { body.removeAttribute('aria-busy'); });
     }
-    function open() { modal.hidden = false; document.body.classList.add('has-modal'); load(1); }
-    function close() { modal.hidden = true; document.body.classList.remove('has-modal'); }
+    // While the popup is open the page behind it does not scroll (search_panel.css), so a swipe scrolls the popup.
+    function open() {
+        modal.hidden = false;
+        document.documentElement.classList.add('has-modal');
+        document.body.classList.add('has-modal');
+        load(1);
+    }
+    function close() {
+        modal.hidden = true;
+        document.documentElement.classList.remove('has-modal');
+        document.body.classList.remove('has-modal');
+    }
 
     viewAll.addEventListener('click', open);
     modal.addEventListener('click', function (e) {
