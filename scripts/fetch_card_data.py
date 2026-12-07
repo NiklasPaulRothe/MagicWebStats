@@ -11,6 +11,12 @@ from dotenv import load_dotenv
 import pyrchidekt
 from pyrchidekt.api import getDeckById
 
+# Run as `python scripts/fetch_card_data.py`, only scripts/ is on sys.path. The later phases import the `app`
+# package (ban lists, deck reload, Elo), so the project root has to be importable too.
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
+
 def get_bulk_data_uri(bulk_type: str) -> str:
     """Fetch the jsonl_download_uri for the given bulk data type from Scryfall API."""
     headers = {'User-Agent': 'MagicWebStats/1.0', 'Accept': 'application/json'}
