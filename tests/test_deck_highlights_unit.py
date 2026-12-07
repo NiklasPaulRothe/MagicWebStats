@@ -118,4 +118,4 @@ def test_best_none_when_no_deck_meets_threshold(app, seeded):
 def test_empty_when_no_games(app, seeded):
     with app.app_context():
         result = get_deck_highlights(999)
-        assert result == {"most_played": None, "best": None}
+        assert result == {"most_played": None, "best": None, "highest_rated": None}
