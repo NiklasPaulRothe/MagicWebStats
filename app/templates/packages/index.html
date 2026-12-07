@@ -2,7 +2,8 @@
 
 {# Card packages as tiles, like My Decks (design pass): my packages and the public ones of others, filtered by
    name or card, format and colors, sorted by name, size, price or last change. Expects `own`, `public` (tiles
-   from package_view_service.tiles), `formats`, `decks`. #}
+   from package_view_service.tiles), `formats` (offered for a new package), `filter_formats` (also the formats
+   existing packages still have), `decks`. #}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/packages.css') }}">
@@ -68,7 +69,7 @@
         <span class="pk-muted">{{ _('Format') }}</span>
         <div class="pk-chips" role="group" aria-label="{{ _('Format') }}">
             <button type="button" class="pk-chip is-active" data-pk-format="">{{ _('All') }}</button>
-            {% for fm in formats %}<button type="button" class="pk-chip" data-pk-format="{{ fm }}">{{ fm }}</button>{% endfor %}
+            {% for fm in filter_formats %}<button type="button" class="pk-chip" data-pk-format="{{ fm }}">{{ fm }}</button>{% endfor %}
             <button type="button" class="pk-chip" data-pk-format="-">{{ _('any format') }}</button>
         </div>
         <span class="pk-muted">{{ _('Colors') }}</span>

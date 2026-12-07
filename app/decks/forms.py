@@ -6,7 +6,7 @@ import sqlalchemy as sa
 
 from app import db
 from app.models import (
-    DECK_FORMAT_COMMANDER, DECK_FORMATS, DECK_STATUS_BUILDING, DECK_STATUSES, Deck,
+    DECK_FORMAT_COMMANDER, OFFERED_DECK_FORMATS, DECK_STATUS_BUILDING, DECK_STATUSES, Deck,
     VISIBILITY_PRIVATE, VISIBILITY_SITE,
 )
 from app.i18n import _, _l, N_
@@ -52,7 +52,8 @@ class DeckEditForm(FlaskForm):
     # service validates the values.
     status = SelectField(_l('Status'), choices=[(s, _l(DECK_STATUS_LABELS[s])) for s in DECK_STATUSES],
                          default=DECK_STATUS_BUILDING, validate_choice=False)
-    format = SelectField(_l('Format'), choices=[(f, f) for f in DECK_FORMATS],
+    # The offered formats; the settings route adds the deck's own format when it is another one (offered_formats).
+    format = SelectField(_l('Format'), choices=[(f, f) for f in OFFERED_DECK_FORMATS],
                          default=DECK_FORMAT_COMMANDER, validate_choice=False)
     notes = TextAreaField(_l('Notes'), validators=[Optional()])
     # Optional budget in EUR (S11a); empty clears it. The service parses and checks the value.
@@ -90,7 +91,8 @@ class DeckCreateForm(FlaskForm):
     commander = StringField(_l('Commander'), validators=[DataRequired()])
     partner = StringField(_l('Partner'), validators=[Optional()])
     # The colour identity is not asked: it is the sum of the commander's and the partner's.
-    format = SelectField(_l('Format'), choices=[(f, f) for f in DECK_FORMATS],
+    # Only the formats the site offers for now (OFFERED_DECK_FORMATS).
+    format = SelectField(_l('Format'), choices=[(f, f) for f in OFFERED_DECK_FORMATS],
                          default=DECK_FORMAT_COMMANDER, validate_choice=False)
     visibility = SelectField(
         _l('Visibility'),

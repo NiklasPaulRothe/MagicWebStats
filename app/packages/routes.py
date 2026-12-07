@@ -7,7 +7,7 @@ from flask_login import current_user, login_required
 
 from app import db, limiter
 from app.i18n import _
-from app.models import DECK_FORMATS, Deck
+from app.models import DECK_FORMATS, OFFERED_DECK_FORMATS, Deck, offered_formats
 from app.packages import bp
 from app.services import sharing_service as svc
 from app.services.audit import write_audit_log
@@ -49,8 +49,11 @@ def index():
     public = list(db.session.scalars(sa.select(CardPackage).where(
         CardPackage.public.is_(True), CardPackage.user_id != current_user.id).order_by(sa.func.lower(CardPackage.name))))
     all_tiles = tiles(own + public, current_user)
+    # The offered formats for a new package and the filter; a format an existing package still has stays a filter.
+    in_use = [p.format for p in own + public if p.format and p.format not in OFFERED_DECK_FORMATS]
+    filters = OFFERED_DECK_FORMATS + tuple(f for f in DECK_FORMATS if f in in_use)
     return render_template('packages/index.html', own=all_tiles[:len(own)], public=all_tiles[len(own):],
-                           formats=DECK_FORMATS, decks=_own_decks())
+                           formats=OFFERED_DECK_FORMATS, filter_formats=filters, decks=_own_decks())
 
 
 def _own_decks():
@@ -101,7 +104,7 @@ def show(package_id):
     group = request.args.get('group') if request.args.get('group') in GROUPS else 'category'
     data = package_view(package, current_user)
     return render_template('packages/show.html', package=package, summary=svc.package_summary(package), own=own,
-                           formats=DECK_FORMATS, decks=_own_decks(), data=data, view=view, group=group,
+                           formats=offered_formats(package.format), decks=_own_decks(), data=data, view=view, group=group,
                            groups=_groups(data['entries'], group))
 
 

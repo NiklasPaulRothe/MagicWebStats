@@ -181,6 +181,7 @@ def deck_edit(deck_id):
     form.current_name.default = deck.name
     form.visibility.default = deck.visibility
     form.status.default = deck.status
+    form.format.choices = [(f, f) for f in models.offered_formats(deck.format)]   # a deck keeps its own format
     form.format.default = deck.format
     form.notes.default = deck.notes or ''
     form.budget_eur.default = f'{deck.budget_eur:.2f}' if deck.budget_eur is not None else ''

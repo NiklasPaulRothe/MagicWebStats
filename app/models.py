@@ -84,6 +84,18 @@ DECK_FORMAT_COMMANDER = 'Commander'
 DECK_FORMAT_EDH_LINGEN = 'EDH Lingen'        # Commander with the ban list of the Lingen playgroup
 DECK_FORMATS = (DECK_FORMAT_COMMANDER, DECK_FORMAT_EDH_LINGEN, 'Brawl', 'Pauper', 'Modern', 'Standard',
                 'Value Vintage', 'Canadian Highlander', 'Other')
+# The formats the site offers for now (owner decision 7.12.2026): new decks, the deck settings and card packages
+# list only these. The others stay valid and keep their rules code (a deck or package that has one keeps it), so they
+# can be offered again later by adding them here.
+OFFERED_DECK_FORMATS = (DECK_FORMAT_COMMANDER, DECK_FORMAT_EDH_LINGEN, 'Pauper', 'Value Vintage', 'Canadian Highlander')
+
+
+def offered_formats(current=None) -> tuple:
+    """The formats to offer in a choice: the offered ones, plus ``current`` when an existing deck or package already
+    has another format (so editing it does not change its format)."""
+    if current and current not in OFFERED_DECK_FORMATS:
+        return OFFERED_DECK_FORMATS + (current,)
+    return OFFERED_DECK_FORMATS
 # Formats that play by the Commander rules (commander, colour identity, 100 cards, one copy).
 COMMANDER_RULE_FORMATS = (DECK_FORMAT_COMMANDER, DECK_FORMAT_EDH_LINGEN)
 
