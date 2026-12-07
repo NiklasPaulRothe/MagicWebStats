@@ -48,8 +48,8 @@
 --   026_color_views_without_deck_cedh.sql         a8e5c270d8756edd64953a84ac1b2796efb47182255ac8d5922edbaac8cd1630
 --   027_split_decklists.sql                       7d399c3d967064f47cecff6d041cb43ee696e721fcd1865bc77127473eae7767
 --   028_drop_old_deck_columns.sql                 a59b22ea1c8a4ba2e82687f6e04c42970114a977c82d2d5b7dd207d61858fb81
---   029_color_view_deck_modes.sql                 57898ac151304d63aec911bbcc208ec6b6ec0d47bfa079d91b8dbb67a5e65be7
---   030_paper_proxy.sql                           81e40246608b9d23aeba843d2b5ee65ee5f6a46b1e7b897d834639449dae0c4e
+--   029_color_view_deck_modes.sql                 71354d1e3e2f0bc1990f2a99ba1a449705f11a8fffb2beff86e60415e125cc34
+--   030_paper_proxy.sql                           c7f1db071e22fe39ab0260d18f8531e0c68f3804e8a488089410ee42f12bbcf5
 -- =============================================================================
 
 \set ON_ERROR_STOP on
