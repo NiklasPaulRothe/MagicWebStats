@@ -530,6 +530,11 @@
 
 .deck-overview .stack-card[draggable="true"], .dv-board-strip-card[draggable="true"],
 .cs-result[draggable="true"] { cursor: grab; }
+/* Touch screens: a long press on a search row shows the preview (card_preview.js); no native drag image
+   or callout menu on top of it. Adding works with the + button. */
+@media (hover: none) {
+    .cs-result { -webkit-user-drag: none; -webkit-touch-callout: none; }
+}
 .deck-overview .stack-heading.is-draggable { cursor: grab; }
 .deck-overview .stack-heading.is-draggable:active { cursor: grabbing; }
 .is-drop-target { outline: 2px dashed var(--color-accent); outline-offset: 3px; border-radius: var(--radius-md); }
