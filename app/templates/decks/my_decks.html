@@ -84,7 +84,7 @@
         <button type="button" class="md-btn md-btn--quiet" id="md-f-clear">{{ _('Clear filter') }}</button>
         <div class="md-toolbar-actions">
             <button type="button" class="md-btn" id="md-select-toggle" aria-pressed="false">{{ _('Select') }}</button>
-            <a class="md-btn md-btn--primary" href="{{ url_for('decks.deck_new') }}">+ {{ _('New deck') }}</a>
+            <a class="md-btn md-btn--primary" href="{{ url_for('decks.deck_new', folder_id=current_folder.id if current_folder else none) }}">+ {{ _('New deck') }}</a>
         </div>
     </section>
 
@@ -257,7 +257,7 @@
         {% endfor %}
         {# An empty deck card after the last deck, like the "New folder" card. The script keeps it last. #}
         <li class="deck-new" id="md-new-deck-card">
-            <a class="deck-new-link" href="{{ url_for('decks.deck_new') }}">
+            <a class="deck-new-link" href="{{ url_for('decks.deck_new', folder_id=current_folder.id if current_folder else none) }}">
                 <span class="deck-new-plus" aria-hidden="true">+</span>
                 <span class="deck-new-label">{{ _('New deck') }}</span>
             </a>

@@ -424,6 +424,27 @@ def test_create_through_the_route(app, base):
     assert _db.session.query(AuditLog).filter_by(action="deck_create").count() == 1
 
 
+def test_new_deck_in_a_folder_goes_into_that_folder(app, base):
+    from app.models import DeckFolder
+    _green_commander()
+    mine, bobs = DeckFolder(player_id=1, name="Mine"), DeckFolder(player_id=2, name="Bobs")
+    _db.session.add_all([mine, bobs])
+    _db.session.commit()
+    try:
+        data = {"name": "In folder", "commander": "Elf Lord", "color_identity": "G", "format": "Commander",
+                "visibility": "site"}
+        assert _client(app, 1).post(f"/decks/new?folder_id={mine.id}", data=data).status_code == 302
+        assert _db.session.scalar(sa.select(Deck.folder_id).where(Deck.name == "In folder")) == mine.id
+        # Someone else's folder: the deck goes to the top level.
+        data["name"] = "Not in folder"
+        assert _client(app, 1).post(f"/decks/new?folder_id={bobs.id}", data=data).status_code == 302
+        assert _db.session.scalar(sa.select(Deck.folder_id).where(Deck.name == "Not in folder")) is None
+    finally:
+        _db.session.rollback()
+        _db.session.query(DeckFolder).delete()
+        _db.session.commit()
+
+
 def test_edit_form_applies_only_sent_fields(app, base):
     deck = _db.session.get(Deck, 1)
     deck.status, deck.visibility = "finished", "private"

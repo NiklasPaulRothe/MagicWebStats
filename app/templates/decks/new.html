@@ -71,7 +71,7 @@
         <label class="dn-check" id="dn-stats-deck">{{ form.stats_deck() }} {{ form.stats_deck.label.text }}</label>
         <div class="dn-actions">
             {{ form.submit(class='dn-btn dn-primary') }}
-            <a class="dn-btn" href="{{ url_for('decks.my_decks') }}">{{ _('Cancel') }}</a>
+            <a class="dn-btn" href="{{ url_for('decks.my_decks', folder_id=folder.id if folder else none) }}">{{ _('Cancel') }}</a>
         </div>
     </form>
 </div>

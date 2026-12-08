@@ -205,12 +205,21 @@ def deck_edit(deck_id):
 @login_required
 def deck_new():
     form = DeckCreateForm()
+    # "New deck" inside a folder of My Decks (?folder_id=): the deck goes into that folder. A folder that is not
+    # the user's own, or is gone, puts the deck at the top level as before.
+    from app.services.deck_organize_service import NotFound, OrganizeError, owned_folder
+    try:
+        folder = owned_folder(current_user.player_id, request.args.get('folder_id', type=int))
+    except (NotFound, OrganizeError):
+        folder = None
     if form.validate_on_submit():
         try:
             deck = create_deck(
                 current_user, name=form.name.data, commander=form.commander.data,
                 partner=form.partner.data, format=form.format.data, visibility=form.visibility.data,
                 stats_deck=bool(form.stats_deck.data))
+            if folder is not None:
+                deck.folder_id = folder.id
         except DeckEditError as error:
             db.session.rollback()
             flash(str(error))
@@ -219,7 +228,7 @@ def deck_new():
             db.session.commit()
             flash(_('Deck "%(name)s" was created.', name=deck.name))
             return _fill_new_deck(deck, form)
-    return render_template('decks/new.html', form=form)
+    return render_template('decks/new.html', form=form, folder=folder)
 
 
 @bp.route('/new/suggest', methods=['GET'], strict_slashes=False)
