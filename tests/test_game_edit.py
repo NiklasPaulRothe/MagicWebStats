@@ -136,9 +136,10 @@ def _form_with_versions(decks, versions):
 UNCHANGED = [(1, "Old Marx (Someone)"), (2, "Old Chakka (Someone Else)"), (3, "Host Deck (Host Cmdr)")]
 
 
-def test_edit_form_offers_the_deck_version(app, game_setup):
+def test_edit_form_has_no_deck_version(app, game_setup):
+    # Owner decision: the version played stays as it was recorded; editing a game never offers it.
     html = _client(app).get("/manage/games/1885/edit").get_data(as_text=True)
-    assert "participants-0-deck_version" in html and "not recorded" in html
+    assert "participants-0-deck_version" not in html
 
 
 def test_edit_game_without_a_version_field_keeps_the_stored_version(app, game_setup):
@@ -149,19 +150,14 @@ def test_edit_game_without_a_version_field_keeps_the_stored_version(app, game_se
     assert resp.status_code == 302 and _version_of(app, 1) == "0.0.0"
 
 
-def test_a_maintainer_can_change_the_version_of_a_game_row(app, game_setup):
-    resp = _client(app).post("/manage/games/1885/edit", data=_form_with_versions(UNCHANGED, ["0.0.0", None, None]))
-    assert resp.status_code == 302 and _version_of(app, 1) == "0.0.0"
-    resp = _client(app).post("/manage/games/1885/edit", data=_form_with_versions(UNCHANGED, ["", None, None]))
-    assert resp.status_code == 302 and _version_of(app, 1) is None
-
-
-def test_a_version_that_does_not_exist_saves_nothing(app, game_setup):
-    resp = _client(app).post("/manage/games/1885/edit", data=_form_with_versions(UNCHANGED, ["5.5.5", None, None]),
-                             follow_redirects=True)
-    body = resp.data.decode("utf-8")
-    assert "Nothing was saved" in body and "Game updated successfully" not in body
-    assert _version_of(app, 1) is None
+def test_a_posted_version_is_ignored(app, game_setup):
+    with app.app_context():
+        _db.session.execute(_db.update(Participant).where(Participant.player_id == 1).values(deck_version="0.0.0"))
+        _db.session.commit()
+    for posted in ("", "5.5.5"):
+        resp = _client(app).post("/manage/games/1885/edit",
+                                 data=_form_with_versions(UNCHANGED, [posted, None, None]))
+        assert resp.status_code == 302 and _version_of(app, 1) == "0.0.0"
 
 
 def test_changing_the_deck_takes_the_version_of_the_new_deck(app, game_setup):

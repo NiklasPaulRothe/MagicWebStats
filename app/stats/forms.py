@@ -103,8 +103,7 @@ class ParticipantEditSubForm(Form):
     player_name = StringField()
     seat = IntegerField(_l('Seat'), validators=[Optional(), NumberRange(min=1)])
     deck = SelectField(_l('Deck'), validate_choice=False)
-    # Version of the deck that was played (S11b). The route fills the choices; '' means not recorded.
-    deck_version = SelectField(_l('Deck version'), validate_choice=False)
+    # No version field: the version played is stored when the game is added and editing never changes it.
     borrowed = BooleanField(_l('Borrowed'), default=False)
     lender = SelectField(_l('Borrowed from'), validate_choice=False)
     early_fast_mana = BooleanField(_l('Early Fast Mana'), default=False)
