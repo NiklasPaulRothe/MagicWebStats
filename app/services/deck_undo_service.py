@@ -43,7 +43,8 @@ BARRIER_KINDS = frozenset({'import', 'detach', 'clone', 'create', 'new_commander
 LINKED_OK_KINDS = frozenset({'collection_mark', 'details', 'cover_image', 'board_create', 'board_update',
                              'board_delete'})
 HISTORY_DEPTH = 100          # how many newest events are searched for an undo target
-DECK_FIELDS = ('name', 'status', 'format', 'visibility', 'notes', 'image_uri')
+# 'active' moves together with the status "archived" (stored as 'retired'), so an undo restores both.
+DECK_FIELDS = ('name', 'status', 'format', 'visibility', 'notes', 'image_uri', 'active')
 
 
 # --- current state of things -------------------------------------------------------------

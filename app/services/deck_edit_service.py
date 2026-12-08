@@ -243,6 +243,12 @@ def update_details(deck: Deck, user, *, name=None, status=None, format=None, not
             raise DeckEditError(_('The note is too long.'))
         new['notes'] = notes or None
 
+    # The status "Archived" (stored as 'retired') is the Archive button: choosing it archives the list, choosing
+    # another status brings an archived list back. The linked statistics deck is not touched (its own setting).
+    if 'status' in new and new['status'] != deck.status:
+        from app.models import DECK_STATUS_RETIRED
+        new['active'] = new['status'] != DECK_STATUS_RETIRED
+
     changed = {}
     for field, value in new.items():
         before = getattr(deck, field)

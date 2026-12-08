@@ -151,6 +151,38 @@ def test_archive_and_reactivate_keep_status_in_step(app, base):
     assert (deck.active, deck.status) == (True, "building")
 
 
+def test_the_status_archived_archives_and_another_status_reactivates(app, base):
+    deck = _db.session.get(Deck, 1)
+    update_details(deck, _u(1), status="retired")
+    assert (deck.active, deck.status) == (False, "retired")
+    update_details(deck, _u(1), status="finished")
+    assert (deck.active, deck.status) == (True, "finished")
+
+
+def test_saving_details_with_the_same_status_leaves_the_archive_alone(app, base):
+    deck = _db.session.get(Deck, 1)
+    deck.active, deck.status = False, "building"              # archived before the two were tied together
+    _db.session.flush()
+    update_details(deck, _u(1), status="building", notes="x")
+    assert deck.active is False
+
+
+def test_undo_of_the_status_archived_reactivates(app, base):
+    from app.services import deck_undo_service as undo_svc
+    deck = _db.session.get(Deck, 1)
+    update_details(deck, _u(1), status="retired")
+    _db.session.commit()
+    undo_svc.undo(_db.session.get(Deck, 1), _u(1))
+    _db.session.commit()
+    deck = _db.session.get(Deck, 1)
+    assert deck.active is True and deck.status != "retired"
+
+
+def test_the_status_is_labelled_archived():
+    from app.decks.forms import DECK_STATUS_LABELS
+    assert DECK_STATUS_LABELS['retired'] == 'Archived'
+
+
 # --- delete (Requirement 3, Q4: very important) ----------------------------------
 
 def test_a_list_whose_statistics_deck_has_games_can_be_deleted(app, base):

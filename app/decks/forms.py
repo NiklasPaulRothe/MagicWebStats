@@ -15,7 +15,8 @@ from app.i18n import _, _l, N_
 DECK_STATUS_LABELS = {
     'building': N_('Building'),
     'finished': N_('Finished'),
-    'retired': N_('Retired'),
+    # Stored as 'retired'; shown as "Archived", the same as the Archive button (owner decision).
+    'retired': N_('Archived'),
     'on_shelf': N_('On the shelf'),
 }
 
