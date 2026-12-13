@@ -354,3 +354,21 @@ def test_set_as_commander_route_needs_the_owner(app, base):
     line_id = _line("Other Boss").id
     assert _client(app, 2).post(f"/decks/1/cards/{line_id}/set-commander", json={}).status_code == 403
     assert _deck().commander == "Leader"
+
+
+def test_a_statistics_deck_without_a_decklist_can_be_archived(app, base):
+    """Marx's Thromok, Mackenzie, Odric and Grist: archiving on the Settings page failed with a 500. The audit entry
+    said 'Deck', which also writes a decklist event, and a statistics deck's id is no decklist id."""
+    from app.models import StatsDeck
+    _db.session.add(StatsDeck(id=900, name="Lonely", commander="Leader", player_id=1, active=True,
+                              color_identity="G", version=0, patch=0, change=0))
+    _db.session.commit()
+    r = _client(app, 1).post("/decks/900/statistics/settings", data={"action": "archive"})
+    assert r.status_code == 302
+    _db.session.expire_all()
+    assert _db.session.get(StatsDeck, 900).active is False
+    assert _db.session.scalar(sa.select(sa.func.count()).select_from(DeckEvent).where(DeckEvent.deck_id == 900)) == 0
+    entry = _db.session.scalar(sa.select(AuditLog).where(AuditLog.action == "stats_deck_archive"))
+    assert entry.entity_type == "StatsDeck" and entry.entity_id == "900"
+    r = _client(app, 1).post("/decks/900/statistics/settings", data={"action": "reactivate"})
+    assert r.status_code == 302 and _db.session.get(StatsDeck, 900).active is True

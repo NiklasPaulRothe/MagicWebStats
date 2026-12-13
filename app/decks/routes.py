@@ -442,7 +442,7 @@ def deck_create_stats_deck(deck_id):
         db.session.rollback()
         flash(_('Another statistics deck already has the name "%(name)s". Rename the list first.', name=deck.name))
         return redirect(url_for('decks.deck_edit', deck_id=deck.id))
-    write_audit_log('deck_stats_create', 'Deck', stats.id, f'Statistics deck for list {deck.name}')
+    write_audit_log('deck_stats_create', 'StatsDeck', stats.id, f'Statistics deck for list {deck.name}')
     db.session.commit()
     flash(_('"%(name)s" now has a statistics deck: games can be recorded with it.', name=deck.name))
     return redirect(url_for('decks.deck_edit', deck_id=deck.id))
@@ -471,7 +471,7 @@ def deck_link_stats_deck(deck_id):
         db.session.rollback()
         flash(str(error))
         return redirect(url_for('decks.deck_edit', deck_id=deck.id))
-    write_audit_log('deck_stats_link', 'Deck', stats.id, f'List {deck.name} linked to statistics deck {stats.id}')
+    write_audit_log('deck_stats_link', 'StatsDeck', stats.id, f'List {deck.name} linked to statistics deck {stats.id}')
     db.session.commit()
     flash(_('"%(name)s" is now linked to this statistics deck: new games are recorded with it.', name=deck.name))
     _linked_message(old)
@@ -488,7 +488,7 @@ def deck_unlink_stats_deck(deck_id):
         abort(403)
     stats = unlink(deck)
     if stats is not None:
-        write_audit_log('deck_stats_unlink', 'Deck', stats.id, f'List {deck.name} unlinked from statistics deck')
+        write_audit_log('deck_stats_unlink', 'StatsDeck', stats.id, f'List {deck.name} unlinked from statistics deck')
         db.session.commit()
         flash(_('The list and the statistics deck "%(name)s" are no longer linked. Both stay.', name=stats.name))
     return redirect(url_for('decks.deck_edit', deck_id=deck.id))
@@ -553,7 +553,9 @@ def stats_deck_settings(deck_id):
             db.session.rollback()
             flash(str(error))
             return redirect(url_for('decks.stats_deck_settings', deck_id=deck.id))
-        write_audit_log('stats_deck_' + action, 'Deck', deck.id, f'{action}: {deck.name}')
+        # 'StatsDeck', not 'Deck': a 'Deck' entry also writes a decklist event (deck_events.deck_id references
+        # decklists), and a statistics deck's id is no decklist id. It failed with a 500 for decks without a list.
+        write_audit_log('stats_deck_' + action, 'StatsDeck', deck.id, f'{action}: {deck.name}')
         db.session.commit()
         return redirect(url_for('decks.stats_deck_settings', deck_id=deck.id))
     return render_template('decks/stats_settings.html', deck=deck, deck_id=deck.id, decklist=decklist,
@@ -637,7 +639,8 @@ def set_commander_image(deck_id):
     deck.image_uri = image_uri          # a decklist's picture reaches its statistics deck (deck_link_service)
     if isinstance(deck, models.Deck):
         record_event(deck.id, 'cover_image', {'image_uri': image_uri, 'before_image_uri': before_image})
-    write_audit_log('deck_cover_image', 'Deck', deck.id, f'Changed the cover image of {deck.name}')
+    write_audit_log('deck_cover_image', 'Deck' if isinstance(deck, models.Deck) else 'StatsDeck', deck.id,
+                    f'Changed the cover image of {deck.name}')
     db.session.commit()
 
     flash(_("Commander image updated."), "success")
