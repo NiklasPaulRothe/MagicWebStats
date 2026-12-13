@@ -92,6 +92,32 @@
     object-fit: contain;
     vertical-align: middle;
 }
+
+/* ── Warning: the player already has a deck with this commander ──────────── */
+.same-cmd-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.65);
+}
+.same-cmd-overlay[hidden] { display: none; }
+.same-cmd-dialog {
+    max-width: 460px;
+    padding: 20px 24px;
+    background: #1a1a1a;
+    border: 1px solid #f4c430;
+    border-radius: 8px;
+    color: antiquewhite;
+}
+.same-cmd-dialog h2 { margin: 0 0 10px; color: #f4c430; font-size: 1.15rem; }
+.same-cmd-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.same-cmd-btn { padding: 8px 16px; border-radius: 4px; border: 1px solid #f4c430; cursor: pointer; font-weight: 600; }
+.same-cmd-btn--cancel { background: transparent; color: #aaa; border-color: #555; }
+.same-cmd-btn--confirm { background: #f4c430; color: #1e1e1e; }
 </style>
 {% endblock %}
 
@@ -146,7 +172,35 @@
         </p>
 
         <p>{{ form.submit() }}</p>
+
+        {# The player already has a deck with exactly this commander or pair (also archived): ask before creating.
+           "Create anyway" sends the same form again with confirm_same_commander=1. #}
+        {% if same_commander %}
+        <div class="same-cmd-overlay" id="same-cmd-modal" role="dialog" aria-modal="true" aria-labelledby="same-cmd-title">
+            <div class="same-cmd-dialog">
+                <h2 id="same-cmd-title">{{ _('Deck with this commander exists') }}</h2>
+                <p>{{ same_commander }}</p>
+                <div class="same-cmd-actions">
+                    <button type="button" class="same-cmd-btn same-cmd-btn--cancel" id="same-cmd-cancel">{{ _('Cancel') }}</button>
+                    <button type="submit" class="same-cmd-btn same-cmd-btn--confirm" name="confirm_same_commander" value="1">{{ _('Create anyway') }}</button>
+                </div>
+            </div>
+        </div>
+        {% endif %}
     </form>
+    {% if same_commander %}
+    <script>
+    (function () {
+        var modal = document.getElementById('same-cmd-modal');
+        var cancel = document.getElementById('same-cmd-cancel');
+        function close() { modal.hidden = true; }
+        cancel.addEventListener('click', close);
+        modal.addEventListener('click', function (e) { if (e.target === modal) { close(); } });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { close(); } });
+        modal.querySelector('.same-cmd-btn--confirm').focus();
+    })();
+    </script>
+    {% endif %}
 
     <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
     <script id="ci-data" type="application/json">{{ ci_data | tojson }}</script>

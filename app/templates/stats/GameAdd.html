@@ -451,12 +451,22 @@
             deckError.textContent = '';
 
             try {
-                const resp = await fetch('/api/quick-add-deck', {
+                const payload = {name, commander, partner, player, color_identity: colorIdentity};
+                const send = () => fetch('/api/quick-add-deck', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
-                    body: JSON.stringify({name, commander, partner, player, color_identity: colorIdentity})
+                    body: JSON.stringify(payload)
                 });
-                const respData = await resp.json();
+                let resp = await send();
+                let respData = await resp.json();
+                // The player already has a deck with exactly this commander (also an archived one): ask, then
+                // send again with the confirmation. The message comes from the server, already translated.
+                if (resp.status === 409 && respData.same_commander) {
+                    if (!window.confirm(respData.error)) { return; }
+                    payload.confirm_same_commander = true;
+                    resp = await send();
+                    respData = await resp.json();
+                }
                 if (!resp.ok) {
                     deckError.textContent = respData.error || t('Error adding deck');
                     return;

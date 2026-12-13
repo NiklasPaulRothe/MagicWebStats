@@ -175,6 +175,50 @@ def test_quick_add_checks_names_per_player(app, base):
     assert clash.status_code == 409
 
 
+# --- a deck with the same commander (or pair) as one the player already has ----------------------
+
+def test_same_commander_matches_the_pair_in_either_order_and_archived_decks(app, base):
+    from app.services.game_service import same_commander_decks
+    pair = lambda c, p=None: [d.id for d in same_commander_decks(1, c, p)]
+    assert pair("Old Cmd", "Old Partner") == [1]
+    assert pair("old partner", " OLD CMD ") == [1]                 # swapped, other case and spaces
+    assert pair("Old Cmd") == [] and pair("Old Cmd", "Someone Else") == []
+    assert same_commander_decks(2, "Old Cmd", "Old Partner") == []  # another player's deck does not count
+    _db.session.get(StatsDeck, 1).active = False
+    _db.session.flush()
+    assert pair("Old Cmd", "Old Partner") == [1]                   # archived decks count too
+
+
+def test_quick_add_asks_before_a_second_deck_with_the_same_commander(app, base):
+    _card("Old Cmd")
+    c = _client(app)
+    body = {"name": "Again", "commander": "Old Cmd", "partner": "Old Partner", "player": "Alice",
+            "color_identity": "Azorius"}
+    _db.session.get(StatsDeck, 1).active = False
+    _db.session.commit()
+    first = c.post("/api/quick-add-deck", json=body)
+    assert first.status_code == 409 and first.get_json()["same_commander"] is True
+    assert "Shared Name (archived)" in first.get_json()["error"]
+    assert _db.session.scalar(sa.select(sa.func.count()).select_from(StatsDeck).where(StatsDeck.name == "Again")) == 0
+    confirmed = c.post("/api/quick-add-deck", json={**body, "confirm_same_commander": True})
+    assert confirmed.status_code == 201
+    # Another player with the same pair is not asked.
+    assert c.post("/api/quick-add-deck", json={**body, "name": "Bobs", "player": "Bob"}).status_code == 201
+
+
+def test_add_deck_page_shows_the_warning_and_creates_after_confirming(app, base):
+    _card("Old Cmd")
+    c = _client(app)
+    form = {"name": "Again", "commander": "Old Cmd", "partner": "Old Partner", "player": "Alice",
+            "color_identity": "Azorius", "submit": "Add Deck"}
+    page = c.post("/DeckAdd", data=form)
+    assert page.status_code == 200 and 'id="same-cmd-modal"' in page.get_data(as_text=True)
+    assert _db.session.scalar(sa.select(sa.func.count()).select_from(StatsDeck).where(StatsDeck.name == "Again")) == 0
+    done = c.post("/DeckAdd", data={**form, "confirm_same_commander": "1"})
+    assert done.status_code == 302
+    assert _db.session.scalar(sa.select(sa.func.count()).select_from(StatsDeck).where(StatsDeck.name == "Again")) == 1
+
+
 def test_renaming_to_another_players_deck_name_is_allowed(app, base):
     c = _client(app)
     r = c.post("/decks/1/edit", data={"name": "Other", "decklist": "", "current_name": "Shared Name",

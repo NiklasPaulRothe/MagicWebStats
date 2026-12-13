@@ -151,6 +151,14 @@ def quick_add_deck():
     if not ci:
         return jsonify({'error': _('Color identity does not exist.')}), 400
 
+    # The player already has a deck with exactly this commander (or pair), also an archived one: the page asks the
+    # maintainer and sends the request again with confirm_same_commander=true.
+    from app.services.game_service import same_commander_decks, same_commander_message
+    same = same_commander_decks(player.id, commander, partner)
+    if same and data.get('confirm_same_commander') is not True:
+        return jsonify({'error': same_commander_message(same), 'same_commander': True,
+                        'decks': [{'name': d.name, 'archived': not d.active} for d in same]}), 409
+
     # Get commander image from front face
     front_face = next((f for f in card.faces if f.face_index == 0), None)
     img = front_face.image_uri if front_face else None

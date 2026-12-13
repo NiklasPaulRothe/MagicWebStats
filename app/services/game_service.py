@@ -55,6 +55,33 @@ def game_row_link(deck_id: int) -> tuple[int | None, str | None]:
     return link(deck_id)
 
 
+def same_commander_decks(player_id: int, commander: str | None, partner: str | None = None) -> list[StatsDeck]:
+    """The player's statistics decks (active and archived) with exactly this commander, or this commander pair.
+
+    A pair matches in either order (commander and partner swapped); a deck without a partner only matches decks
+    without one. Upper and lower case and surrounding spaces do not matter. Archived decks come after active ones.
+    """
+    def key(name):
+        return (name or '').strip().lower()
+
+    wanted = sorted(k for k in (key(commander), key(partner)) if k)
+    if player_id is None or not wanted:
+        return []
+    candidates = db.session.scalars(
+        sa.select(StatsDeck).where(StatsDeck.player_id == player_id,
+                                   sa.func.lower(sa.func.trim(StatsDeck.commander)).in_(wanted))
+        .order_by(StatsDeck.active.desc(), StatsDeck.name)).all()
+    return [d for d in candidates
+            if sorted(k for k in (key(d.commander), key(d.partner)) if k) == wanted]
+
+
+def same_commander_message(matches: list[StatsDeck]) -> str:
+    """The warning for ``same_commander_decks``: one line per deck, archived ones marked."""
+    lines = [(_('%(name)s (archived)', name=d.name) if not d.active else d.name) for d in matches]
+    return _('This player already has a deck with exactly this commander: %(decks)s. Create the deck anyway?',
+             decks=', '.join(lines))
+
+
 def played_version_of(deck_id: int) -> str | None:
     """The version a new game row of this deck records: the marked version, else the current one."""
     from app.services.deck_version_service import played_label

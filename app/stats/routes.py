@@ -414,6 +414,14 @@ def deck_add():
         if form.partner.data != '':
             partner = form.partner.data
 
+        # The player already has a deck with exactly this commander (or pair), also an archived one: ask first.
+        # "Create anyway" in the popup sends the form again with confirm_same_commander=1.
+        from app.services.game_service import same_commander_decks, same_commander_message
+        same = same_commander_decks(player, form.commander.data, partner)
+        if same and request.form.get('confirm_same_commander') != '1':
+            return render_template('stats/DeckAdd.html', form=form, ci_data=ci_data,
+                                   same_commander=same_commander_message(same))
+
         # Commander image for main deck
         card = db.session.scalar(
             sa.select(Card).where(Card.name == form.commander.data)
